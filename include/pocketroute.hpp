@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <fstream>
 #include <limits>
@@ -44,6 +45,23 @@ class Projection {
     std::vector<float> dense, scales;
     std::vector<uint8_t> packed;
 public:
+    bool is_packed() const { return !packed.empty(); }
+    std::size_t weight_bytes() const {
+        return (dense.size() + scales.size()) * sizeof(float) + packed.size();
+    }
+
+    // Same quantized values, different execution cost. No lost bits are restored.
+    void expand() {
+        if (!is_packed()) return;
+        dense.resize(rows * cols);
+        for (int i = 0; i < rows * cols; ++i) {
+            const int code = (packed[i / 2] >> (4 * (i % 2))) & 15;
+            dense[i] = (code - 7) * scales[i / 8];
+        }
+        std::vector<float>().swap(scales);
+        std::vector<uint8_t>().swap(packed);
+    }
+
     void load(std::istream& in, int r, int c, bool w4 = false) {
         if (r < 1 || r > MaxRows || c < 1 || c > MaxCols || (w4 && c % 8))
             throw std::runtime_error("invalid projection shape");
@@ -96,6 +114,13 @@ public:
     }
 };
 
+// A real pair of routed experts can be replayed without rerunning attention.
+struct ExpertInput {
+    Hidden activation;
+    std::array<int, 2> experts;
+    float first_weight;
+};
+
 struct Model {
     Matrix<V, D> token;
     Matrix<T, D> position;
@@ -105,6 +130,29 @@ struct Model {
     std::array<Projection<H, D>, E> up;
     std::array<Projection<D, H>, E> down;
     Matrix<V, D> head;
+
+    void expand_experts() {
+        for (auto& w : up) w.expand();
+        for (auto& w : down) w.expand();
+    }
+
+    std::size_t expert_bytes() const {
+        std::size_t n = 0;
+        for (const auto& w : up) n += w.weight_bytes();
+        for (const auto& w : down) n += w.weight_bytes();
+        return n;
+    }
+
+    void add_experts(Hidden& x, const ExpertInput& input) const {
+        for (int slot = 0; slot < 2; ++slot) {
+            const int expert = input.experts[slot];
+            auto z = up[expert](input.activation);
+            for (float& value : z) value = std::max(0.0f, value);
+            const auto out = down[expert](z);
+            const float w = slot == 0 ? input.first_weight : 1-input.first_weight;
+            for (int j = 0; j < D; ++j) x[j] += w*out[j];
+        }
+    }
 
     static Model load(const std::string& path) {
         static_assert(sizeof(float) == 4 && std::numeric_limits<float>::is_iec559);
@@ -167,10 +215,22 @@ class Session {
     std::array<Hidden, T> keys{}, values{};
     int used = 0;
 
-    Hidden attention(const Hidden& a) {
-        const auto query = m.q(a);
+    Hidden embed(int id) const {
+        if (id < 0 || id >= V) throw std::invalid_argument("token outside vocabulary");
+        if (used >= T) throw std::length_error("context exhausted");
+        auto x = m.token.rows[id];
+        for (int j = 0; j < D; ++j) x[j] += m.position.rows[used][j];
+        return x;
+    }
+
+    void store_kv(const Hidden& a) {
         keys[used] = m.k(a);
         values[used] = m.v(a);
+    }
+
+    Hidden attention(const Hidden& a) {
+        const auto query = m.q(a);
+        store_kv(a);
         Vec<T> scores{};
         for (int t = 0; t <= used; ++t) {
             for (int j = 0; j < D; ++j) scores[t] += query[j]*keys[t][j];
@@ -187,34 +247,43 @@ class Session {
         return m.o(context);
     }
 
+    Hidden attention_residual(int id) {
+        auto x = embed(id);
+        const auto att = attention(rms(x));
+        for (int j = 0; j < D; ++j) x[j] += att[j];
+        ++used;
+        return x;
+    }
+
 public:
     explicit Session(const Model& weights) : m(weights) {}
     Session(Model&&) = delete;
     int cached() const { return used; }
     void reset() { used = 0; }
 
-    Step step(int id) {
-        if (id < 0 || id >= V) throw std::invalid_argument("token outside vocabulary");
-        if (used >= T) throw std::length_error("context exhausted");
-        auto x = m.token.rows[id];
-        for (int j = 0; j < D; ++j) x[j] += m.position.rows[used][j];
-        const auto att = attention(rms(x));
-        for (int j = 0; j < D; ++j) x[j] += att[j];
+    // The only layer's K,V depend directly on the embedding. Use this only
+    // for prompt positions whose logits and routes are not requested.
+    void cache_token(int id) {
+        store_kv(rms(embed(id)));
+        ++used;
+    }
 
+    // Diagnostic ablation: omit *both* router and expert outputs.
+    Step step_without_experts(int id) {
+        return {m.head(rms(attention_residual(id))), {-1, -1}, 0.0f};
+    }
+
+    Step step(int id, ExpertInput* capture = nullptr) {
+        auto x = attention_residual(id);
         const auto a = rms(x);
         const auto scores = m.router(a);
         std::array<int, E> order{0, 1, 2, 3};
         std::partial_sort(order.begin(), order.begin()+2, order.end(),
             [&](int i, int j) { return scores[i] == scores[j] ? i < j : scores[i] > scores[j]; });
         const float w = 1.0f / (1.0f + std::exp(scores[order[1]]-scores[order[0]]));
-        for (int slot = 0; slot < 2; ++slot) {
-            const int expert = order[slot];
-            auto z = m.up[expert](a);
-            for (float& v : z) v = std::max(0.0f, v);
-            const auto out = m.down[expert](z);
-            for (int j = 0; j < D; ++j) x[j] += (slot == 0 ? w : 1-w)*out[j];
-        }
-        ++used;
+        const ExpertInput input{a, {order[0], order[1]}, w};
+        if (capture) *capture = input;
+        m.add_experts(x, input);
         return {m.head(rms(x)), {order[0], order[1]}, w};
     }
 };

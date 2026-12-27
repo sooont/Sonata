@@ -2,7 +2,11 @@
 #include <cstdio>
 #include <cstring>
 
+int benchmark(int argc, char** argv);
+
 int main(int argc, char** argv) try {
+    if (argc >= 2 && std::strcmp(argv[1], "--bench") == 0)
+        return benchmark(argc, argv);
     char digits[32]{};
     char default_model[] = "models/reverse.pr", trace_flag[] = "--trace";
     char* interactive[] = {argv[0], default_model, digits, trace_flag};
@@ -18,22 +22,36 @@ int main(int argc, char** argv) try {
         argc = 4;
         argv = interactive;
     }
-    bool trace = argc == 4 && std::strcmp(argv[3], "--trace") == 0;
-    if ((argc != 3 && !trace) || std::strlen(argv[2]) != 5 ||
+    bool trace = false, expand = false, bypass = false;
+    for (int i = 3; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--trace") == 0) trace = true;
+        else if (std::strcmp(argv[i], "--expand") == 0) expand = true;
+        else if (std::strcmp(argv[i], "--no-experts") == 0) bypass = true;
+        else throw std::invalid_argument("expected --trace, --expand or --no-experts");
+    }
+    if (argc < 3 || std::strlen(argv[2]) != 5 ||
         argv[2][4] != '=' || std::strspn(argv[2], "0123456789") != 4) {
-        std::fprintf(stderr, "Usage: pocketroute models/reverse.pr 3702= [--trace]\n");
+        std::fprintf(stderr, "Usage: pocketroute MODEL 3702= [--trace] [--expand] [--no-experts]\n"
+                             "       pocketroute --bench MODEL [--rounds N] [--requests N] [--csv]\n");
         return 2;
     }
-    const auto model = pr::Model::load(argv[1]);
+    auto model = pr::Model::load(argv[1]);
+    if (expand) model.expand_experts();
     pr::Session session(model);
     std::string answer;
     for (int i = 0; i < pr::T; ++i) {
         const int id = i < 4 ? argv[2][i]-'0' : (i == 4 ? 10 : answer.back()-'0');
-        const auto result = session.step(id);
+        if (i < 4 && !trace) {
+            session.cache_token(id);
+            continue;
+        }
+        const auto result = bypass ? session.step_without_experts(id) : session.step(id);
         if (trace) {
-            std::fprintf(stderr, "%s  in='%c'  KV=%d  experts=%d:%.3f %d:%.3f",
-                i < 5 ? "prompt" : "decode", id == 10 ? '=' : '0'+id, session.cached(),
-                result.experts[0], result.first_weight, result.experts[1], 1-result.first_weight);
+            std::fprintf(stderr, "%s  in='%c'  KV=%d  experts=",
+                i < 5 ? "prompt" : "decode", id == 10 ? '=' : '0'+id, session.cached());
+            if (bypass) std::fputs("off", stderr);
+            else std::fprintf(stderr, "%d:%.3f %d:%.3f", result.experts[0],
+                    result.first_weight, result.experts[1], 1-result.first_weight);
             if (i >= 4) std::fprintf(stderr, "  out=%d", result.next());
             std::fputc('\n', stderr);
         }
