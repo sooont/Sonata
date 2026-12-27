@@ -14,6 +14,7 @@ A tiny C++17 MoE decoder and a PyTorch compression lab. Run three trained checkp
 
 - [消融实验](docs/shift.md) · 一次看懂专家在哪里改变了答案。
 - [性能实验](docs/benchmark.md) · 同一个模型的四条执行路径，附代码与逐轮数据。
+- [工作集与 NUMA](labs/working_set/README.md) · Linux 可选实验，比较标量和 AVX-512 实现，观察矩阵变大后 W4 与展开权重的速度变化。普通推理无需 AVX-512。
 
 教师最后四步的轨迹如下。
 
@@ -124,7 +125,7 @@ python tools/train.py build/new/reverse.pr
 
 ## 下一版想做什么
 
-下一步比较标量与 SIMD 点积，扩大权重工作集，观察提前展开的收益在什么条件下消失。欢迎提交带复现命令和对照结果的改动，见[贡献指南](CONTRIBUTING.md)。
+下一步把独立点积实验里的向量化思路接入实际推理路径，同时保留标量对照。欢迎提交带复现命令和对照结果的改动，见[贡献指南](CONTRIBUTING.md)。
 
 ## License
 

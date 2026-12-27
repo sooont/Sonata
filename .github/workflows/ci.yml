@@ -25,3 +25,9 @@ jobs:
       - run: python tests/test_lab.py
       - run: python tools/compress.py --steps 1 --seeds 11
       - run: python tools/shift.py --steps 1 --seeds 37
+      - name: Compile the optional Linux kernel lab and verify recorded runs
+        working-directory: labs/working_set
+        run: |
+          g++ -std=c++17 -O3 -fno-tree-vectorize -ffp-contract=off -Wall -Wextra run.cpp -o w4_lab
+          python report.py data/weights-*.csv > actual.csv
+          diff -u data/summary.csv actual.csv

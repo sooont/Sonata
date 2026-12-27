@@ -8,3 +8,5 @@ __pycache__/
 .venv/
 .vscode/
 .DS_Store
+/labs/working_set/w4_lab
+/labs/working_set/actual.csv
