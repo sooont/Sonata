@@ -1,0 +1,4 @@
+zeroed and bypassed logits equal on all 10000 correct-prefix sequences
+model,parameters,exact_of_1000,exact_of_10000,mean_top2_gap_held
+teacher,17472,1000,10000,9.047731
+bypass,5056,1000,10000,5.975446

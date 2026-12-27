@@ -7,6 +7,7 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace pr {
 constexpr int D = 32, H = 48, E = 4, V = 11, T = 8;
@@ -27,24 +28,100 @@ struct Matrix {
     }
 };
 
+// Scales in PRC1 are finite, nonnegative IEEE binary16 values.
+inline float scale16(uint16_t bits) {
+    const int exp = bits >> 10, frac = bits & 1023;
+    if (exp >= 31) throw std::runtime_error("invalid W4 scale");
+    return exp ? std::ldexp(float(1024 + frac), exp - 25)
+               : std::ldexp(float(frac), -24);
+}
+
+// Pruned layers have runtime dimensions. Keep the input/output scratch arrays
+// at their maximum size, but store and multiply only the retained weights.
+template<int MaxRows, int MaxCols>
+class Projection {
+    int rows = 0, cols = 0;
+    std::vector<float> dense, scales;
+    std::vector<uint8_t> packed;
+public:
+    void load(std::istream& in, int r, int c, bool w4 = false) {
+        if (r < 1 || r > MaxRows || c < 1 || c > MaxCols || (w4 && c % 8))
+            throw std::runtime_error("invalid projection shape");
+        rows = r;
+        cols = c;
+        const int count = rows * cols;
+        dense.clear(); packed.clear(); scales.clear();
+        if (!w4) {
+            dense.resize(count);
+            if (!in.read(reinterpret_cast<char*>(dense.data()), count * sizeof(float)))
+                throw std::runtime_error("truncated projection");
+            for (float x : dense)
+                if (!std::isfinite(x)) throw std::runtime_error("non-finite projection");
+            return;
+        }
+        for (int i = 0; i < count / 8; ++i) {
+            uint16_t bits;
+            if (!in.read(reinterpret_cast<char*>(&bits), sizeof(bits)))
+                throw std::runtime_error("truncated W4 scales");
+            scales.push_back(scale16(bits));
+        }
+        packed.resize(count / 2);
+        if (!in.read(reinterpret_cast<char*>(packed.data()), count / 2))
+            throw std::runtime_error("truncated W4 codes");
+        for (auto pair : packed)
+            if ((pair & 15) == 15 || (pair >> 4) == 15)
+                throw std::runtime_error("reserved W4 code");
+    }
+
+    Vec<MaxRows> operator()(const Vec<MaxCols>& x) const {
+        Vec<MaxRows> y{};
+        if (packed.empty()) {
+            for (int r = 0; r < rows; ++r)
+                for (int c = 0; c < cols; ++c)
+                    y[r] += dense[r*cols+c] * x[c];
+            return y;
+        }
+        // Each byte encodes two consecutive weights, low nibble first.
+        for (int r = 0; r < rows; ++r)
+            for (int c = 0; c < cols; c += 8) {
+                const int offset = r*cols + c;
+                const float scale = scales[offset/8];
+                for (int j = 0; j < 8; j += 2) {
+                    const int pair = packed[(offset+j)/2];
+                    y[r] += ((pair & 15) - 7) * scale * x[c+j];
+                    y[r] += ((pair >> 4) - 7) * scale * x[c+j+1];
+                }
+            }
+        return y;
+    }
+};
+
 struct Model {
     Matrix<V, D> token;
     Matrix<T, D> position;
-    Matrix<D, D> q, k, v, o;
+    Matrix<D, D> q, k;
+    Projection<D, D> v, o;
     Matrix<E, D> router;
-    std::array<Matrix<H, D>, E> up;
-    std::array<Matrix<D, H>, E> down;
+    std::array<Projection<H, D>, E> up;
+    std::array<Projection<D, H>, E> down;
     Matrix<V, D> head;
 
     static Model load(const std::string& path) {
         static_assert(sizeof(float) == 4 && std::numeric_limits<float>::is_iec559);
         const uint16_t check = 1;
         if (*reinterpret_cast<const unsigned char*>(&check) != 1)
-            throw std::runtime_error("PR01 needs a little-endian CPU");
+            throw std::runtime_error("PocketRoute needs a little-endian CPU");
         std::ifstream in(path, std::ios::binary);
         char magic[4];
-        if (!in.read(magic, 4) || std::string(magic, 4) != "PR01")
-            throw std::runtime_error("missing or invalid PR01 file: " + path);
+        if (!in.read(magic, 4)) throw std::runtime_error("missing or truncated model: " + path);
+        int h = H, value = D, bits = 32;
+        if (std::string(magic, 4) == "PRC1") {
+            h = in.get(); value = in.get(); bits = in.get();
+            if (h < 8 || h > H || h % 8 || value < 1 || value > D || (bits != 4 && bits != 32))
+                throw std::runtime_error("invalid PRC1 header");
+        } else if (std::string(magic, 4) != "PR01") {
+            throw std::runtime_error("unknown model format");
+        }
         auto read = [&](auto& matrix) {
             for (auto& row : matrix.rows) {
                 if (!in.read(reinterpret_cast<char*>(row.data()), row.size()*sizeof(float)))
@@ -55,9 +132,11 @@ struct Model {
         };
         Model m;
         read(m.token); read(m.position);
-        read(m.q); read(m.k); read(m.v); read(m.o); read(m.router);
-        for (auto& w : m.up) read(w);
-        for (auto& w : m.down) read(w);
+        read(m.q); read(m.k);
+        m.v.load(in, value, D); m.o.load(in, D, value);
+        read(m.router);
+        for (auto& w : m.up) w.load(in, h, D, bits == 4);
+        for (auto& w : m.down) w.load(in, D, h, bits == 4);
         read(m.head);
         if (in.peek() != std::char_traits<char>::eof())
             throw std::runtime_error("unexpected trailing bytes");

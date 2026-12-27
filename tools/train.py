@@ -33,6 +33,8 @@ class Decoder(nn.Module):
         scores = self.q(a) @ self.k(a).transpose(1, 2) / D**0.5
         mask = torch.ones(t, t, dtype=torch.bool).triu(1)
         x = x + self.o(scores.masked_fill(mask, -torch.inf).softmax(-1) @ self.v(a))
+        if self.router is None:  # Ablation: feed the residual straight to the output.
+            return self.head(rms(x)), None
         a = rms(x)
         top, idx = self.router(a).topk(2, dim=-1)
         weights = x.new_zeros((*x.shape[:2], E))
