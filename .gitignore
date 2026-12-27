@@ -1,0 +1,10 @@
+/build*/
+/.cache/
+*.exe
+*.pdb
+*.obj
+*.o
+__pycache__/
+.venv/
+.vscode/
+.DS_Store
