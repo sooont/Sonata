@@ -1,6 +1,8 @@
 # PocketRoute
 
-A tiny C++17 MoE decoder and a PyTorch compression lab. Run three trained checkpoints on a CPU. Compare packed 4-bit weights with eager expansion, trace routing and measure what changes when you skip a branch.
+A small C++17 MoE inference engine you can read end to end. Run four independent sequences, reuse packed W4 weights across requests, or place selected experts on one CUDA device. Includes three trained toy checkpoints and a PyTorch compression lab.
+
+[四路调度与 CUDA](docs/engine.md) · [量化格式](docs/format.md) · [剪枝和蒸馏](docs/compression.md) · [性能测量](docs/benchmark.md)
 
 一个可以从训练脚本读到点积内核的单层 MoE 推理项目。输入 `3702=`，倒序模型生成 `2073`，另一份权重生成倒序后逐位偏移的 `3207`。任务规则只在训练和测试中使用，C++ 推理靠模型权重逐步选出符号。
 
@@ -9,6 +11,22 @@ A tiny C++17 MoE decoder and a PyTorch compression lab. Run three trained checkp
 | [教师](models/reverse.pr) | 17,472 | 69,892 B | 48 | FP32 |
 | [学生](models/student.prc) | 5,696 | 16,135 B | 8 | 4 位编码，每 8 个权重共用一个 FP16 缩放系数 |
 | [倒序加偏移](models/shift.prc) | 17,472 | 29,959 B | 48 | 与学生相同的 W4 格式 |
+
+## 一轮里发生了什么
+
+四个请求分别选两个专家。把八份工作按专家号归组，只把每份权重解包一次供同组请求使用。每条请求有独立的 KV 缓存，结果按原来的 top-2 顺序合并。默认只需要 CPU。可选的 CUDA 后端会在 GPU 上常驻指定专家，CPU 可以同时算其余专家。
+
+```sh
+./build/pocketroute --batch models/shift.prc 3702= 0007= 1111= 0123= 2026= --chunk 2 --trace
+```
+
+```text
+tick=1 active=4 queued=1 prefix=8 emitted=0 fan_in=0,0,0,0
+tick=2 active=4 queued=1 prefix=8 emitted=4 fan_in=2,1,2,3
+  request=1 slot=0 KV=5 experts=3,2 token=3
+```
+
+第 2 轮的最后一列表示 0～3 号专家分别接到 2、1、2、3 条输入。第 5 个请求在排队。用 [Engine::tick](include/engine.hpp) 可以在两轮之间提交新请求或取消某一路。随附模型的上下文只有 8 个位置，用来研究计算与调度。项目当前支持 PR01、PRC1 两种格式，无法加载 GGUF 或运行 DeepSeek。
 
 **先做两个对照。** 关闭专家，倒序模型依然全部答对，偏移模型只答对 100/10,000。保留相同的专家数值，只改变展开时机与前缀计算，学生在 EPYC 9654 单核热运行下整次请求的配对加速比约 1.91×。这两个结果都仅适用于随附的微型模型和实验条件。
 
@@ -43,6 +61,7 @@ Linux / macOS 单配置构建
 ./build/pocketroute models/student.prc 3702= --trace
 ./build/pocketroute models/shift.prc 3702= --no-experts
 ./build/pocketroute models/shift.prc 3702=
+./build/pocketroute --batch models/student.prc 3702= 0007= 1111= 0123= --trace
 ./build/pocketroute --bench models/student.prc
 ```
 
@@ -53,6 +72,7 @@ Windows PowerShell 使用 Visual Studio 生成器
 .\build\Release\pocketroute.exe models\student.prc 3702= --trace
 .\build\Release\pocketroute.exe models\shift.prc 3702= --no-experts
 .\build\Release\pocketroute.exe models\shift.prc 3702=
+.\build\Release\pocketroute.exe --batch models\student.prc 3702= 0007= 1111= 0123= --trace
 .\build\Release\pocketroute.exe --bench models\student.prc
 ```
 

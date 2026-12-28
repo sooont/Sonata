@@ -2,11 +2,14 @@
 #include <cstdio>
 #include <cstring>
 
+int batch(int argc, char** argv);
 int benchmark(int argc, char** argv);
 
 int main(int argc, char** argv) try {
     if (argc >= 2 && std::strcmp(argv[1], "--bench") == 0)
         return benchmark(argc, argv);
+    if (argc >= 2 && std::strcmp(argv[1], "--batch") == 0)
+        return batch(argc, argv);
     char digits[32]{};
     char default_model[] = "models/reverse.pr", trace_flag[] = "--trace";
     char* interactive[] = {argv[0], default_model, digits, trace_flag};
@@ -32,6 +35,7 @@ int main(int argc, char** argv) try {
     if (argc < 3 || std::strlen(argv[2]) != 5 ||
         argv[2][4] != '=' || std::strspn(argv[2], "0123456789") != 4) {
         std::fprintf(stderr, "Usage: pocketroute MODEL 3702= [--trace] [--expand] [--no-experts]\n"
+                             "       pocketroute --batch MODEL 3702= 0007= [--slots N] [--chunk N] [--trace] [--gpu-mask M]\n"
                              "       pocketroute --bench MODEL [--rounds N] [--requests N] [--csv]\n");
         return 2;
     }

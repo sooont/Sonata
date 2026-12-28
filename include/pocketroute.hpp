@@ -45,6 +45,18 @@ class Projection {
     std::vector<float> dense, scales;
     std::vector<uint8_t> packed;
 public:
+    // Borrowed until expand(), load() or destruction of this projection.
+    struct View {
+        int rows, cols;
+        const float* fp32;
+        const float* scale;
+        const uint8_t* code;
+    };
+    View view() const {
+        return {rows, cols, is_packed() ? nullptr : dense.data(),
+                is_packed() ? scales.data() : nullptr, is_packed() ? packed.data() : nullptr};
+    }
+
     bool is_packed() const { return !packed.empty(); }
     std::size_t weight_bytes() const {
         return (dense.size() + scales.size()) * sizeof(float) + packed.size();
@@ -89,6 +101,43 @@ public:
         for (auto pair : packed)
             if ((pair & 15) == 15 || (pair >> 4) == 15)
                 throw std::runtime_error("reserved W4 code");
+    }
+
+    // Run the same projection for all lanes selecting this expert. Weights
+    // are read and unpacked once per coefficient, then reused across lanes.
+    // Accumulation along a row follows the scalar reference order.
+    template<std::size_t Width>
+    std::array<Vec<MaxRows>, Width> grouped(
+        const std::array<Vec<MaxCols>, Width>& x, std::size_t count) const {
+        if (count > Width) throw std::out_of_range("too many grouped rows");
+        std::array<Vec<MaxRows>, Width> y{};
+        if (count == 0) return y;
+        if (count == 1) {
+            y[0] = (*this)(x[0]);
+            return y;
+        }
+        for (int r = 0; r < rows; ++r) {
+            std::array<float, Width> acc{};
+            auto add = [&](int c, float w) {
+                for (std::size_t lane = 0; lane < count; ++lane)
+                    acc[lane] += w * x[lane][c];
+            };
+            if (packed.empty()) {
+                for (int c = 0; c < cols; ++c) add(c, dense[r*cols+c]);
+            } else {
+                for (int c = 0; c < cols; c += 8) {
+                    const int base = r*cols + c;
+                    const float scale = scales[base/8];
+                    for (int j = 0; j < 8; j += 2) {
+                        const int pair = packed[(base+j)/2];
+                        add(c+j, ((pair & 15) - 7) * scale);
+                        add(c+j+1, ((pair >> 4) - 7) * scale);
+                    }
+                }
+            }
+            for (std::size_t lane = 0; lane < count; ++lane) y[lane][r] = acc[lane];
+        }
+        return y;
     }
 
     Vec<MaxRows> operator()(const Vec<MaxCols>& x) const {
@@ -209,8 +258,16 @@ struct Step {
     }
 };
 
+struct Routed {
+    Hidden residual;
+    ExpertInput input;
+};
+
+class Engine;
+
 // One session per sequence. An immutable Model can be shared by all sessions.
 class Session {
+    friend class Engine; // May rewind an uncommitted, append-only KV suffix.
     const Model& m;
     std::array<Hidden, T> keys{}, values{};
     int used = 0;
@@ -273,7 +330,7 @@ public:
         return {m.head(rms(attention_residual(id))), {-1, -1}, 0.0f};
     }
 
-    Step step(int id, ExpertInput* capture = nullptr) {
+    Routed route(int id) {
         auto x = attention_residual(id);
         const auto a = rms(x);
         const auto scores = m.router(a);
@@ -281,10 +338,14 @@ public:
         std::partial_sort(order.begin(), order.begin()+2, order.end(),
             [&](int i, int j) { return scores[i] == scores[j] ? i < j : scores[i] > scores[j]; });
         const float w = 1.0f / (1.0f + std::exp(scores[order[1]]-scores[order[0]]));
-        const ExpertInput input{a, {order[0], order[1]}, w};
-        if (capture) *capture = input;
-        m.add_experts(x, input);
-        return {m.head(rms(x)), {order[0], order[1]}, w};
+        return {x, {a, {order[0], order[1]}, w}};
+    }
+
+    Step step(int id, ExpertInput* capture = nullptr) {
+        auto r = route(id);
+        if (capture) *capture = r.input;
+        m.add_experts(r.residual, r.input);
+        return {m.head(rms(r.residual)), r.input.experts, r.input.first_weight};
     }
 };
 } // namespace pr
