@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(PocketRoute VERSION 0.5.0 LANGUAGES CXX)
+project(PocketRoute VERSION 0.6.0 LANGUAGES CXX)
 add_library(pr INTERFACE)
 target_include_directories(pr INTERFACE include)
 target_compile_features(pr INTERFACE cxx_std_17)

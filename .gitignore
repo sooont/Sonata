@@ -6,6 +6,7 @@
 *.o
 __pycache__/
 .venv/
+.ruff_cache/
 .vscode/
 .DS_Store
 /labs/working_set/w4_lab

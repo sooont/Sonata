@@ -1,4 +1,4 @@
-"""One local OpenAI-compatible chat endpoint and two llama-server workers.
+"""A local OpenAI-compatible gateway and the original two-worker entry point.
 
 The Docker host publishes the front port on loopback only. Workers are private
 to the container. Each worker authenticates each forwarded request itself.
@@ -7,6 +7,7 @@ Requires Python 3.10+, no third-party modules. Not an Internet-facing server.
 """
 import collections
 import contextlib
+from bisect import bisect_right
 import hashlib
 import http.client as hc
 import http.server as hs
@@ -74,12 +75,55 @@ def assignment(busy, costs, requests, turn):
             best = (score, ids)
     return best[1]
 
+class Layout:
+    """Stable global slot IDs even when replicas have different capacities."""
+    def __init__(self, capacities):
+        self.capacities = tuple(capacities)
+        if not self.capacities or any(type(c) is not int or c < 1 for c in self.capacities):
+            raise ValueError("expected positive worker capacities")
+        self.offsets = []
+        self.total = 0
+        for c in self.capacities:
+            self.offsets.append(self.total)
+            self.total += c
+
+    def locate(self, slot):
+        if type(slot) is not int or not 0 <= slot < self.total:
+            raise ValueError("invalid slot")
+        i = bisect_right(self.offsets, slot) - 1
+        return i, slot - self.offsets[i]
+
+
+def distribute(busy, costs, requests, turn, capacities):
+    """Place an admissible batch without enumerating all W**B mappings."""
+    if len(requests) > sum(capacities) - sum(busy):
+        raise ValueError("batch exceeds free capacity")
+    if tuple(capacities) == (2, 2) and requests:
+        return assignment(busy, costs, requests, turn)
+    counts, pending = list(busy), list(costs)
+    choices = [None] * len(requests)
+    width = len(capacities)
+    for j in sorted(range(len(requests)), key=lambda k: -requests[k][0]):
+        size, pref = requests[j]
+        def score(i, size=size, pref=pref, turn=turn):
+            return ((counts[i] + 1) / capacities[i], pref is not None and i != pref,
+                    (pending[i] + size) / capacities[i], (i - turn) % width)
+        owner = min((i for i, c in enumerate(capacities) if counts[i] < c), key=score)
+        counts[owner] += 1
+        pending[owner] += size
+        choices[j] = owner
+        turn = (owner + 1) % width
+    return choices
+
+
 class Dispatch:
-    def __init__(self, delay_ms=None):
+    def __init__(self, delay_ms=None, capacities=(2, 2)):
         self.lock = threading.Lock()
         self.cv = threading.Condition(self.lock)
-        self.busy = [0, 0]
-        self.cost = [0, 0]
+        self.layout = Layout(capacities)
+        self.capacities = self.layout.capacities
+        self.busy = [0] * len(self.capacities)
+        self.cost = [0] * len(self.capacities)
         self.turn = 0
         self.prefix = collections.OrderedDict()
         self.batch = []
@@ -90,47 +134,71 @@ class Dispatch:
         self.delay = delay_ms * .001
 
     def reserve(self, owner, size):
-        self.turn = 1-owner
+        self.turn = (owner + 1) % len(self.capacities)
         self.busy[owner] += 1
         self.cost[owner] += size
 
     def flush(self):
         if not self.batch:
             return
-        requests = [(r[0],self.prefix.get(r[1])) for r in self.batch]
-        owners = assignment(self.busy,self.cost,requests,self.turn)
-        for r,i in zip(self.batch, owners):
+        # Explicit slot requests cannot migrate. Don't block unrelated workers.
+        rest = []
+        for r in self.batch:
+            target = r[3]
+            if target is not None and self.busy[target] < self.capacities[target]:
+                self.reserve(target, r[0])
+                r[2] = target
+            else:
+                rest.append(r)
+        free = self.layout.total - sum(self.busy)
+        todo = [r for r in rest if r[3] is None][:free]
+        requests = [(r[0],self.prefix.get(r[1])) for r in todo]
+        owners = distribute(self.busy, self.cost, requests, self.turn, self.capacities)
+        for r,i in zip(todo, owners):
             self.reserve(i,r[0])
             r[2] = i
-        self.batch.clear()
-        self.cv.notify_all()
+        waiting = [r for r in rest if r[2] is None]
+        if len(waiting) < len(self.batch):
+            self.batch = waiting
+            self.cv.notify_all()
 
     @contextlib.contextmanager
-    def acquire(self, key=None, owner=None, size=0):
+    def acquire(self, key=None, owner=None, size=0, timeout=120):
         with self.cv:
-            if owner is None and self.delay and size >= 2048 and key not in self.prefix:
-                r = [size, key, None]
+            if owner is not None and not 0 <= owner < len(self.capacities):
+                raise ValueError("unknown worker")
+            preferred = self.prefix.get(key) if owner is None else owner
+            group = owner is None and self.delay and size >= 2048 and preferred is None
+            full = owner is not None and self.busy[owner] >= self.capacities[owner]
+            if self.batch or group or full or sum(self.busy) == self.layout.total:
+                if len(self.batch) >= max(64, self.layout.total * 2):
+                    raise TimeoutError("queue full")
+                r = [size, key, None, owner]
+                now = time.monotonic()
+                expires = now + timeout
                 if not self.batch:
-                    self.deadline = time.monotonic() + self.delay
+                    self.deadline = now + (self.delay if group else 0)
                 self.batch.append(r)
-                if len(self.batch) == 4:
+                if not group or len(self.batch) >= self.layout.total - sum(self.busy):
+                    self.deadline = now
                     self.flush()
                 while r[2] is None:
-                    left = self.deadline-time.monotonic()
-                    if left <= 0:
+                    now = time.monotonic()
+                    if now >= expires:
+                        self.batch = [p for p in self.batch if p is not r]
+                        raise TimeoutError("no free inference slot")
+                    if now >= self.deadline:
                         self.flush()
-                        break
-                    self.cv.wait(left)
+                        if r[2] is None:
+                            self.cv.wait(expires - now)
+                    else:
+                        self.cv.wait(min(expires, self.deadline) - now)
                 owner = r[2]
             else:
-                if owner is None:
-                    preferred = self.prefix.get(key)
-                    if preferred is not None and self.busy[preferred] < 2:
-                        owner = preferred
-                    elif self.delay:
-                        owner = assignment(self.busy,self.cost,[(size,None)],self.turn)[0]
-                    else:
-                        owner = min((self.turn, 1-self.turn), key=self.busy.__getitem__)
+                if preferred is not None and self.busy[preferred] < self.capacities[preferred]:
+                    owner = preferred
+                else:
+                    owner = distribute(self.busy, self.cost, [(size, None)], self.turn, self.capacities)[0]
                 self.reserve(owner, size)
         try:
             yield owner
@@ -138,21 +206,26 @@ class Dispatch:
             with self.cv:
                 self.busy[owner] -= 1
                 self.cost[owner] -= size
+                if self.batch:
+                    self.flush()
 
     def remember(self, key, owner):
         if key is not None:
             with self.lock:
                 self.prefix[key] = owner
                 self.prefix.move_to_end(key)
-                if len(self.prefix) > 32:
+                if len(self.prefix) > max(32, 8 * self.layout.total):
                     self.prefix.popitem(last=False)
 
 class Front(hs.ThreadingHTTPServer):
     request_queue_size = 64
     daemon_threads = True
-    def __init__(self, bind, ports=WORKERS):
-        self.ports = ports
-        self.dispatch = Dispatch()
+    def __init__(self, bind, ports=WORKERS, capacities=(2, 2), delay_ms=None):
+        self.ports = tuple(ports)
+        self.dispatch = Dispatch(delay_ms, capacities)
+        self.layout = self.dispatch.layout
+        if len(self.ports) != len(self.layout.capacities) or len(set(self.ports)) != len(self.ports):
+            raise ValueError("expected one distinct port per worker")
         self.stop = threading.Event()
         super().__init__(bind, Handler)
     def handle_error(self, *args):
@@ -209,7 +282,8 @@ class Handler(hs.BaseHTTPRequestHandler):
 
     def aggregate(self, path, slots):
         data = []
-        for i in range(2):
+        layout = self.server.layout
+        for i, capacity in enumerate(layout.capacities):
             with self.upstream(i,path,None,6) as res:
                 buf = res.read()
                 if res.status != 200:
@@ -217,11 +291,12 @@ class Handler(hs.BaseHTTPRequestHandler):
                     return
                 item = json.loads(buf)
                 if slots:
-                    if not isinstance(item,list) or len(item) != 2 or sorted(row["id"] for row in item) != [0,1]:
+                    if (not isinstance(item,list) or len(item) != capacity
+                            or sorted(row["id"] for row in item) != list(range(capacity))):
                         self.fail(503,"unexpected worker slot layout")
                         return
                     for row in item:
-                        row["id"] += i*2
+                        row["id"] += layout.offsets[i]
                     data.extend(item)
                 elif item.get("status") != "ok":
                     self.fail(503,"model is loading")
@@ -263,21 +338,21 @@ class Handler(hs.BaseHTTPRequestHandler):
         slotop = re.fullmatch(r"/slots/([0-9]+)",route)
         if slotop:
             slot = int(slotop.group(1))
-            if not 0<=slot<4:
+            if not 0 <= slot < self.server.layout.total:
                 self.fail(400,"invalid slot")
                 return
-            owner, local = divmod(slot,2)
+            owner, local = self.server.layout.locate(slot)
             path = "/slots/"+str(local)+path[len(route):]
         if tracked and body is not None:
             data = json.loads(body)
             if isinstance(data,dict):
                 key = None if data.get("cache_prompt") is False else affinity(data)
                 slot = data.get("id_slot",-1)
-                if type(slot) is not int or not -1<=slot<4:
+                if type(slot) is not int or not -1 <= slot < self.server.layout.total:
                     self.fail(400,"invalid id_slot")
                     return
                 if slot>=0:
-                    owner, data["id_slot"] = divmod(slot,2)
+                    owner, data["id_slot"] = self.server.layout.locate(slot)
                     body = json.dumps(data,ensure_ascii=False,separators=(",",":"),allow_nan=False).encode()
             del data
         router = self.server.dispatch
@@ -287,8 +362,8 @@ class Handler(hs.BaseHTTPRequestHandler):
                 router.remember(key,i)
             if self.command=="GET" and route=="/props" and res.status==200:
                 obj = json.loads(res.read())
-                if obj.get("total_slots")==2:
-                    obj["total_slots"]=4
+                if "total_slots" in obj:
+                    obj["total_slots"] = self.server.layout.total
                 self.respond(200,obj,res.getheaders())
                 return
             self.begin(res.status,res.getheaders(),replica=i)

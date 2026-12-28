@@ -1,5 +1,21 @@
 # CPU 和 GPU 应该在哪里等对方？
 
+## 换一台机器运行
+
+在 Linux 或 WSL2 上，可以先用 Python 3.10 以上版本预览分配。预览只读硬件信息。共享机器请先用作业调度器、`taskset` 和 `CUDA_VISIBLE_DEVICES` 限定可以使用的资源。
+
+~~~bash
+python3 -B systems/runtime/launch.py --gpus auto --replicas auto --slots 4
+python3 -B systems/runtime/launch.py --gpus none --replicas 1 --slots 6
+python3 -B systems/runtime/evidence.py
+~~~
+
+第一条按可见硬件给出方案。第二条预览纯 CPU 六路。第三条从仓库内的时间戳复算实验，无需权重。查看[启动手册](GENERAL.md)与[各场景对照](MULTI_RESULTS.md)。
+
+**一份模型跨卡**适合需要合并显存容量的情况。每次生成由同一个进程负责，层与层之间的数据传输交给 llama.cpp。**多份模型分别接请求**适合每张卡或每组卡有空间放下对应权重和 KV 缓存的情况。进程间不共享 KV。单副本默认直连，多副本使用统一入口。
+
+**同一层的多个专家分设备执行**是另一项实验。C++ 执行器按路由结果把同一专家的多次使用交给一个计算组，权重只加载一次。各组并发计算，按原始路由顺序加权求和。双路 CPU 和双 L40 上，5 层、每层 2 组输入的回放中，各组中位耗时降幅的中位数为 43.00%。这段代码尚未接入在线模型图，不能用来预测完整模型每秒生成多少 token。
+
 把一层 MoE 想成一个有依赖关系的计算图。路由器选出六个专家后，这六个专家只读取同一份输入，各自都能独立计算。到了加权求和，才需要每条分支交出结果。
 
 PocketRoute 的实验围绕这个问题展开。**能否让每个消费者只等自己需要的数据？** 先看 [实验数据](RESULTS.md)，再读 [运行手册](README.md)。

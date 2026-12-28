@@ -1,12 +1,26 @@
 # PocketRoute
 
-**CPU + GPU inference for sparse mixture-of-experts models.** Schedule routed experts across NUMA sockets and CUDA devices, replay a real FFN with fixed routing, and measure where each branch waits.
+**CPU and CUDA inference on a single host.** Serve GGUF models with a topology-aware pool of llama.cpp workers. Split the work of one routed DeepSeek layer across CPU teams and GPUs in a separate C++ executor.
 
-[Build and serve](systems/README.md) · [Measurements](systems/RESULTS.md) · [CPU scheduler](systems/moe/cpu_team.hpp) · [CUDA reduction](systems/moe/merge.cu) · [中文导读](systems/guide.zh.md)
+[Run a GGUF](systems/GENERAL.md) · [llama.cpp comparison](systems/MULTI_RESULTS.md) · [C++ expert placement](systems/moe/fanout.hpp) · [DeepSeek kernels](systems/README.md) · [中文导读](systems/guide.zh.md)
 
-PocketRoute adds a CPU decode operator and serving policy to a pinned [llama.cpp](https://github.com/ggml-org/llama.cpp/commit/525dba5653262812d0a607e9ef1d81a9c74a2fee) backend. It also provides a standalone C++17 executor that reads selected expert slices from GGUF. The current target is DeepSeek V4.1 Flash 1214 on a Linux host with two EPYC 9654 sockets and two L40 GPUs.
+PocketRoute uses [llama.cpp](https://github.com/ggml-org/llama.cpp/commit/525dba5653262812d0a607e9ef1d81a9c74a2fee) for model loading, attention, KV storage and generation. PocketRoute handles CPU affinity, GPU grouping, admission, slot translation and prefix routing. Stock `llama-server` works for the general service. The optional CPU decode operator and fixed-routing C++ experiments target DeepSeek V4.1 Flash 1214.
 
-## Where a request runs
+## Try the planner
+
+On Linux or WSL2, use Python 3.10+ to inspect placement without starting a service. The planner uses visible cores and CUDA devices. On shared hardware, first restrict it to your allocation.
+
+~~~bash
+python3 -B systems/runtime/launch.py --gpus auto --replicas auto --slots 4
+python3 -B systems/runtime/launch.py --gpus none --replicas 1 --slots 6
+python3 -B systems/runtime/evidence.py
+~~~
+
+One replica can span several GPUs by layer. Multiple replicas own disjoint cores and disjoint groups of GPUs. A CPU-only plan is valid. The [launcher](systems/runtime/launch.py) defaults to one model copy, and a single replica skips the HTTP relay by default.
+
+On two L40s with six reserved CPU cores, two replicas of SmolLM2-135M Q4_K_M served **879.30 token/s** across four fixed-length requests, compared with **680.32 token/s** for one upstream process spanning the cards. Each process offloaded 12 layers. Direct clients splitting traffic between the same two copies performed similarly to the gateway. [All nine comparisons](systems/MULTI_RESULTS.md) include slower configurations, the additional memory cost of replication and the scope of the measurement.
+
+## A two-socket DeepSeek example
 
 ```text
           four independent client streams
@@ -49,13 +63,14 @@ Each cell below is the **slower worker's sum of 40 layer medians** in millisecon
 
 A separate CPU experiment held the GPU schedule, data path and tiling fixed. Releasing work per expert reduced 13.278 to 12.198 ms and 13.289 to 12.155 ms. These experiments have independent baselines. They exclude attention, routing, shared experts, sampling and service queues. [Methods, caveats and raw results](systems/RESULTS.md) explain the scope.
 
-The [full CPU graph control](systems/RESULTS.md#full-cpu-graph-control) includes changing inputs, attention, routing, KV updates and logits. It found no consistent median speedup from the new CPU operator alone. The hybrid service still needs its own end-to-end comparison before changing the default.
+The [full CPU graph control](systems/RESULTS.md#full-cpu-graph-control) includes changing inputs, attention, routing, KV updates and logits. It found no consistent median speedup from the new CPU operator alone. [Multi-device replay](systems/MULTI_RESULTS.md#one-routed-layer) measures the time to run one fixed set of experts with serial and parallel submission. This path remains separate from serving.
 
 ## Choose an entry point
 
 | Goal | Start here |
 |---|---|
-| Serve four client streams | [Two workers, two slots each](systems/README.md#serve) |
+| Serve a local model across CPU and GPU counts | [General launcher](systems/GENERAL.md) |
+| Reproduce the original DeepSeek deployment | [Two workers, two slots each](systems/README.md#serve) |
 | Test a new CPU kernel on real weights | [Capture, replay and mask testing](systems/README.md#replay) |
 | Inspect NUMA, DMA and peer copies | [Transport measurements](systems/transport/README.md) |
 | Read the minimal inference engine, W4 and KV cache | [Portable reference models](docs/reference.md) |

@@ -15,9 +15,10 @@ class Echo(hs.BaseHTTPRequestHandler):
         if self.path=="/health":
             answer = {"status":self.server.status}
         elif self.path=="/slots":
-            answer = [{"id":n,"is_processing":self.server.busy,"worker":idx} for n in range(2)]
+            answer = [{"id":n,"is_processing":self.server.busy,"worker":idx}
+                      for n in range(getattr(self.server,"capacity",2))]
         elif self.path=="/props":
-            answer = {"total_slots":2}
+            answer = {"total_slots":getattr(self.server,"capacity",2)}
         else:
             answer = {"path":self.path,"worker":idx}
         self.send_response(200)
@@ -31,7 +32,7 @@ class Echo(hs.BaseHTTPRequestHandler):
             self.send_error(401)
             return
         if obj.get("block"):
-            rendezvous.wait(6)
+            getattr(self.server,"barrier",rendezvous).wait(6)
         self.send_response(200)
         self.send_header("Content-Type","text/event-stream")
         self.end_headers()

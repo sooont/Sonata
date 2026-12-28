@@ -1,5 +1,7 @@
 # PocketRoute on a two-socket host
 
+For a CPU-only host, a different number of GPUs, or a generic GGUF, start with the [general launcher](GENERAL.md). This page documents the original two-socket DeepSeek kernel experiment and its hardware-specific Docker profile. The [new comparison](MULTI_RESULTS.md) uses the upstream server as a control.
+
 Run all commands from the repository root. Use an isolated machine or an idle reservation. The server and the two-device measurements both use the GPUs. Run them at different times.
 
 | Component | Implemented here | External dependency |

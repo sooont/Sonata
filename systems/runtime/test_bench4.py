@@ -4,12 +4,13 @@ from unittest.mock import patch
 import bench4 as b
 
 class Fake:
-    def __init__(self,broken=False):
+    def __init__(self,broken=False,slots=4):
         self.http=self
         self.broken=broken
+        self.slots=slots
         self.bodies=[]
     def get(self,*_):
-        return [{'is_processing':bool(self.bodies)} for i in range(4)]
+        return [{'is_processing':bool(self.bodies)} for i in range(self.slots)]
     def open(self,request,timeout):
         self.bodies.append(json.loads(request.data))
         class Stream:
@@ -46,4 +47,13 @@ class StreamingTests(unittest.TestCase):
         with patch.object(b,'b',Fake(True)),patch.object(b,'alias','dummy',create=True):
             with self.assertRaisesRegex(RuntimeError,'missing timings'):
                 b.trial(1,'chat',7,width=1)
+    def test_wide(self):
+        f=Fake(slots=8)
+        with patch.object(b,'b',f),patch.object(b,'alias','dummy',create=True),contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(RuntimeError, 'exceeds available'):
+                b.trial(1,'chat',7,width=9)
+            g,_=b.trial(1,'chat',7,width=8,fixed_work=True)
+        self.assertEqual(len(g['rows']),8)
+        self.assertEqual(len({r['messages'][0]['content'] for r in f.bodies}),8)
+        self.assertTrue(all(x['ignore_eos'] and not x['cache_prompt'] for x in f.bodies))
 if __name__=='__main__':unittest.main()

@@ -1,4 +1,5 @@
 #include "worker.hpp"
+#include "fanout.hpp"
 #include <cstdlib>
 #include <iostream>
 #include <unistd.h>
@@ -71,6 +72,44 @@ void partition() {
     rejects([&]{Sample t(f.path);});
 }
 
+void fanout() {
+    Temp file;
+    fixture(file.path);
+    Sample s(file.path);
+    for (const std::vector<int> &rates : std::vector<std::vector<int>>{
+             {1}, {1,1}, {1,1,3,2}, std::vector<int>(64,1)}) {
+        ExpertSplit split(s.ids,rates);
+        std::vector<int> seen(s.rows());
+        std::map<int,int> owner;
+        std::vector<float> rows(s.branches.size()), reduced(s.x.size());
+        for (int i = 0; i < int(rates.size()); ++i) {
+            const auto &part = split.parts[i];
+            if (part.rows.empty()) {
+                check(part.mask.empty() && part.experts.empty(),"idle team received data");
+                continue;
+            }
+            auto cpu = split.ids_for(i,false), gpu = split.ids_for(i,true);
+            for (int r = 0; r < s.rows(); ++r) {
+                if (std::find(part.rows.begin(),part.rows.end(),r) == part.rows.end()) {
+                    check(cpu[r] == -1 && gpu[r] == -1,"missing mask");
+                    continue;
+                }
+                check(cpu[r] == s.ids[r] && part.experts.at(gpu[r]) == cpu[r],"compact ID mismatch");
+                check(++seen[r] == 1 && owner.emplace(cpu[r],i).first->second == i,"duplicate owner");
+                std::copy_n(s.branches.data()+r*s.dim,s.dim,rows.data()+r*s.dim);
+            }
+        }
+        check(std::count(seen.begin(),seen.end(),1) == s.rows(),"missing expert row");
+        reduce_rows(s,rows,reduced);
+        check(reduced == s.expected,"ordered reduction");
+    }
+    rejects([&]{ ExpertSplit p(s.ids,{}); });
+    rejects([&]{ ExpertSplit p(s.ids,{1,0}); });
+    rejects([&]{ ExpertSplit p({-1},{1}); });
+    ExpertSplit p({10,11,12,13,14,15},{1,2});
+    check(p.parts[0].rows.size() == 2 && p.parts[1].rows.size() == 4,"weighted assignment");
+}
+
 void notifications() {
     { Worker idle([]{}); check(!idle.started_thread(),"spinning before the first job"); }
     int in = 0, out = -1;
@@ -99,6 +138,7 @@ void notifications() {
 int main() try {
     notifications();
     partition();
+    fanout();
     std::cout << "worker, capture, placement and row mapping passed\n";
 } catch (const std::exception &e) {
     std::cerr << e.what() << "\n"; return 1;

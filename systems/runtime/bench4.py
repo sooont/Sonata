@@ -12,9 +12,9 @@ class LocalServer:
     class RejectRedirect(u.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, headers, newurl):
             raise RuntimeError('Redirects are disabled')
-    def __init__(self):
+    def __init__(self, key=None):
         self.http=u.build_opener(u.ProxyHandler({}),self.RejectRedirect())
-        key=os.environ.get('LLAMA_API_KEY')
+        if key is None:key=os.environ.get('LLAMA_API_KEY')
         if key:self.http.addheaders=[('Authorization','Bearer '+key)]
     def get(self,port,endpoint):
         with self.http.open(f'http://127.0.0.1:{port}/{endpoint}',timeout=5) as f:
@@ -32,10 +32,13 @@ def percentile(vals,p):
     arr=sorted(vals)
     return arr[max(0,math.ceil(len(vals)*p)-1)] if arr else None
 def compact(x):return round(x,5)
-def send(port,uid,messages,limit,seed,delay,group,barrier,clock,store=False):
+def send(port,uid,messages,limit,seed,delay,group,barrier,clock,fixed_work=False):
     body=dict(model=alias,stream=True,stream_options=dict(include_usage=True),max_tokens=limit,temperature=0.45,top_p=.95,
               seed=seed,reasoning_effort='low',messages=messages,timings_per_token=True)
     if group in ('coldcontext','arrive','varied'):body['cache_prompt']=False
+    if fixed_work:
+        body.pop('reasoning_effort')
+        body.update(cache_prompt=False, ignore_eos=True, temperature=0)
     req=u.Request(f'http://127.0.0.1:{port}/v1/chat/completions',json.dumps(body).encode(),{'Content-Type':'application/json'})
     answer=[];events=[];usage={};tim={};finish=None;first=None;prev=0;missing=0
     barrier.wait(timeout=10)
@@ -44,7 +47,7 @@ def send(port,uid,messages,limit,seed,delay,group,barrier,clock,store=False):
     begin=time.monotonic()-epoch
     with b.http.open(req,timeout=650) as f:
         replica=getattr(f,'headers',{}).get('X-Inference-Replica')
-        replica=int(replica) if replica in ('0','1') else None
+        replica=int(replica) if replica and replica.isdecimal() else None
         for line in f:
             if not line.startswith(b'data:'): continue
             raw=line[5:].strip()
@@ -80,28 +83,38 @@ def send(port,uid,messages,limit,seed,delay,group,barrier,clock,store=False):
     return result,text
 def count_at(row,t):
     data=row['events'];i=bisect.bisect_right(data,[t,10**9]);return data[i-1][1] if i else 0
-def trial(port,kind,limit,width=4,prior=None,seed=746,offset=0,tag=''):
-    require(1<=width<=4,'width')
-    slots=b.get(port,'slots')
+def trial(port,kind,limit,width=4,prior=None,seed=746,offset=0,tag='',fixed_work=False):
+    # An explicit port per client gives an independent direct-replica control.
+    single = isinstance(port, int)
+    ports = [port] if single else list(port)
+    require(width > 0 and (single or len(ports) == width), 'one endpoint per client required')
+    def read_slots():
+        return [slot for p in dict.fromkeys(ports) for slot in b.get(p,'slots')]
+    slots=read_slots()
+    require(1<=width<=len(slots),'width exceeds available slots')
+    if single:ports *= width
     require(not any(x['is_processing'] for x in slots),'other traffic, stop trial')
     clock=[]; barrier=threading.Barrier(width+1,action=lambda:clock.append(time.monotonic()))
     start=tstamp()
-    delays=[0,1.5,3.5,6.] if kind=='stagger' else ([0,0,1,1.5] if kind=='arrive' else [0]*width)
+    delays=[0,1.5,3.5,6.] if kind=='stagger' else ([0,0,1,1.5] if kind=='arrive' else [0])
     def chat(i):
         n=(i+offset)%4
         if kind=='follow':return [dict(role='user',content=Q['chat'][n]),dict(role='assistant',content=prior[i]),dict(role='user',content=Q[kind][n])]
-        return [dict(role='user',content=Q[kind][n])]
+        content=Q[kind][n]
+        if width>4:content=f"Request {i+1}.\n"+content
+        return [dict(role='user',content=content)]
     with ThreadPoolExecutor(max_workers=width) as pool:
-        fs=[pool.submit(send,port,i,chat(i),limit,seed+(i+offset)%4,delays[i],kind,barrier,clock) for i in range(width)]
+        fs=[pool.submit(send,ports[i],i,chat(i),limit,seed+(i+offset)%width,delays[i%len(delays)],
+                        kind,barrier,clock,fixed_work) for i in range(width)]
         barrier.wait(timeout=15)
         active=[];t0=time.monotonic()
         while not all(f.done() for f in fs):
             if time.monotonic()-t0>720:raise TimeoutError('group timeout')
             try:
-                s=b.get(port,'slots')
+                s=read_slots()
                 active.append((compact(time.monotonic()-clock[0]),sum(v.get('is_processing',0) for v in s)))
             except OSError: pass
-            time.sleep(.45)
+            time.sleep(.05 if fixed_work else .45)
         rs=[f.result() for f in fs]
     rows=[r[0] for r in rs]
     t1=max(x['first'] for x in rows);t2=min(x['last'] for x in rows)
@@ -110,6 +123,7 @@ def trial(port,kind,limit,width=4,prior=None,seed=746,offset=0,tag=''):
         x['overlap_n']=count_at(x,t2)-count_at(x,t1) if t2>t1 else 0
         x['overlap_tps']=compact(x['overlap_n']/(t2-t1)) if t2>t1 else None
     res=dict(utc=start,tag=tag,kind=kind,limit=limit,seed=seed,offset=offset,slots=len(slots),width=width,
+        fixed_work=fixed_work,
         peak_active=max([0]+[x[1] for x in active]),overlap=compact(max(0,t2-t1)),window=[t1,t2],
         elapsed=compact(elapsed),aggregate_e2e=compact(sum(x['n'] for x in rows)/elapsed),
         aggregate_overlap=compact(sum(x['overlap_tps'] or 0 for x in rows)),active=active,rows=rows)
@@ -127,11 +141,12 @@ def main():
     parser.add_argument('--seed',type=int,default=746)
     parser.add_argument('--kinds',nargs='+',choices=list(Q),default=['chat'])
     parser.add_argument('--output',type=Path,default=Path('clients.ndjson'))
-    parser.add_argument('--width',type=int,choices=[1,2,3,4],default=4)
+    parser.add_argument('--width',type=int,default=4,help='concurrent requests, up to the number of slots')
+    parser.add_argument('--fixed-work',action='store_true',help='no prompt cache, greedy, ignore EOS for timing')
     parser.add_argument('--matched',action='store_true',help='replay the original baseline sequence and seeds')
     args=parser.parse_args()
     alias=args.model
-    if not (1<=args.port<=65535 and 2<=args.limit<=8192):
+    if not (1<=args.port<=65535 and 2<=args.limit<=8192 and args.width>=1):
         parser.error('invalid port or token limit')
     if 'follow' in args.kinds and 'chat' not in args.kinds[:args.kinds.index('follow')]:
         parser.error('run chat before follow for an actual continuing dialogue')
@@ -141,14 +156,14 @@ def main():
     prior=None
     with args.output.open('x',encoding='utf8') as f:
         for kind,limit,seed,width in tasks:
-            group,reply=trial(args.port,kind,limit,width,prior,seed,tag='local')
+            group,reply=trial(args.port,kind,limit,width,prior,seed,tag='local',fixed_work=args.fixed_work)
             if kind=='chat':prior=reply
             print(json.dumps(group,separators=(',',':')),file=f,flush=True)
             rates=[row['overlap_tps'] for row in group['rows']]
-            sufficient=(width==4 and group['peak_active']==4 and all(row['overlap_n']>=64 for row in group['rows']))
-            if width == 4 and sufficient:
+            sufficient=(group['peak_active']==width and all(row['overlap_n']>=64 for row in group['rows']))
+            if sufficient:
                 print("slowest concurrent stream",min(rates),"token/s")
-            elif width == 4:
+            else:
                 print("insufficient concurrent decode")
 if __name__=='__main__':
     main()

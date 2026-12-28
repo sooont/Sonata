@@ -44,3 +44,6 @@ jobs:
       - run: python -B systems/check.py
       - run: python -B systems/runtime/test_pair_server.py
       - run: python -B systems/runtime/test_bench4.py
+      - run: python -B systems/runtime/test_runtime.py
+      - run: python -B systems/runtime/launch.py --gpus none --threads 1
+      - run: python -B systems/runtime/evidence.py
