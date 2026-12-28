@@ -78,11 +78,25 @@ In ABBA order, A denotes the ordinary CPU graph and B enables the fused CPU oper
 
 The paired step median **rose 0.45% and fell 0.29%**. This test shows no consistent median speedup. It sends all routed experts to the CPU and processes changing inputs and routes, unlike the hybrid FFN experiment. Each p95 pools only 40 measured paired steps per condition. The tail differences need more replication. All 86,876,160 FP32 logits compared with the first two files matched byte for byte. This validates execution equivalence on the particular inputs.
 
+### Placement control on the full CPU graph
+
+A socket's CPU affinity does not set the home of existing mapped weight pages. During isolated checks, Linux NUMA accounting for the benchmark's five GGUF mappings reported about 46.8 GiB on node 0 and 82.5 GiB on node 1. These resident sizes cannot tell us the share of remote reads.
+
+We held both CPU operators on and changed one thing in a **second ABBA / BAAB study**. In the treatment condition, lane 1 used a first-touch private copy on socket 0 of all 120 routed weight tensors. The other lane continued using the mapped weights. Both conditions used the [same two CPU lists](moe/data/copy-cores.json) within this study. The other experiment used its own masks. Loading and byte verification are outside the step timer.
+
+| Assignment | Mapped p50 | Copy p50 | Mapped p95 | Copy p95 |
+|---|---:|---:|---:|---:|
+| First input pair on socket 1 | 117.125 | 114.322 | 123.143 | 123.682 |
+| Second input pair on socket 1 | 117.015 | 114.684 | 120.921 | 115.777 |
+
+Medians improved **2.39% and 1.99%**. Of the 20 input positions per assignment, 17 and 19 had a lower mean across the two repeats with a copy. The tail did not improve consistently. Every compared logit matched byte for byte. The extra allocation was 132,391,895,040 bytes (123.30 GiB). Median copy and verification time was 4.620493 seconds at startup. These gains do not close the whole socket gap. This control changes memory location and ownership, has a large capacity cost and stays off by default. [Raw results](moe/data/cpu-copy.csv) retain all 384 lane-level observations.
+
 ## Inspect the records
 
 ~~~bash
 python3 -B systems/check.py
 python3 -B systems/moe/step_report.py systems/moe/data/cpu-steps.csv
+python3 -B systems/moe/step_report.py systems/moe/data/cpu-copy.csv
 python3 -B systems/moe/report.py --strict systems/moe/data/ffn-*.csv.gz
 python3 -B systems/moe/waits.py systems/moe/data/ffn-v2-*.csv.gz systems/moe/data/ffn-flow-*.csv.gz
 ~~~

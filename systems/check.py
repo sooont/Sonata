@@ -81,6 +81,23 @@ class Evidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             report.summarize(rows)
 
+    def test_socket_copy(self):
+        data = ROOT/"moe/data"
+        rows = step_report.read(data/"cpu-copy.csv")
+        result = step_report.summarize(rows)
+        self.assertEqual(result["rows"], 384)
+        self.assertEqual(result["copy_GiB"], 123.299560546875)
+        self.assertEqual(result["copy_median_s"], 4.620493)
+        self.assertEqual([group[-1] for group in result["summary"]], [17, 19])
+        for name in ["step-cores", "copy-cores"]:
+            cpus = json.loads((data/(name+".json")).read_text())
+            self.assertEqual([len(mask) for mask in cpus], [60, 60])
+            self.assertEqual(len(set(cpus[0]+cpus[1])), 120)
+            self.assertTrue(all(cpu//96 == 1-lane for lane, mask in enumerate(cpus) for cpu in mask))
+        rows[0]["copy_us"] = "1"
+        with self.assertRaises(ValueError):
+            step_report.summarize(rows)
+
     def test_resident_sets(self):
         ranking = (ROOT/"placement/pref.rank").read_text().splitlines()
         plan = (ROOT/"moe/residency.txt").read_text().splitlines()
