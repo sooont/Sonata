@@ -1,0 +1,26 @@
+{
+  "chat": [
+    "我在做一个多线程 C++ 向量计算库，机器是双路服务器。你能把线程池、任务粒度、内存分配和缓存行对齐之间的关系讲清楚吗？从一个矩阵向量乘法的示例开始，给出具体代码和测试步骤，我想跟着动手。",
+    "We run a small online shop and are migrating a slow daily inventory report from spreadsheets to PostgreSQL. Write an implementation plan with sample tables, realistic queries, indexes and a rollout plan. Show how to compare the new report to the old one. Explain the decisions for engineers new to SQL.",
+    "我们实验室打算用三个月做一次校园气象站维护。现在只有两个人、一台工作站和十二个传感器，怎么安排采集、校准、记录缺测和故障排查？请把每周该做的事展开说说，给出一个实用的工作表。",
+    "我刚接触 Python，想给自己的读书笔记做一个简单的命令行搜索工具。能用标准库带我做一个完整的例子吗？最好支持标签、时间范围、中文匹配和结果排序，讲讲每个函数的设计。"
+  ],
+  "follow": [
+    "我想先在一台开发机上实现。给我列一个能逐项执行的第一周计划，并把前两个实验写成可以直接编译和运行的最小工程，留出数据记录的位置。",
+    "Please develop the migration checklist into a test procedure, including sample data, validation queries, and a small checklist that a reviewer can follow without access to production.",
+    "传感器之间有时会同时掉线。按网络、电源、固件三个方向，写一份现场负责人能直接使用的排查手册，附记录表和培训用例。",
+    "我习惯按月整理笔记。帮我补上批量导入、检查日期字段和处理重复笔记的代码，顺便写几条可以自己运行的单元测试。"
+  ],
+  "fresh": [
+    "请帮我设计一个基于内存映射的大文件读取工具，按时间范围过滤日志，并说明怎样限制进程的内存占用。用 Python 演示，附运行示例和改进方向。",
+    "Design a reproducible benchmark for a local analytics service. We need several query sizes, cold and warm runs, and percentile latency reporting. Include executable example SQL and a Python harness that can also run on a laptop.",
+    "我要给新同学介绍 CPU、GPU 和主存之间的数据流动，尤其是在推理阶段的矩阵计算。请按大学实验课的形式给出讲解、例程和实验步骤，最好包含图示。",
+    "给我写一份城市骑行社的周末活动方案。报名人数三十人，分新手和进阶两组。需要考虑路线、预算、物资、天气备选和活动回访，尽量具体。"
+  ],
+  "stagger": [
+    "准备一次技术读书会，主题为操作系统的页缓存和直接读写。请写讲义，给出清晰可操作的实验，展示 Linux 里怎么区分缓存命中和设备吞吐。",
+    "I have a Redis-backed task queue and want to prevent duplicate processing after a worker restarts. Walk me through the design tradeoffs, data structures, metrics, and a sample worker loop in Python.",
+    "我有半年的公交进站数据，只有刷卡时间、线路和站名，怎么用它研究工作日早晚高峰的变化？请给我一份研究计划，附分组方法、检查异常的步骤和数据展示建议。",
+    "从零搭建一个文档版本管理网站，前端用简单的 HTML，后端用 Python。请写出核心数据结构、路由、模板以及在自己的开发机上运行和测试的方法。"
+  ]
+}

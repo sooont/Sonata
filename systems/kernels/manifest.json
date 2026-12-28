@@ -1,0 +1,58 @@
+{
+  "linux_x86_64_release": {
+    "libggml-base.so.1.3.0": "595012e3a891959387e81ecdb325e706e2ffac86a2bbdf677bb620b28cc895a1",
+    "libggml-cpu.so.1.3.0": "a0d87b7528482113afe9e0f05559e9f74e2da11d7b7147afc197dd04587e141b",
+    "libggml-cuda.so.1.3.0": "171c9406bde676f519c2b063b09cdb136e4effc6a9fe0119dc77b79a5accd117",
+    "libggml.so.1.3.0": "0a909fd3d79d69375a86b06c1b89528c03be51e937b8912797a310a174c0a337",
+    "libllama-common.so.1.2.0": "1ee347e96826629bdbfbc3a06348b6aff1d0770410b88141162ccc9a76c4ea53",
+    "libllama-server-impl.so": "ea6cedb061e073f708395fd7478af203a6c465daacef0d6d8cfb3cf296d271c1",
+    "libllama.so.1.2.0": "f5198483bd4fa4d066189a2b01d13f79ad45db13ae9828e7e20f6f96152222ca",
+    "libmtmd.so.1.2.0": "2c499fbd36b4be591b308f74f2d9d4f1e1df4d47560c6234bfa1a42345304520",
+    "llama-server": "818b0ab79c284d8473e7b287af60617ad08174c556ba22de551324a2b2cc7d11",
+    "pair_server.py": "301b0c3a7c912c300956dbbf3f80c78ecc643490c72722edc5c62133b1e558a7"
+  },
+  "llama_cpp_commit": "525dba5653262812d0a607e9ef1d81a9c74a2fee",
+  "patch_sha256": "b1ca07d69abd8ff7c42e32a65401a6353e7ec8d84c546eb450b5ebbb322c9bc0",
+  "units": {
+    "common/sampling.cpp": {
+      "from_sha256": "7d0a3f2d8573ac73dcb7972c03724602b6f0b8c5ee72d96f537ed3b5588cc251",
+      "to_sha256": "c958d8cbab9231c3d760b4d9643d9d31c40894ce6fa75e9ebc697635581418b8"
+    },
+    "ggml/src/ggml-cpu/arch/x86/quants.c": {
+      "from_sha256": "f9ea484711512d9e04d30424593c532a9653af2168e54cdbd67bd1d568876cb6",
+      "to_sha256": "d0d3d5899d0ef47f9844cb8ab89adf8e5e0752f735f1bb7f0201d62b2a2b75a1"
+    },
+    "ggml/src/ggml-cpu/ggml-cpu.c": {
+      "from_sha256": "ea128cabf521f188486c05727c1fc5e2801aa4dbf5b2c6162bb45e87420d9b41",
+      "to_sha256": "1b6317f9bfe0984bc867fe5a3f7979dfd8d52ed19867c190141387256e06162a"
+    },
+    "ggml/src/ggml-cuda/mmvq.cu": {
+      "from_sha256": "8cc7479343f2a646b6e94f2acc5d97084c098321ea45c614f01c5199936e46b0",
+      "to_sha256": "5abb66e34fa333a149cbceb51da818c701a167432a4846ff4a28e3e543bb62df"
+    },
+    "src/llama-model.cpp": {
+      "from_sha256": "948db83da2d92d42c214aab20e254332713bd164565f8e75627b6516c014e227",
+      "to_sha256": "3886548db6af0311ce5e63941fbd9b2ce0d7238cd3e251730588647821af018d"
+    },
+    "src/llama-moe-cache.cpp": {
+      "from_sha256": "541a29b9bf87777c337d441e816c198e6c114465ec912f4c0fa50d843fe536d7",
+      "to_sha256": "3599ed853741c89e926fdf33fc7984fe9bec5b87c6a010aeca3a346464b23852"
+    },
+    "src/llama-sampler.cpp": {
+      "from_sha256": "4ebee0f29e27d356433811f6724959d4d96b89d968f6e38faa3747972bab00d2",
+      "to_sha256": "41796cf73518c0dee33aae97c3169d496e5b9d30237c0c65b2d569a05024d56e"
+    },
+    "src/models/deepseek41.cpp": {
+      "from_sha256": "712863040ce60ad3e2a45bee32f66d2b54e6c9e760a8415a391a1639c53f7892",
+      "to_sha256": "f04aa0b8d70ac91dfd4541c558c0cc5e5219878502355b6c3d6505a5a6c69237"
+    },
+    "tools/server/server-context.cpp": {
+      "from_sha256": "8b53a346401a0407ea9ff8943d052cd3844d2fca2c25c199f59b192b2f2b4da6",
+      "to_sha256": "de9df0dd0971fb68fc971e4e69bcfecf8dc4077d4d97cc6758ff75c24c8bcff1"
+    }
+  },
+  "upstream_archive_sha256": "3993111e0b4927c8b90da2ccaf1c3de9968dd40aaca53f2846f766d44db0bd89",
+  "upstream_archive_by_commit_sha256": "6bd719b79ba910a4ba43f2fcc279c03d7810980c74a645f971a73b5c903304a6",
+  "upstream_file_count": 5347,
+  "upstream_tree_sha256": "4056cfa26ad6b59089580bd93306ae0740595da14a7b8cf8e5f8ba36002d213a"
+}

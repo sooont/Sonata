@@ -1,0 +1,197 @@
+{
+  "equal48": {
+    "threads": 48,
+    "cap": 64,
+    "plan": 0,
+    "wait_ms": 0,
+    "ub": 64,
+    "mib": 34700,
+    "extra": {}
+  },
+  "equal80": {
+    "threads": 80,
+    "cap": 64,
+    "plan": 0,
+    "wait_ms": 0,
+    "ub": 64,
+    "mib": 34700,
+    "extra": {}
+  },
+  "qa01": {
+    "threads": 120,
+    "cap": 64,
+    "plan": 0,
+    "wait_ms": 0,
+    "ub": 64,
+    "mib": 34700,
+    "extra": {}
+  },
+  "qa02": {
+    "threads": 120,
+    "cap": 64,
+    "plan": 0,
+    "wait_ms": 8,
+    "ub": 64,
+    "mib": 34700,
+    "extra": {}
+  },
+  "qa03": {
+    "threads": 120,
+    "cap": 64,
+    "plan": 1,
+    "wait_ms": 8,
+    "ub": 64,
+    "mib": 34700,
+    "extra": {}
+  },
+  "qa04": {
+    "threads": 120,
+    "cap": 24,
+    "plan": 2,
+    "wait_ms": 8,
+    "ub": 64,
+    "mib": 34700,
+    "extra": {}
+  },
+  "pref01": {
+    "threads": 120,
+    "cap": 64,
+    "plan": 0,
+    "wait_ms": 8,
+    "ub": 64,
+    "mib": 34400,
+    "extra": {
+      "DS4_FIXED": "map"
+    }
+  },
+  "pref02": {
+    "threads": 120,
+    "cap": 64,
+    "plan": 0,
+    "wait_ms": 8,
+    "ub": 64,
+    "mib": 34400,
+    "extra": {
+      "DS4_FIXED": "ticket",
+      "DS4_HOST_MAX": "64"
+    }
+  },
+  "glu01": {
+    "threads": 120,
+    "cap": 64,
+    "plan": 0,
+    "wait_ms": 8,
+    "ub": 64,
+    "mib": 34700,
+    "extra": {
+      "DS4_FIXED": "ticket",
+      "DS4_HOST_MAX": "64",
+      "DS4_ACT": "0"
+    }
+  },
+  "glu02": {
+    "threads": 120,
+    "cap": 64,
+    "plan": 0,
+    "wait_ms": 8,
+    "ub": 64,
+    "mib": 34700,
+    "extra": {
+      "DS4_FIXED": "ticket",
+      "DS4_HOST_MAX": "64",
+      "DS4_ACT": "1"
+    }
+  },
+  "glu03": {
+    "threads": 120,
+    "cap": 32,
+    "plan": 2,
+    "wait_ms": 8,
+    "ub": 64,
+    "mib": 34700,
+    "extra": {
+      "DS4_FIXED": "ticket",
+      "DS4_HOST_MAX": "64",
+      "DS4_ACT": "1"
+    }
+  },
+  "glu04": {
+    "threads": 120,
+    "cap": 32,
+    "plan": 2,
+    "wait_ms": 8,
+    "ub": 128,
+    "mib": 33800,
+    "extra": {
+      "DS4_FIXED": "ticket",
+      "DS4_HOST_MAX": "128",
+      "DS4_ACT": "1"
+    }
+  },
+  "bulk01": {
+    "threads": 120,
+    "cap": 64,
+    "plan": 0,
+    "wait_ms": 8,
+    "ub": 64,
+    "mib": 34700,
+    "extra": {
+      "DS4_FIXED": "bulk",
+      "DS4_HOST_MAX": "64",
+      "DS4_ACT": "1"
+    }
+  },
+  "bulk02": {
+    "threads": 120,
+    "cap": 64,
+    "plan": 2,
+    "wait_ms": 8,
+    "ub": 128,
+    "mib": 34700,
+    "extra": {
+      "DS4_FIXED": "bulk",
+      "DS4_HOST_MAX": "128",
+      "DS4_ACT": "1"
+    }
+  },
+  "bulk03": {
+    "threads": 120,
+    "cap": 64,
+    "plan": 2,
+    "wait_ms": 8,
+    "ub": 128,
+    "mib": 34700,
+    "extra": {
+      "DS4_FIXED": "ticket",
+      "DS4_HOST_MAX": "128",
+      "DS4_ACT": "1"
+    }
+  },
+  "release": {
+    "threads": 120,
+    "cap": 64,
+    "plan": 2,
+    "wait_ms": 8,
+    "ub": 128,
+    "mib": 34700,
+    "extra": {
+      "DS4_FIXED": "bulk",
+      "DS4_HOST_MAX": "128",
+      "DS4_ACT": "1"
+    }
+  },
+  "flow": {
+    "threads": 120,
+    "cap": 64,
+    "plan": 2,
+    "wait_ms": 8,
+    "ub": 128,
+    "mib": 34700,
+    "extra": {
+      "DS4_FIXED": "bulk",
+      "DS4_HOST_MAX": "128",
+      "DS4_ACT": "1",
+      "PR_HOST_FLOW": "1"
+    }
+  }
+}

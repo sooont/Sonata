@@ -1,0 +1,1909 @@
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -1729,11 +1729,90 @@
+         }
+     }
+ }
+ 
++#define LAB_MODE 7
++#define LAB_CHUNK 128
++#define LAB_HIT(t) ((void)0)
++#define DS_FUSE 15
++#define DS_COUNT(n) ((void)0)
++
++// Same selected experts and same hidden state: [W_gate; W_up]*x.
++// As the two projections have independent destinations, they share one
++// quantization of x, one dispatch plan and one completion barrier.
++static bool ds4_compatible_pair(const struct ggml_tensor * a, const struct ggml_tensor * b) {
++    if (a->op!=GGML_OP_MUL_MAT_ID || b->op!=a->op ||
++        !((b->flags & GGML_TENSOR_FLAG_COMPUTE) && (a->flags & GGML_TENSOR_FLAG_COMPUTE)) ||
++        a->src[1]!=b->src[1] || a->src[2]!=b->src[2] || a->src[3] || b->src[3] || a->src[4] || b->src[4] ||
++        a->type!=GGML_TYPE_F32 || b->type!=a->type || a->view_src || b->view_src ||
++        memcmp(a->ne,b->ne,sizeof(a->ne)) || memcmp(a->nb,b->nb,sizeof(a->nb))) return false;
++    const struct ggml_tensor * w=a->src[0],* z=b->src[0],* x=a->src[1],* ids=a->src[2];
++    if(!w || !z || !x || !ids || z->type!=w->type || w->extra || z->extra ||
++            w->ne[0]!=5120 || w->ne[1]!=2304 || w->ne[2]!=384 || w->ne[3]!=1 ||
++            memcmp(w->ne,z->ne,sizeof(w->ne)) || memcmp(w->nb,z->nb,sizeof(w->nb)) ||
++            !(w->type==GGML_TYPE_IQ2_XXS || w->type==GGML_TYPE_IQ2_XS || w->type==GGML_TYPE_IQ1_M) ||
++            !(x->type==GGML_TYPE_F32 || x->type==GGML_TYPE_Q8_K || x->type==GGML_TYPE_BF16) ||
++            ids->type!=GGML_TYPE_I32 || ids->ne[0]!=6 || ids->ne[1]<1 || ids->ne[1]>((DS_FUSE&4)?128:8) ||
++            ids->ne[2]!=1 || ids->ne[3]!=1 || x->ne[0]!=5120 || x->ne[1]!=1 ||
++            x->ne[2]!=ids->ne[1] || x->ne[3]!=1 || a->ne[0]!=2304 || a->ne[1]!=6 ||
++            a->ne[2]!=x->ne[2] || a->ne[3]!=1 || !ggml_is_contiguous(a) || !ggml_is_contiguous(b)) return false;
++    const uintptr_t pa=(uintptr_t)a->data, pb=(uintptr_t)b->data;
++    return (pa && pb && (pa<pb ? pb-pa:pa-pb)>=ggml_nbytes(a));
++}
++
++#define DS_MAXTOK ((DS_FUSE&4)?128:8)
++#define DS_PAIRS(k,n) ((void)0)
++
++void ds4_iq_rows(int,int,int,int,const char *,size_t,const void *,const void *,float *,float *);
++
++
++// Fuse clamp-SwiGLU, blockwise Q8_K conversion and the down projection.
++// The original activation matrix is populated too, including inactive lanes.
++// The allocator may reuse dead gate/up storage for down, so defer *all*
++// down writes (including zero fill) to after the common plan barrier.
++static bool ds4_can_fuse_glu(const struct ggml_tensor * mid, const struct ggml_tensor * down) {
++    if (mid->op!=GGML_OP_GLU || ggml_get_glu_op(mid)!=GGML_GLU_OP_SWIGLU_CLAMP ||
++        down->op!=GGML_OP_MUL_MAT_ID || !(down->flags & GGML_TENSOR_FLAG_COMPUTE) ||
++        down->src[1]!=mid || down->src[3] || down->src[4] || mid->src[2] ||
++        mid->type!=GGML_TYPE_F32 || down->type!=GGML_TYPE_F32 ||
++        !ggml_is_contiguous(mid) || !ggml_is_contiguous(down) ||
++        mid->ne[0]!=2304 || mid->ne[1]!=6 || mid->ne[2]<1 || mid->ne[2]>DS_MAXTOK ||
++        mid->ne[3]!=1 || ggml_get_op_params_i32(mid,1)!=0 || !mid->data || !down->data ||
++        down->ne[0]!=5120 || down->ne[1]!=6 || down->ne[2]!=mid->ne[2] || down->ne[3]!=1 ||
++        mid->view_src || down->view_src || mid->extra || down->extra) return false;
++    const struct ggml_tensor * w=down->src[0], *ids=down->src[2];
++    if(!w || !ids || !w->data || !ids->data || w->extra || w->ne[0]!=2304 || w->ne[1]!=5120 ||
++       w->ne[2]!=384 || w->ne[3]!=1 || ids->ne[0]!=6 || ids->ne[1]!=mid->ne[2] ||
++       ids->ne[2]!=1 || ids->ne[3]!=1 || ids->type!=GGML_TYPE_I32 ||
++       !(w->type==GGML_TYPE_IQ2_XXS || w->type==GGML_TYPE_IQ2_XS || w->type==GGML_TYPE_IQ1_M) ||
++       type_traits_cpu[w->type].vec_dot_type!=GGML_TYPE_Q8_K) return false;
++    for(int k=0;k<2;k++) {
++        const struct ggml_tensor * x=mid->src[k];
++        if(!x || x->type!=mid->type || !x->data || !ggml_is_contiguous(x) ||
++            !ggml_are_same_shape(mid,x)) return false;
++        const uintptr_t a=(uintptr_t)mid->data,b=(uintptr_t)x->data;
++        if(a!=b && (a<b?b-a:a-b)<ggml_nbytes(mid))return false;
++    }
++    return ggml_get_op_params_f32(mid,3)>0.0f;
++}
++
++static inline void ds4_act_chunk(const struct ggml_tensor *mid,int k,int blocks) {
++    const int base=256*k;
++    float * out=(float *)mid->data+base;
++    const float * a=(const float *)mid->src[0]->data+base;
++    const float * b=(const float *)mid->src[1]->data+base;
++    const float cap=ggml_get_op_params_f32(mid,3);
++    for(int i=0;i<blocks*256;i++) {
++        // Identical order to ggml_compute_forward_swiglu_clamp_f32.
++        const float gate=cap<a[i]?cap:a[i];
++        const float up=b[i]<-cap?-cap:(cap<b[i]?cap:b[i]);
++        out[i]=gate/(1.f+expf(-gate))*up;
++    }
++}
++
+ static void ggml_compute_forward_mul_mat_id(
+         const struct ggml_compute_params * params,
+-              struct ggml_tensor * dst) {
++              struct ggml_tensor * dst, struct ggml_tensor * dst_b, bool act) {
+ 
+     const struct ggml_tensor * src0 = dst->src[0];
+     const struct ggml_tensor * src1 = dst->src[1];
+     const struct ggml_tensor * ids = dst->src[2];
+@@ -1788,9 +1867,29 @@
+     char * tiled_scratch = incr_ptr_aligned(&wdata_cur, ggml_tiled_wdata_size(nth, dst), 64);
+ 
+     GGML_ASSERT(params->wsize >= (size_t)((char *) wdata_cur - (char *) params->wdata));
+ 
+-    if (src1->type != vec_dot_type) {
++
++    // Q8_K scale and rounding are local to a block of 256. Flattening over
++    // (token, expert, block) avoids dispatching empty conversions on all
++    // but 9 or 20 cores. Input strides are preserved.
++    if ((DS_FUSE&1) && n_as==384 && n_ids==6 && ne12>=1 && ne12<=DS_MAXTOK && ne13==1 &&
++            vec_dot_type==GGML_TYPE_Q8_K && src1->type==GGML_TYPE_F32 && ne10%256==0 &&
++            (ne11==1 || ne11==6) && !params->use_ref) {
++        const int nb=(int)ne10/256;
++        const int nwork=nb*ne11*ne12;
++        const size_t bsize=ggml_type_size(GGML_TYPE_Q8_K);
++        const int end=nwork*(ith+1)/nth;
++        for(int k=nwork*ith/nth;k<end;) {
++            const int row=k/nb;
++            const int blocks=MIN(end-k,nb-k%nb);
++            const void *ptr=(const char*)src1->data+(row/ne11)*nb12+(row%ne11)*nb11+(k%nb)*256*nb10;
++            if(act)ds4_act_chunk(src1,k,blocks);
++            from_float((const float*)ptr,(char*)params->wdata+k*bsize,blocks*256);
++            k+=blocks;
++        }
++        if(ith==0) DS_COUNT(76);
++    } else if (src1->type != vec_dot_type) {
+         char * wdata = params->wdata;
+ 
+         const size_t nbw0 = ggml_type_size(vec_dot_type);
+         const size_t nbw1 = ggml_row_size(vec_dot_type, ne10);
+@@ -1829,8 +1928,248 @@
+         }
+ #endif
+     }
+ 
++    // Small multi-sequence IQ MoE. Each (token, selected expert, row range)
++    // owns a disjoint output. Keep the upstream Q8_K conversion and scales.
++    if (!params->use_ref && n_as == 384 && n_ids == 6 && ids->type == GGML_TYPE_I32 &&
++        ids->ne[1] >= 1 && ids->ne[1] <= DS_MAXTOK && ids->ne[2] == 1 && ids->ne[3] == 1 &&
++        ne12 == ids->ne[1] && ne13 == 1 && ne2 == ne12 && ne3 == 1 && ne1 == n_ids &&
++        ne0 == ne01 && ne00 == ne10 && ne01 % 128 == 0 && (ne11 == 1 || ne11 == n_ids) &&
++        (type == GGML_TYPE_IQ2_XXS || type == GGML_TYPE_IQ2_XS || type == GGML_TYPE_IQ1_M)
++        && LAB_MODE != 0) {
++        const int sched_mode = LAB_MODE;
++        const int chunk = LAB_CHUNK;
++        const size_t stride = src1->type == vec_dot_type ? nb11 : ggml_row_size(vec_dot_type, ne10);
++        const size_t token_stride = src1->type == vec_dot_type ? nb12 : stride*ne11;
++        const char * x = src1->type == vec_dot_type ? (const char *)src1->data : (const char *)params->wdata;
++        ggml_vec_dot_t const dot = type_traits_cpu[type].vec_dot;
++        ggml_from_float_t const store_rows = type_traits_cpu[dst->type].from_float;
++        const int tiles = (int)(ne01/chunk);
++
++        // Pair rows with identical expert id. Store shared work ordering in
++        // the existing per-expert atomic scratch area, after the first line.
++        // The bound is 128*6 entries. The two 32-bit arrays and header
++        // fit in the existing 382 cache lines of per-expert workspace.
++        const int nt=(int)ne12;
++        const int nids=nt*n_ids;
++        const bool with_pair=sched_mode==5 || sched_mode==7 || sched_mode==9;
++        const bool vec512=sched_mode>=4 && sched_mode!=8;
++        const bool local=sched_mode>=8 && nth>1 && nth%2==0;
++        const int gather=(sched_mode==4 || sched_mode==5);
++        struct ds4_plan { int count, nbigs; int first[768], second[768], bigs[96]; };
++        _Static_assert(sizeof(struct ds4_plan)<=382*CACHE_LINE_SIZE,"dispatch plan capacity");
++        struct ds4_plan *plan=(struct ds4_plan *)(atomic_current_chunk+2);
++        const int half=local ? (ith&1):0;
++        atomic_int *next=(atomic_int *)(atomic_current_chunk+half);
++        // A GPU hit is -1 in the CPU lane. Its destination is exactly zero.
++        // Clear disjoint 4 KiB segments before the same dispatch barrier.
++        // Only real dot products consume atomic work-queue slots.
++        const bool sparse=with_pair && (DS_FUSE&8) && nb0==sizeof(float);
++        if(sparse && !act) {
++            const int pieces=(int)((ne01+1023)/1024);
++            for(int q=ith;q<nids*pieces;q+=nth) {
++                const int i=q/pieces;
++                const int token=i/n_ids,slot=i%n_ids;
++                const int e=*(const int32_t *)((const char *)ids->data+token*ids->nb[1]+slot*ids->nb[0]);
++                if(e!=-1)continue;
++                const int lo=(q%pieces)*1024;
++                const size_t off=token*nb2+slot*nb1+lo*nb0;
++                const size_t bytes=MIN(1024,ne01-lo)*nb0;
++                memset((char *)dst->data+off,0,bytes);
++                if(dst_b) memset((char *)dst_b->data+off,0,bytes);
++            }
++        }
++        if(ith==0) {
++            plan->count=nids;
++            plan->nbigs=0;
++            // Keep the engine's tiled accumulation for experts with at least
++            // 8 rows. Its FP32 reduction order can differ from vec_dot.
++            if(nids>=8) {
++                memset(matrix_row_counts,0,384*sizeof(int64_t));
++                for(int i=0;i<nids;i++) {
++                    const int e=*(const int32_t *)((const char *)ids->data+(i/n_ids)*ids->nb[1]+(i%n_ids)*ids->nb[0]);
++                    GGML_ASSERT(e>=-1 && e<384);
++                    if(e<0) continue;
++                    const int row=matrix_row_counts[e]++;
++                    MMID_MATRIX_ROW(e,row)=(struct mmid_row_mapping){i%n_ids,i/n_ids};
++                    if(row==7) plan->bigs[plan->nbigs++]=e;
++                }
++            }
++            if(with_pair) {
++                int ngroup=0;
++                int pending[384];
++                memset(pending,0xff,sizeof(pending));
++                int pairs=0,zeros=0;
++                for(int i=0;i<nids;i++){
++                    const int e=*(const int32_t *)((const char *)ids->data+(i/n_ids)*ids->nb[1]+(i%n_ids)*ids->nb[0]);
++                    GGML_ASSERT(e>=-1 && e<384);
++                    if(e<0) {
++                        zeros++;
++                        if(sparse)continue;
++                        plan->first[ngroup]=i;
++                        plan->second[ngroup++]=-1;
++                    } else if(pending[e]>=0) {
++                        plan->first[ngroup]=pending[e];
++                        plan->second[ngroup++]=i;
++                        pending[e]=-1;
++                        pairs++;
++                    } else {
++                        pending[e]=i;
++                    }
++                }
++                for(int e=0;e<384;e++) if(pending[e]>=0) {
++                    plan->first[ngroup]=pending[e];plan->second[ngroup++]=-1;
++                }
++                GGML_ASSERT(ngroup+pairs+(sparse ? zeros : 0)==nids);
++                if(nt==4){DS_PAIRS(82,zeros*(dst_b?2:1)); DS_PAIRS(83,nids*(dst_b?2:1));}
++                if(nt>8){DS_PAIRS(84,zeros*(dst_b?2:1)); DS_PAIRS(85,nids*(dst_b?2:1));}
++                if(nt==4) DS_PAIRS(78,pairs*(dst_b ? 2:1));
++                if(nt>8) { DS_PAIRS(79,pairs*(dst_b ? 2:1)); DS_PAIRS(80,nids*(dst_b ? 2:1)); }
++                plan->count=ngroup;
++            }
++            atomic_store_explicit(next,local ? nth/2:nth,memory_order_relaxed);
++            if(local) atomic_store_explicit((atomic_int *)(atomic_current_chunk+1),nth/2,memory_order_relaxed);
++            LAB_HIT(MIN(nt,9));
++            if(dst_b) { LAB_HIT(MIN(nt,9)); DS_COUNT(77); }
++        }
++        ggml_barrier(params->threadpool);
++        if(sparse && act) {
++            const int pieces=(int)((ne01+1023)/1024);
++            for(int q=ith;q<nids*pieces;q+=nth) {
++                const int i=q/pieces;
++                const int token=i/n_ids,slot=i%n_ids;
++                const int e=*(const int32_t *)((const char *)ids->data+token*ids->nb[1]+slot*ids->nb[0]);
++                if(e!=-1)continue;
++                const int lo=(q%pieces)*1024;
++                const size_t off=token*nb2+slot*nb1+lo*nb0;
++                const size_t bytes=MIN(1024,ne01-lo)*nb0;
++                memset((char *)dst->data+off,0,bytes);
++                if(dst_b) memset((char *)dst_b->data+off,0,bytes);
++            }
++        }
++        uint64_t handled[6]={0};
++        for(int p=0;p<plan->nbigs;p++) {
++            const int e=plan->bigs[p];
++            const int32_t *loc=(const int32_t *)&MMID_MATRIX_ROW(e,0);
++            const bool done=ggml_compute_forward_mul_mat_id_tiled(params,dst,e,matrix_row_counts[e],loc,tiled_scratch);
++            if(dst_b) {
++                const bool other=ggml_compute_forward_mul_mat_id_tiled(params,dst_b,e,matrix_row_counts[e],loc,tiled_scratch);
++                GGML_ASSERT(done==other);
++            }
++            if(done) {
++                handled[e>>6]|=UINT64_C(1)<<(e&63);
++                if(ith==0) DS_PAIRS(81,matrix_row_counts[e]*(dst_b ? 2:1));
++            }
++        }
++        const int waves=2;
++        // K = number of matrices to evaluate, after removing device hits
++        // and pairing repeated experts. Round the total number of row
++        // tiles to full waves of the OpenMP team. Assign each matrix a
++        // contiguous interval of tiles, each tile a disjoint interval of
++        // 16-row quanta. No padding or extra arithmetic on model data.
++        const bool dynamic_rows=waves>0 && sched_mode==7 && nt<=8 && sparse && !plan->nbigs &&
++             (ne01==2304 || ne01==5120) && (chunk==32 || chunk==64 || chunk==128);
++        const int matrices=plan->count*(dst_b?2:1);
++        const int q=(int)ne01/16;
++        const int span=local ? tiles/2:tiles;
++        const int base=matrices*span;
++        const int tasks=dynamic_rows ? MIN(matrices*q, MAX(waves, (base+nth-1)/nth)*nth) : base;
++        const int start=sched_mode==2 ? tasks*ith/nth : local ? ith/2:ith;
++        const int end=sched_mode==2 ? tasks*(ith+1)/nth : tasks;
++        for(int item=start;item<end;
++            item=(sched_mode==2 ? item+1 : sched_mode==3 ? item+nth :
++                  atomic_fetch_add_explicit(next,1,memory_order_relaxed))) {
++            int group,rows,lo;
++            bool second;
++            if(dynamic_rows) {
++                const int matrix=item*matrices/tasks;
++                const int first=(matrix*tasks+matrices-1)/matrices;
++                const int end_tile=((matrix+1)*tasks+matrices-1)/matrices;
++                const int parts=end_tile-first;
++                const int rank=item-first;
++                lo=16*((rank*q)/parts);
++                rows=16*(((rank+1)*q)/parts)-lo;
++                second=dst_b && (matrix&1);
++                group=dst_b ? matrix/2:matrix;
++            } else {
++                second=dst_b && (item&1);
++                const int flat=dst_b ? item/2:item;
++                group=flat/span;
++                lo=(flat-group*span+half*span)*chunk;
++                rows=chunk;
++            }
++            struct ggml_tensor *target=second?dst_b:dst;
++            const int idx=with_pair?plan->first[group]:group;
++            const int idx2=with_pair?plan->second[group]:-1;
++            const int token=idx/n_ids;
++            const int slot=idx-token*n_ids;
++            const int expert=*(const int32_t *)((const char *)ids->data+token*ids->nb[1]+slot*ids->nb[0]);
++            char *out=(char *)target->data+token*nb2+slot*nb1+lo*nb0;
++            if(expert==-1) {
++                memset(out,0,rows*nb0);
++                continue;
++            }
++            GGML_ASSERT(expert>=0 && expert<n_as);
++            if(plan->nbigs && (handled[expert>>6]&(UINT64_C(1)<<(expert&63)))) continue;
++            const char *w=(const char *)target->src[0]->data+expert*nb02+lo*nb01;
++            const char *v=x+token*token_stride+(slot%ne11)*stride;
++            float tmp[128],tmp2[128];
++            if(!vec512) {
++                for(int r=0;r<rows;r++) dot(ne00,&tmp[r],0,w+r*nb01,0,v,0,1);
++            } else {
++                const int token2=idx2>=0 ? idx2/n_ids:0;
++                const int slot2=idx2>=0 ? idx2%n_ids:0;
++                const char *other=idx2>=0?x+token2*token_stride+(slot2%ne11)*stride:NULL;
++                ds4_iq_rows(type,gather,ne00,rows,w,nb01,v,other,tmp,tmp2);
++                if(idx2>=0) store_rows(tmp2,(char *)target->data+token2*nb2+slot2*nb1+lo*nb0,rows);
++            }
++            store_rows(tmp,out,rows);
++        }
++        ggml_compute_forward_mul_mat_id_scale(params, dst);
++        return;
++    }
++
++    // Single-token DSV4 MoE: dispatch work over selected slots, not the entire expert bank.
++    // The upstream q8_K conversion above and the downstream scale step stay unchanged.
++    if (!params->use_ref && n_as == 384 && n_ids == 6 && ids->type == GGML_TYPE_I32 &&
++        ids->ne[1] == 1 && ids->ne[2] == 1 && ids->ne[3] == 1 && ne12 == 1 && ne13 == 1 &&
++        ne2 == 1 && ne3 == 1 && ne1 == n_ids && ne0 == ne01 && ne00 == ne10 &&
++        ne01 % 32 == 0 && (ne11 == 1 || ne11 == n_ids) &&
++        (type == GGML_TYPE_IQ2_XXS || type == GGML_TYPE_IQ2_XS || type == GGML_TYPE_IQ1_M)) {
++        const size_t stride = src1->type == vec_dot_type ? nb11 : ggml_row_size(vec_dot_type, ne10);
++        const char * x = src1->type == vec_dot_type ? (const char *) src1->data : (const char *) params->wdata;
++        ggml_vec_dot_t const dot = type_traits_cpu[type].vec_dot;
++        ggml_from_float_t const store_rows = type_traits_cpu[dst->type].from_float;
++        const int tiles = (int) (ne01 / 32);
++        const int tasks = n_ids * tiles;
++        atomic_int * next = (atomic_int *) atomic_current_chunk;
++        if (ith == 0) {
++            atomic_store_explicit(next, nth, memory_order_relaxed);
++        }
++        ggml_barrier(params->threadpool);
++        for (int task = ith; task < tasks; task = atomic_fetch_add_explicit(next, 1, memory_order_relaxed)) {
++            const int slot = task / tiles;
++            const int64_t lo = (task % tiles) * 32;
++            const int expert = *(const int32_t *) ((const char *) ids->data + slot * ids->nb[0]);
++            char * out = (char *) dst->data + slot * nb1 + lo * nb0;
++            if (expert == -1) {
++                memset(out, 0, 32 * nb0);
++                continue;
++            }
++            GGML_ASSERT(expert >= 0 && expert < n_as);
++            const char * w = (const char *) src0->data + expert * nb02 + lo * nb01;
++            const char * v = x + (slot % ne11) * stride;
++            float tmp[32];
++            for (int r = 0; r < 32; ++r) {
++                dot(ne00, &tmp[r], 0, w + r * nb01, 0, v, 0, 1);
++            }
++            store_rows(tmp, out, 32);
++        }
++        ggml_compute_forward_mul_mat_id_scale(params, dst);
++        return;
++    }
++
+     if (ith == 0) {
+         // initialize matrix_row_counts
+         memset(matrix_row_counts, 0, n_as*sizeof(int64_t));
+ 
+@@ -2066,9 +2405,9 @@
+                 ggml_compute_forward_mul_mat(params, tensor);
+             } break;
+         case GGML_OP_MUL_MAT_ID:
+             {
+-                ggml_compute_forward_mul_mat_id(params, tensor);
++                ggml_compute_forward_mul_mat_id(params, tensor, NULL, false);
+             } break;
+         case GGML_OP_OUT_PROD:
+             {
+                 ggml_compute_forward_out_prod(params, tensor);
+@@ -3263,8 +3602,9 @@
+ 
+ 
+ // Try to fuse the current node with subsequent nodes for better performance.
+ // Returns the number of nodes skipped by fusion (>=1), or 0 if no fusion was applied.
++static bool ds4_act = false;
+ static bool ggml_cpu_disable_fusion = false;  // initialized once in ggml_cpu_init(), read-only afterwards
+ 
+ static int ggml_cpu_try_fuse_ops(
+         const struct ggml_cgraph * cgraph,
+@@ -3276,8 +3616,25 @@
+         return 0;
+     }
+ 
+     struct ggml_tensor * node = cgraph->nodes[node_n];
++
++    if (ds4_act && node->op==GGML_OP_GLU && node_n+1<cgraph->n_nodes &&
++        (DS_FUSE&1) && LAB_MODE==7 && ds4_can_fuse_glu(node,cgraph->nodes[node_n+1])) {
++        if(params->ith==0) {
++            static atomic_int reported=0;
++            if(!atomic_load_explicit(&reported,memory_order_relaxed) &&
++               !atomic_exchange_explicit(&reported,1,memory_order_relaxed))
++                GGML_LOG_INFO("DS4_ACT: fused clamp, Q8_K and IQ down, %d rows\n",(int)ggml_nrows(node));
++        }
++        ggml_compute_forward_mul_mat_id(params,cgraph->nodes[node_n+1],NULL,true);
++        return 1;
++    }
++    if ((DS_FUSE&2) && LAB_MODE!=0 && node_n+1<cgraph->n_nodes &&
++            ds4_compatible_pair(node,cgraph->nodes[node_n+1])) {
++        ggml_compute_forward_mul_mat_id(params,node,cgraph->nodes[node_n+1],false);
++        return 1;
++    }
+ 
+     if (node->op == GGML_OP_RMS_NORM) {
+         // RMS_NORM + MUL fusion
+         const enum ggml_op fuse_ops[] = { GGML_OP_RMS_NORM, GGML_OP_MUL };
+@@ -4133,8 +4490,10 @@
+         ggml_init_riscv_arch_features();
+ #endif
+ 
+         {
++            const char * opt = getenv("DS4_ACT");
++            ds4_act = opt && strcmp(opt,"1")==0;
+             const char * env = getenv("GGML_CPU_DISABLE_FUSION");
+             ggml_cpu_disable_fusion = (env != NULL && atoi(env) == 1);
+         }
+ 
+--- a/ggml/src/ggml-cpu/arch/x86/quants.c
++++ b/ggml/src/ggml-cpu/arch/x86/quants.c
+@@ -2396,8 +2396,33 @@
+         const __m128i sc128  = _mm256_extracti128_si256(mins_and_scales, 0);
+         const __m256i scales = MM256_SET_M128I(sc128, sc128);
+ 
+         const __m256i hbits = _mm256_loadu_si256((const __m256i*)x[i].qh);
++#if defined(__AVX512VNNI__) && defined(__AVX512VL__)
++        (void) mone;
++        // The high bit of each 5-bit weight is stored in a separate bit plane.
++        // Combine it with the low nibble, then fuse signed 16-bit multiply-adds
++        // into two independent 32-bit accumulators (non-saturating VNNI).
++        __m256i even_sum = _mm256_setzero_si256();
++        __m256i odd_sum  = _mm256_setzero_si256();
++        const __m256i bit4 = _mm256_set1_epi8(16);
++        for (int j = 0; j < 4; ++j) {
++            const __m256i packed = _mm256_loadu_si256((const __m256i *)(q5 + 32*j));
++            const __m256i e = j <= 2 ? _mm256_slli_epi16(hbits, 4-2*j) : _mm256_srli_epi16(hbits, 2*j-4);
++            const __m256i o = j <= 1 ? _mm256_slli_epi16(hbits, 3-2*j) : _mm256_srli_epi16(hbits, 2*j-3);
++            const __m256i low = _mm256_or_si256(_mm256_and_si256(packed, m4), _mm256_and_si256(e, bit4));
++            const __m256i high = _mm256_or_si256(_mm256_and_si256(_mm256_srli_epi16(packed,4), m4), _mm256_and_si256(o, bit4));
++            const __m256i a = _mm256_loadu_si256((const __m256i *)(q8 + 64*j));
++            const __m256i b = _mm256_loadu_si256((const __m256i *)(q8 + 64*j+32));
++            even_sum = _mm256_dpwssd_epi32(even_sum, _mm256_maddubs_epi16(low,a),
++                         _mm256_shuffle_epi8(scales, get_scale_shuffle_k4(2*j)));
++            odd_sum = _mm256_dpwssd_epi32(odd_sum, _mm256_maddubs_epi16(high,b),
++                         _mm256_shuffle_epi8(scales, get_scale_shuffle_k4(2*j+1)));
++        }
++        const __m256i sumi = _mm256_add_epi32(even_sum, odd_sum);
++
++
++#else
+         __m256i hmask = mone;
+ 
+         __m256i sumi = _mm256_setzero_si256();
+ 
+@@ -2432,8 +2457,9 @@
+             sumi = _mm256_add_epi32(sumi, _mm256_add_epi32(p16_0, p16_1));
+ 
+         }
+ 
++#endif
+         __m256 vd = _mm256_set1_ps(d);
+         acc = _mm256_fmadd_ps(vd, _mm256_cvtepi32_ps(sumi), acc);
+ 
+     }
+@@ -4234,4 +4260,203 @@
+     UNUSED(nb);
+     ggml_vec_dot_iq4_xs_q8_K_generic(n, s, bs, vx, bx, vy, by, nrc);
+ #endif
+ }
++
++
++// DSV4 CPU IQ kernels for a known EPYC 9654 build. Preserve integer
++// grouping into the same 8 lanes and the same per-block FP32 FMA order.
++// No dequantized model copy and no weight or activation re-quantization.
++#include <immintrin.h>
++#define DS4_INLINE static inline __attribute__((always_inline))
++DS4_INLINE uint16_t ds4_u16(const void *p) { uint16_t v; memcpy(&v,p,2);return v; }
++DS4_INLINE uint32_t ds4_u32(const void *p) { uint32_t v; memcpy(&v,p,4);return v; }
++DS4_INLINE uint64_t ds4_u64(const void *p) { uint64_t v; memcpy(&v,p,8);return v; }
++// 8 independent 7-bit masks -> 8 even-parity bytes in Q8 order.
++DS4_INLINE __mmask64 ds4_even(__m128i v) {
++    const __m128i bit = _mm_and_si128(_mm_popcnt_epi8(v),_mm_set1_epi8(1));
++    return (__mmask64)_mm_cvtsi128_si64(_mm_or_si128(v,_mm_slli_epi16(bit,7)));
++}
++DS4_INLINE __m512i ds4_scales(uint16_t x, int bits) {
++    const int64_t step=(int64_t)bits*0x0001000100010001LL;
++    const __m512i sh=_mm512_set_epi64(3*step,3*step,2*step,2*step,step,step,0,0);
++    const __m512i raw=_mm512_srlv_epi16(_mm512_set1_epi16(x), sh);
++    const __m512i t=_mm512_and_si512(raw,_mm512_set1_epi16((1<<bits)-1));
++    return _mm512_add_epi16(_mm512_slli_epi16(t,1),_mm512_set1_epi16(1));
++}
++DS4_INLINE __m512i ds4_lookup(const uint64_t *table, __m128i ids, const int gather) {
++    if (gather) return _mm512_i32gather_epi64(_mm256_cvtepu16_epi32(ids),table,8);
++    uint16_t a[8];_mm_storeu_si128((__m128i *)a,ids);
++    return _mm512_set_epi64(table[a[7]],table[a[6]],table[a[5]],table[a[4]],
++                            table[a[3]],table[a[2]],table[a[1]],table[a[0]]);
++}
++DS4_INLINE __m256 ds4_reduce8(__m512i x) {
++    return _mm256_cvtepi32_ps(_mm256_add_epi32(_mm512_castsi512_si256(x),_mm512_extracti32x8_epi32(x,1)));
++}
++// Use VPSUBB with a mask to match PSIGNB even for a signed byte of -128.
++DS4_INLINE __m512i ds4_add(__m512i sum,__m512i mag,__mmask64 neg,__m512i y,__m512i scale) {
++    const __m512i q=_mm512_mask_sub_epi8(y,neg,_mm512_setzero_si512(),y);
++    return _mm512_dpwssd_epi32(sum,_mm512_maddubs_epi16(mag,q),scale);
++}
++DS4_INLINE void ds4_iq_blockdot(
++        const int type, const int pair, const int gather, const int n,
++        const void *vx, const block_q8_K *a, const block_q8_K *b,
++        float *out, float *other) {
++    const int iq1=(type==GGML_TYPE_IQ1_M);
++    __m256 fa=_mm256_setzero_ps(),fb=_mm256_setzero_ps();
++    __m256 ga=_mm256_setzero_ps(),gb=_mm256_setzero_ps();
++    for (int h=0;h<n/QK_K;h++) {
++        const block_iq2_xxs *xx=(const block_iq2_xxs *)vx;
++        const block_iq2_xs  *xs=(const block_iq2_xs *)vx;
++        const block_iq1_m   *im=(const block_iq1_m *)vx;
++        ggml_half raw;
++        if (iq1) {
++            const uint16_t nibs=(uint16_t)_pext_u64(ds4_u64(im[h].scales),0xf000f000f000f000ULL);
++            memcpy(&raw,&nibs,sizeof(raw));
++        } else raw=type==GGML_TYPE_IQ2_XS ? xs[h].d : xx[h].d;
++        const float d=GGML_CPU_FP16_TO_FP32(raw);
++        __m512i aa=_mm512_setzero_si512(),ab=_mm512_setzero_si512();
++        __m512i ba=_mm512_setzero_si512(),bb=_mm512_setzero_si512();
++        for (int k=0;k<4;k++) {
++            __m512i mag,scale;
++            __mmask64 neg=0,delta=0;
++            if (iq1) {
++                const uint32_t hi=ds4_u32(im[h].qh+4*k);
++                const __m128i low=_mm_loadl_epi64((const __m128i *)(im[h].qs+8*k));
++                const uint64_t hh=_pdep_u64(hi&0x77777777u,0x0f0f0f0f0f0f0f0fULL);
++                const __m128i ids=_mm_unpacklo_epi8(low,_mm_cvtsi64_si128(hh));
++                const __m512i grid=ds4_lookup(iq1s_grid,ids,gather);
++                mag=_mm512_abs_epi8(grid);
++                neg=_mm512_movepi8_mask(grid);
++                delta=(__mmask64)(_pdep_u64(_pext_u32(hi,0x88888888u),0x0101010101010101ULL)*255ULL);
++                scale=ds4_scales(ds4_u16(im[h].scales+2*k),3);
++            } else if (type==GGML_TYPE_IQ2_XS) {
++                const __m128i w=_mm_loadu_si128((const __m128i *)(xs[h].qs+8*k));
++                const __m128i ids=_mm_and_si128(w,_mm_set1_epi16(511));
++                mag=ds4_lookup(iq2xs_grid,ids,gather);
++                neg=ds4_even(_mm_cvtepi16_epi8(_mm_srli_epi16(w,9)));
++                scale=ds4_scales(ds4_u16(xs[h].scales+2*k),4);
++            } else {
++                const uint8_t *w=(const uint8_t *)(xx[h].qs+8*k);
++                const uint64_t codes=ds4_u32(w) | ((uint64_t)ds4_u32(w+8)<<32);
++                const uint32_t l=ds4_u32(w+4),r=ds4_u32(w+12);
++                mag=ds4_lookup(iq2xxs_grid,_mm_cvtepu8_epi16(_mm_cvtsi64_si128(codes)),gather);
++                const uint64_t packed=(l&0x0fffffffUL) | ((uint64_t)r<<28);
++                neg=ds4_even(_mm_cvtsi64_si128(_pdep_u64(packed,0x7f7f7f7f7f7f7f7fULL)));
++                const __m512i left=_mm512_set1_epi16(2*(l>>28)+1);
++                scale=_mm512_mask_set1_epi16(left,0xffff0000u,2*(r>>28)+1);
++            }
++            const __m512i qa=_mm512_loadu_si512(a[h].qs+64*k);
++            aa=ds4_add(aa,mag,neg,qa,scale);
++            if(iq1) ab=ds4_add(ab,_mm512_set1_epi8(1),delta,qa,scale);
++            if(pair) {
++                const __m512i qb=_mm512_loadu_si512(b[h].qs+64*k);
++                ba=ds4_add(ba,mag,neg,qb,scale);
++                if(iq1) bb=ds4_add(bb,_mm512_set1_epi8(1),delta,qb,scale);
++            }
++        }
++        const __m256 da=_mm256_set1_ps(d*a[h].d);
++        fa=_mm256_fmadd_ps(da,ds4_reduce8(aa),fa);
++        if(iq1) ga=_mm256_fmadd_ps(da,ds4_reduce8(ab),ga);
++        if(pair) {
++            const __m256 db=_mm256_set1_ps(d*b[h].d);
++            fb=_mm256_fmadd_ps(db,ds4_reduce8(ba),fb);
++            if(iq1) gb=_mm256_fmadd_ps(db,ds4_reduce8(bb),gb);
++        }
++    }
++    *out=iq1 ? hsum_float_8(fa)+IQ1M_DELTA*hsum_float_8(ga) : 0.125f*hsum_float_8(fa);
++    if(pair) *other=iq1 ? hsum_float_8(fb)+IQ1M_DELTA*hsum_float_8(gb) : 0.125f*hsum_float_8(fb);
++}
++
++// IQ1_M correction is constant on each group of eight activation bytes.
++// Store four int16 adjacent-pair sums per group. Negate the bytes before
++// summation so that the int8 value -128 follows the reference PSIGNB.
++// A whole 64-bit lane can then be selected by a single bit of the header.
++struct ds4_delta_pair { __m512i pos, neg; };
++DS4_INLINE void ds4_delta_prepare(struct ds4_delta_pair * p,const block_q8_K * a,int nb) {
++    const __m512i ones=_mm512_set1_epi8(1);
++    for(int h=0;h<nb;h++) {
++        for(int k=0;k<4;k++) {
++            const __m512i q=_mm512_loadu_si512(a[h].qs+k*64);
++            p[h*4+k].pos=_mm512_maddubs_epi16(ones,q);
++            p[h*4+k].neg=_mm512_maddubs_epi16(ones,_mm512_sub_epi8(_mm512_setzero_si512(),q));
++        }
++    }
++}
++DS4_INLINE void ds4_delta_dot(int pair,int gather,int nb,const block_iq1_m * im,
++        const block_q8_K *a,const block_q8_K *b,
++        const struct ds4_delta_pair *da,const struct ds4_delta_pair *db,float *out,float *other) {
++    __m256 fa=_mm256_setzero_ps(),fb=_mm256_setzero_ps();
++    __m256 ga=_mm256_setzero_ps(),gb=_mm256_setzero_ps();
++    for (int h=0;h<nb;h++) {
++        const uint16_t packed=(uint16_t)_pext_u64(ds4_u64(im[h].scales),0xf000f000f000f000ULL);
++        ggml_half raw;
++        memcpy(&raw,&packed,sizeof(raw));
++        const float d=GGML_CPU_FP16_TO_FP32(raw);
++        __m512i aa=_mm512_setzero_si512(),ab=_mm512_setzero_si512();
++        __m512i ba=_mm512_setzero_si512(),bb=_mm512_setzero_si512();
++        for (int k=0;k<4;k++) {
++            const uint32_t hi=ds4_u32(im[h].qh+4*k);
++            const __m128i low=_mm_loadl_epi64((const __m128i *)(im[h].qs+8*k));
++            const uint64_t hh=_pdep_u64(hi&0x77777777u,0x0f0f0f0f0f0f0f0fULL);
++            const __m128i ids=_mm_unpacklo_epi8(low,_mm_cvtsi64_si128(hh));
++            const __m512i grid=ds4_lookup(iq1s_grid,ids,gather);
++            const __m512i mag=_mm512_abs_epi8(grid);
++            const __mmask64 neg=_mm512_movepi8_mask(grid);
++            const __mmask8 delta=(__mmask8)_pext_u32(hi,0x88888888u);
++            const __m512i scale=ds4_scales(ds4_u16(im[h].scales+2*k),3);
++            const int t=h*4+k;
++            aa=ds4_add(aa,mag,neg,_mm512_loadu_si512(a[h].qs+64*k),scale);
++            ab=_mm512_dpwssd_epi32(ab,_mm512_mask_blend_epi64(delta,da[t].pos,da[t].neg),scale);
++            if(pair) {
++                ba=ds4_add(ba,mag,neg,_mm512_loadu_si512(b[h].qs+64*k),scale);
++                bb=_mm512_dpwssd_epi32(bb,_mm512_mask_blend_epi64(delta,db[t].pos,db[t].neg),scale);
++            }
++        }
++        const __m256 sa=_mm256_set1_ps(d*a[h].d);
++        fa=_mm256_fmadd_ps(sa,ds4_reduce8(aa),fa);
++        ga=_mm256_fmadd_ps(sa,ds4_reduce8(ab),ga);
++        if(pair) {
++            const __m256 sb=_mm256_set1_ps(d*b[h].d);
++            fb=_mm256_fmadd_ps(sb,ds4_reduce8(ba),fb);
++            gb=_mm256_fmadd_ps(sb,ds4_reduce8(bb),gb);
++        }
++    }
++    *out=hsum_float_8(fa)+IQ1M_DELTA*hsum_float_8(ga);
++    if(pair)*other=hsum_float_8(fb)+IQ1M_DELTA*hsum_float_8(gb);
++}
++void ds4_delta_rows(int gather,int n,int rows,const char *w,size_t stride,const void *a,const void *b,float *u,float *v);
++void ds4_delta_rows(int gather,int n,int rows,const char *w,size_t stride,const void *a,const void *b,float *u,float *v) {
++    GGML_ASSERT(n>0 && n<=5120 && n%256==0);
++    struct ds4_delta_pair da[80],db[80];
++    const int nb=n/256;
++    ds4_delta_prepare(da,a,nb);
++    if(b) ds4_delta_prepare(db,b,nb);
++#define DS4_CORRECTION(P,G) do { \
++    for(int r=0;r<rows;r++)ds4_delta_dot(P,G,nb,(const block_iq1_m *)(w+r*stride),a,b,da,db,u+r,P?v+r:NULL); \
++    return; } while(0)
++    if(b){ if(gather) DS4_CORRECTION(1,1); else DS4_CORRECTION(1,0); }
++    else { if(gather) DS4_CORRECTION(0,1); else DS4_CORRECTION(0,0); }
++#undef DS4_CORRECTION
++}
++
++void ds4_iq_rows(int type,int gather,int n,int rows,const char *w,size_t stride,const void *a,const void *b,float *u,float *v);
++void ds4_iq_rows(int type,int gather,int n,int rows,const char *w,size_t stride,const void *a,const void *b,float *u,float *v) {
++    if(type==GGML_TYPE_IQ1_M && !b && n<=5120 && rows>=32) {
++        ds4_delta_rows(gather,n,rows,w,stride,a,b,u,v);
++        return;
++    }
++#define DS4_ROWS(T,P,G) do { \
++ for (int r=0;r<rows;r++) ds4_iq_blockdot(T,P,G,n,w+r*stride,a,b,u+r,P?v+r:NULL); \
++ return; } while(0)
++#define DS4_KIND(T) do { if(b){ if(gather) DS4_ROWS(T,1,1); else DS4_ROWS(T,1,0); } \
++                        else { if(gather) DS4_ROWS(T,0,1); else DS4_ROWS(T,0,0); } } while(0)
++    switch(type) {
++        case GGML_TYPE_IQ2_XXS: DS4_KIND(GGML_TYPE_IQ2_XXS);
++        case GGML_TYPE_IQ2_XS: DS4_KIND(GGML_TYPE_IQ2_XS);
++        case GGML_TYPE_IQ1_M: DS4_KIND(GGML_TYPE_IQ1_M);
++        default: GGML_ABORT("unsupported IQ type");
++    }
++#undef DS4_KIND
++#undef DS4_ROWS
++}
++#undef DS4_INLINE
+--- a/common/sampling.cpp
++++ b/common/sampling.cpp
+@@ -1096,4 +1096,176 @@
+     if (sampling.grammar_lazy && sampling.grammar_triggers.empty()) {
+         throw std::runtime_error("Error: no triggers set for lazy grammar!");
+     }
+ }
++
++
++// CPU only. Acquire output rows with one thread after synchronization.
++// Each job consumes its own sampler and independent RNG. No llama_context
++// access happens on the worker threads. Main thread accepts in server order.
++#include <system_error>
++#include <sched.h>
++#include <cerrno>
++#include <cstdlib>
++static int ds4_guard_cores(int cpus[4]) {
++    const char * s = std::getenv("DS_SAMPLE_CPUS");
++    for (int i = 1; i < 4; ++i) {
++        if (s == nullptr || *s == 0) return i;
++        char * end = nullptr;
++        long c = strtol(s, &end, 10);
++        if (end == s || c < 0 || c >= CPU_SETSIZE || (*end && *end != ',')) return i;
++        cpus[i] = (int)c;
++        s = *end == ',' ? end + 1 : end;
++    }
++    return 4;
++}
++
++// One pool per caller. Job completion establishes a happens-before relation
++// with both the context's next decode and main-thread token acceptance.
++#include <condition_variable>
++#include <mutex>
++#include <thread>
++#include <exception>
++#include <memory>
++struct ds4_job {
++    common_sampler * sampler;
++    const float * row;
++    llama_token * out;
++    int n;
++    void apply() const {
++        const auto tm = sampler->tm();
++        sampler->cur.resize(n);
++        auto * cur = sampler->cur.data();
++        for (int t = 0; t < n; ++t) cur[t] = llama_token_data{t,row[t],0.0f};
++        auto & p = sampler->cur_p;
++        p = {cur, (size_t)n, -1, false};
++        llama_sampler_apply(sampler->chain,&p);
++        GGML_ASSERT(p.selected >= 0 && (size_t)p.selected < p.size);
++        *out = p.data[p.selected].id;
++    }
++};
++class ds4_worker {
++    std::mutex mu;
++    std::condition_variable ready,done;
++    bool running = false, quit = false;
++    ds4_job job = {};
++    std::exception_ptr error;
++    std::thread worker;
++    void loop(int cpu) {
++        cpu_set_t mask;
++        CPU_ZERO(&mask);
++        CPU_SET(cpu, &mask);
++        (void)sched_setaffinity(0,sizeof(mask),&mask);
++        std::unique_lock<std::mutex> lock(mu);
++        while (true) {
++            ready.wait(lock,[this] {return running || quit;});
++            if (quit) break;
++            lock.unlock();
++            try { job.apply(); } catch (...) { error = std::current_exception(); }
++            lock.lock();
++            running = false;
++            done.notify_one();
++        }
++    }
++public:
++    explicit ds4_worker(int cpu):worker([this,cpu] {loop(cpu);}) {}
++    ~ds4_worker() {
++        {
++            std::lock_guard<std::mutex> lock(mu);
++            quit = true;
++            ready.notify_one();
++        }
++        worker.join();
++    }
++    void dispatch(ds4_job what) {
++        std::lock_guard<std::mutex> lock(mu);
++        job = what;
++        error = nullptr;
++        running = true;
++        ready.notify_one();
++    }
++    std::exception_ptr finish() {
++        std::unique_lock<std::mutex> lock(mu);
++        done.wait(lock,[this]{return !running;});
++        return error;
++    }
++};
++bool ds4_sample_block(common_sampler **, llama_context *, const int *, llama_token *, int);
++
++bool ds4_sample_block(common_sampler ** samplers, llama_context * ctx,
++        const int * indices, llama_token * result, int count) {
++    int cpus[4] = {-1,-1,-1,-1};
++    if (count < 2 || count > 4 || ds4_guard_cores(cpus) < count) return false;
++    for (int j = 0; j < count; ++j) {
++        common_sampler * sm = samplers[j];
++        if (!sm || !sm->chain || sm->grmr || sm->rbudget || sm->params.backend_sampling) return false;
++        for (int k = 0; k < j; ++k) if (sm == samplers[k] || sm->chain == samplers[k]->chain) return false;
++    }
++#ifdef DS4_TIMING
++    const int parallel = (int)ds_sampler_state[3];
++    if (!parallel) return false;
++    const auto t0 = ggml_time_us();
++#endif
++    llama_synchronize(ctx);
++#ifdef DS4_TIMING
++    const auto t1 = ggml_time_us();
++#endif
++    const float * logits[4] = {};
++    const int n = llama_vocab_n_tokens(llama_model_get_vocab(llama_get_model(ctx)));
++    for (int j = 0; j < count; ++j) {
++        if (llama_get_sampled_token_ith(ctx, indices[j]) != LLAMA_TOKEN_NULL ||
++            llama_get_sampled_probs_ith(ctx, indices[j]) || llama_get_sampled_logits_ith(ctx, indices[j])) return false;
++        logits[j] = llama_get_logits_ith(ctx, indices[j]);
++        if (!logits[j]) return false;
++    }
++#ifdef DS4_TIMING
++    const auto t2 = ggml_time_us();
++    llama_token shadow[4] = {};
++    if (parallel == 3) {
++        for (int j = 0; j < count; ++j) {
++            auto * copy = common_sampler_clone(samplers[j]);
++            shadow[j] = common_sampler_sample(copy,ctx,indices[j],false);
++            common_sampler_free(copy);
++        }
++    }
++#endif
++
++    thread_local std::unique_ptr<ds4_worker> pool[4];
++    int workers = count;
++#ifdef DS4_TIMING
++    if (parallel == 1) workers = 1;
++#endif
++    for (int j = 1; j < workers; ++j) {
++        if (!pool[j]) {
++            try {pool[j].reset(new ds4_worker(cpus[j]));}
++            catch (const std::system_error &) { workers = j; break; }
++        }
++    }
++    ds4_job jobs[4] = {};
++    for (int j = 0; j < count; ++j) jobs[j] = {samplers[j], logits[j], result+j, n};
++    std::exception_ptr failed;
++    int dispatched = 1;
++    try {
++        for (; dispatched < workers; ++dispatched) pool[dispatched]->dispatch(jobs[dispatched]);
++        jobs[0].apply();
++        for (int j = workers; j < count; ++j) jobs[j].apply();
++    } catch (...) {failed = std::current_exception();}
++    for (int j = 1; j < dispatched; ++j) {
++        auto e = pool[j]->finish();
++        if (!failed) failed = e;
++    }
++    if (failed) std::rethrow_exception(failed);
++#ifdef DS4_TIMING
++    const auto t3 = ggml_time_us();
++    if (count == 4) {
++        ds_sampler_state[64]++;
++        ds_sampler_state[65] += t1-t0;
++        ds_sampler_state[66] += t2-t1;
++        ds_sampler_state[67] += t3-t2;
++    }
++    if (parallel == 3) for (int j = 0; j < count; ++j) {
++        ds_sampler_state[68]++;
++        if (shadow[j] != result[j]) ds_sampler_state[69]++;
++    }
++#endif
++    return true;
++}
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -1108,8 +1108,28 @@
+ 
+ //
+ // server_context_impl (private implementation)
+ //
++
++// Balance two long, splittable input queues. Equalize remaining work
++// after this iteration, subject to one row of progress for each.
++// No changes to token order, KV positions, sampling, or the decode path.
++static int ds4_quota(int a, int b, int q, int quantum, int policy) {
++    if (a < 1 || b < 1 || q < 2) return (q+1)/2;
++    if (a+b <= q) return a;
++    const int lo = std::max(1,q-b);
++    const int hi = std::min(a,q-1);
++    // argmin max(a-p, b-(q-p)), or proportional fair share
++    int p = policy == 2
++        ? int((int64_t(q)*a+(a+b)/2)/(a+b))
++        : (q+a-b+1)/2;
++    p = std::clamp(p,lo,hi);
++    if (quantum > 1 && q >= 2*quantum && a >= quantum && b >= quantum) {
++        int v = std::clamp(((p+quantum/2)/quantum)*quantum,quantum,q-quantum);
++        if (v >= lo && v <= hi) p=v;
++    }
++    return p;
++}
+ 
+ struct server_context_impl {
+     friend struct server_context;
+ 
+@@ -4333,14 +4353,49 @@
+ 
+         auto & alora_scale       = batch.alora_scale;
+         auto & alora_disabled_id = batch.alora_disabled_id;
+ 
++        // Ordinary, causal prompt rows only. Preserve the real n_batch for
++        // checkpoint accounting, non-causal tasks, and the KV scheduler.
++        static const int ds4_cap = [] {
++            const char * p = std::getenv("DS4_MIX_CAP");
++            return p ? std::atoi(p) : 0;
++        }();
++        static const bool ds4_fair = [] {
++            const char * p = std::getenv("DS4_MIX_FAIR");
++            return p && std::atoi(p) == 1;
++        }();
++        static const int ds4_plan = [] {
++            const char * v=std::getenv("DS4_PROMPT_PLAN");
++            return v ? std::clamp(std::atoi(v),0,2) : 0;
++        }();
++        bool ds4_regular = ds4_cap > 0 && slots.size() <= 4 && !mctx;
++        int ds4_pending = 0;
++        if (ds4_regular) {
++            for (auto & s : slots) {
++                if (!s.is_processing()) continue;
++                if (!s.task || s.task->type != SERVER_TASK_TYPE_COMPLETION ||
++                        s.task->is_parent() || s.task->is_child() || s.task->n_tokens_shared ||
++                        !s.lora.empty() || s.can_speculate() || !s.can_split() ||
++                        (s.state != SLOT_STATE_GENERATING && s.state != SLOT_STATE_STARTED &&
++                            s.state != SLOT_STATE_PROCESSING_PROMPT)) {
++                    ds4_regular = false;
++                    break;
++                }
++                ds4_pending += s.state != SLOT_STATE_GENERATING;
++            }
++        }
++        // At least one available row per waiting slot, even with a tiny cap.
++        const int ds4_limit = ds4_regular && batch.size() > 0 && ds4_pending > 0
++            ? std::min<int>(n_batch, std::max<int>(ds4_cap, int(batch.size()) + ds4_pending))
++            : n_batch;
++
+         // next, batch any pending prompts without exceeding n_batch
+         if (params_base.cont_batching || batch.size() == 0) {
+             bool add_ok = true; // false means the batch is full, skip remaining slots
+ 
+             iterate(slots, [&](server_slot & slot) {
+-                if (!add_ok || batch.size() >= n_batch) {
++                if (!add_ok || batch.size() >= ds4_limit) {
+                     return; // batch is full, skip remaining slots
+                 }
+ 
+                 if (!slot.is_processing() || slot.task->type == SERVER_TASK_TYPE_TTS || slot.task->type == SERVER_TASK_TYPE_REALTIME) {
+@@ -4827,9 +4882,31 @@
+ 
+                     const int32_t n_decision_first = slot.task->type == SERVER_TASK_TYPE_DECISION ? slot.task->decision.pos_first() : -1;
+ 
+                     // add prompt tokens for processing in the current batch
+-                    while (slot.prompt.n_tokens() < slot.task->n_tokens() && batch.size() < n_batch) {
++                    int ds4_stop = ds4_limit;
++                    if (ds4_regular && ds4_pending > 0 && (ds4_fair || ds4_plan)) {
++                        const int room = ds4_limit - int(batch.size());
++                        int share = (room + ds4_pending - 1) / ds4_pending;
++                        if (ds4_plan && slots.size() == 2 && ds4_pending == 2 && room >= 2) {
++                            auto & alt = &slot == &slots[0] ? slots[1] : slots[0];
++                            if (alt.state == SLOT_STATE_PROCESSING_PROMPT && alt.task && slot.can_batch_with(alt)) {
++                                const int a = int(slot.task->n_tokens())-int(slot.prompt.n_tokens());
++                                const int b = int(alt.task->n_tokens())-int(alt.prompt.n_tokens());
++                                if (a > 0 && b > 0 && a+b >= 2*n_ubatch) {
++                                    share = ds4_quota(a,b,room,n_ubatch,ds4_plan);
++                                    static const bool once = []{
++                                        fprintf(stderr,"DS4_PROMPT_PLAN: two compatible input queues active\n");
++                                        return true;
++                                    }();
++                                    (void)once;
++                                }
++                            }
++                        }
++                        ds4_stop = int(batch.size()) + share;
++                        --ds4_pending;
++                    }
++                    while (slot.prompt.n_tokens() < slot.task->n_tokens() && batch.size() < ds4_stop) {
+                         // get next token to process
+                         llama_token cur_tok = input_tokens[slot.prompt.n_tokens()];
+                         if (cur_tok == LLAMA_TOKEN_NULL) {
+                             break; // end of text chunk
+@@ -5268,8 +5345,33 @@
+                 }
+             }
+         });
+ 
++        extern bool ds4_sample_block(common_sampler **, llama_context *, const int *, llama_token *, int);
++
++        server_slot * ds4_slots[4] = {};
++        common_sampler * ds4_samplers[4] = {};
++        int ds4_index[4] = {};
++        llama_token ds4_result[4] = {};
++        int ds4_n = 0;
++        if (slots.size() >= 2 && slots.size() <= 4 && n_batch_tokens >= 2) {
++            for (auto & slot : slots) {
++                if (!is_inside_view(slot.i_batch) || slot.state != SLOT_STATE_GENERATING ||
++                        !slot.task || slot.task->is_parent() || slot.task->is_child() ||
++                        !slot.task->need_sampling() || !slot.smpl || slot.can_speculate() ||
++                        slot.task->params.sampling.n_probs || slot.task->type == SERVER_TASK_TYPE_TTS) continue;
++                if (ds4_n && slot.ctx_tgt != ds4_slots[0]->ctx_tgt) continue;
++                ds4_slots[ds4_n] = &slot;
++                ds4_samplers[ds4_n] = slot.smpl.get();
++                ds4_index[ds4_n] = slot.i_batch - off;
++                ++ds4_n;
++            }
++            if (ds4_n > 1) {
++                scoped_timer timer(t_sampl, n_sampl);
++                if (!ds4_sample_block(ds4_samplers, ds4_slots[0]->ctx_tgt, ds4_index, ds4_result, ds4_n)) ds4_n = 0;
++            } else ds4_n = 0;
++        }
++
+         auto accept_special_token = [&](server_slot & slot, llama_token token) {
+             return params_base.special ||
+                 slot.task->params.sampling.preserved_tokens.find(token) != slot.task->params.sampling.preserved_tokens.end();
+         };
+@@ -5328,10 +5430,13 @@
+ 
+             // shifted according to the current sub-batch
+             const int tok_idx = slot.i_batch - off;
+ 
+-            llama_token id;
+-            {
++            llama_token id = LLAMA_TOKEN_NULL;
++            for (int j = 0; j < ds4_n; ++j) {
++                if (&slot == ds4_slots[j]) { id = ds4_result[j]; break; }
++            }
++            if (id == LLAMA_TOKEN_NULL) {
+                 scoped_timer timer(t_sampl, n_sampl);
+                 id = common_sampler_sample(slot.smpl.get(), slot.ctx_tgt, tok_idx);
+             }
+ 
+--- a/src/llama-sampler.cpp
++++ b/src/llama-sampler.cpp
+@@ -1552,9 +1552,122 @@
+     auto * sctx = (llama_sampler_top_p *) smpl->ctx;
+     return sctx->get_name();
+ }
+ 
+-static void llama_sampler_top_p_apply(struct llama_sampler * smpl, llama_token_data_array * cur_p) {
++
++// Exact fast path for large, unsorted CPU top-p. Same FP32 normalization
++// order as upstream. No fixed top-k cap: ambiguous rows use native top-p.
++#include <cfenv>
++#include <immintrin.h>
++#include <cstddef>
++#include <cstring>
++#include <limits>
++
++#if defined(DS_NUCLEUS_TEST)
++static thread_local size_t ds4_skipped = 0, ds4_visited = 0;
++#endif
++
++static inline float ds4_logcut(float sum) {
++    // For 2^e <= sum < 2^(e+1), any positive x < 2^(e-24) cannot
++    // change round-to-nearest float(sum+x). Leave a >0.4 log-unit margin.
++    if (!(sum >= std::numeric_limits<float>::min())) return -INFINITY;
++    uint32_t raw;
++    std::memcpy(&raw,&sum,sizeof(raw));
++    const int e = int((raw >> 23) & 255)-127;
++    return float(e)*0.6931471805599453f - 17.1f;
++}
++
++__attribute__((target("avx512f,avx512vl")))
++static bool ds4_nucleus_avx(llama_token_data_array * cur, float p, size_t min_keep) {
++    constexpr size_t batch = 64, need = 256;
++    const size_t n = cur->size;
++    if (cur->sorted || n < need*batch || n%batch || n>1048576 || min_keep>need ||
++            !(p>0 && p<1) || std::fegetround()!=FE_TONEAREST) return false;
++    static_assert(sizeof(llama_token_data)==12 && offsetof(llama_token_data,logit)==4,"unexpected token layout");
++    thread_local std::vector<float> logits, maxes, order;
++    thread_local std::vector<llama_token_data> tmp;
++    const size_t blocks=n/batch;
++    logits.resize(n);
++    maxes.resize(blocks);
++    // Per-block maxima give an exact lower bound on the 256th global
++    // value. At least 256 distinct indices are >= this bound.
++    const __m512i offsets = _mm512_setr_epi32(1,4,7,10,13,16,19,22,25,28,31,34,37,40,43,46);
++    const __m512 high = _mm512_set1_ps(1e6f);
++    const __m512 low = _mm512_set1_ps(-1e6f);
++    __m512 maximum = _mm512_set1_ps(-INFINITY);
++    for (size_t b=0; b<blocks; ++b) {
++        __m512 v = _mm512_set1_ps(-INFINITY);
++        for (size_t i=b*batch; i<(b+1)*batch; i+=16) {
++            const __m512 x = _mm512_i32gather_ps(offsets,cur->data+i,4);
++            if (_mm512_cmp_ps_mask(x,high,_CMP_NLE_UQ) ||
++                      (_mm512_cmp_ps_mask(x,low,_CMP_LT_OQ) &
++                       _mm512_cmp_ps_mask(x,_mm512_set1_ps(-INFINITY),_CMP_NEQ_OQ))) return false;
++            _mm512_storeu_ps(logits.data()+i,x);
++            v=_mm512_max_ps(v,x);
++        }
++        maxes[b]=_mm512_reduce_max_ps(v);
++        maximum=_mm512_max_ps(maximum,v);
++    }
++    const float m=_mm512_reduce_max_ps(maximum);
++    if (!std::isfinite(m)) return false;
++    order=maxes;
++    std::nth_element(order.begin(),order.begin()+need-1,order.end(),std::greater<float>());
++    const float cutoff=order[need-1];
++    if (!std::isfinite(cutoff)) return false;
++    tmp.clear();
++    const __m512 broadcast=_mm512_set1_ps(m), bound=_mm512_set1_ps(cutoff);
++    float denom=0;
++    for (size_t b=0; b<blocks; ++b) {
++        // The running sum never decreases. The bound obtained at block
++        // entry remains conservative all the way through this block.
++        const float ignore=ds4_logcut(denom);
++        if (maxes[b]<cutoff && maxes[b]-m<ignore) continue;
++        const __m512 threshold=_mm512_set1_ps(ignore);
++        for (size_t i=b*batch; i<(b+1)*batch; i+=16) {
++            const __m512 v=_mm512_loadu_ps(logits.data()+i);
++            const __m512 z=_mm512_sub_ps(v,broadcast);
++            unsigned active=_mm512_cmp_ps_mask(z,threshold,_CMP_GE_OQ);
++            unsigned pick=_mm512_cmp_ps_mask(v,bound,_CMP_GE_OQ);
++            while (active) {
++                const unsigned j=__builtin_ctz(active);
++                denom+=expf(logits[i+j]-m);
++                active &= active-1;
++#ifdef DS_NUCLEUS_TEST
++                ++ds4_visited;
++#endif
++            }
++            while (pick) {
++                const unsigned j=__builtin_ctz(pick);
++                if (tmp.size()>=4096) return false;
++                tmp.push_back(cur->data[i+j]);
++                pick &= pick-1;
++            }
++        }
++    }
++    if (tmp.size()<need || !(denom>=1)) return false;
++    std::sort(tmp.begin(),tmp.end(),[](const llama_token_data & a, const llama_token_data & b){return a.logit>b.logit;});
++    float mass=0;
++    for (size_t i=0; i<need; ++i) {
++        // Equal logits may be ordered differently by the reference partial
++        // sort; leave the entire input untouched and fall back in that case.
++        if (i+1<tmp.size() && tmp[i].logit==tmp[i+1].logit) return false;
++        tmp[i].p=expf(tmp[i].logit-m)/denom;
++        mass+=tmp[i].p;
++        if (mass>=p && i+1>=min_keep) {
++            cur->size=i+1;
++            std::copy_n(tmp.begin(),cur->size,cur->data);
++            cur->sorted=true;
++            return true;
++        }
++    }
++    return false;
++}
++static bool ds4_nucleus(llama_token_data_array * cur, float p, size_t min_keep) {
++    return __builtin_cpu_supports("avx512f") && __builtin_cpu_supports("avx512vl") &&
++        ds4_nucleus_avx(cur,p,min_keep);
++}
++
++static void ds4_native_top_p(struct llama_sampler * smpl, llama_token_data_array * cur_p) {
+     auto * ctx = (llama_sampler_top_p *) smpl->ctx;
+ 
+     if (ctx->p >= 1.0f) {
+         return;
+@@ -1605,8 +1718,15 @@
+         cur_p->sorted = true;
+     }
+ 
+     cur_p->size = last_idx;
++}
++
++
++
++static void llama_sampler_top_p_apply(struct llama_sampler * smpl, llama_token_data_array * cur_p) {
++    const auto * ctx = (const llama_sampler_top_p *) smpl->ctx;
++    if (!ds4_nucleus(cur_p, ctx->p, ctx->min_keep)) ds4_native_top_p(smpl,cur_p);
+ }
+ 
+ static struct llama_sampler * llama_sampler_top_p_clone(const struct llama_sampler * smpl) {
+     const auto * ctx = (const llama_sampler_top_p *) smpl->ctx;
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -1,4 +1,5 @@
++#include <fstream>
+ #include "llama-moe-cache.h"
+ 
+ #include "llama-ext.h"
+ #include "llama-graph.h"
+@@ -1070,8 +1071,10 @@
+         } dev;
+     };
+ 
+     struct layer {
++        ggml_tensor * fixed_device = nullptr;
++        ggml_tensor * fixed_host = nullptr;
+         int32_t ig = -1;                    // -1 if the layer is not cached
+         int32_t phys_il = -1;               // canonical physical layer index (deduplicates looped virtual layers)
+         ggml_tensor * slot_map = nullptr;   // I32 [1, n_expert] in host memory
+         ggml_tensor * slot_map_cpu = nullptr; // looked up in place of slot_map by the graphs with a CPU part, if cpu_share > 0, its data is not used
+@@ -1110,8 +1113,12 @@
+     stats stats_copy;  // experts copied from the cache for large batches
+ 
+     std::vector<device> devices;
+     std::vector<group> groups;
++
++    // 0: upstream, 1: immutable GPU lookup, 2: also call host within a small graph.
++    int fixed = 0;
++    int ticket_limit = 8;
+     std::vector<layer> layers;
+     // host experts -> cached experts, one binding for each device that caches them
+     // the layers that share their experts (e.g. the loop passes of inkling2_loop) can be on different devices with a layer split
+     std::unordered_map<const ggml_tensor *, std::vector<binding>> bindings;
+@@ -1334,8 +1341,26 @@
+ 
+         // with misses on the CPU, the n_zero slots after the cached ones stay zero: the device computes these misses as zero
+         // one extra slot at the end, CUDA MMQ can read past the last expert
+         n_zero = cpu_share > 0.0f ? std::min<int32_t>(n_expert_used, 64) : 0;
++
++        if(const char * mode=std::getenv("DS4_FIXED")) {
++            if(const char * env=std::getenv("DS4_HOST_MAX")) {
++                const std::string limit=env;
++                if(limit!="8" && limit!="64" && limit!="128") throw std::runtime_error("expected DS4_HOST_MAX=8, 64 or 128");
++                ticket_limit=std::atoi(env);
++            }
++            const auto * init=std::getenv("DS4_PLACEMENT");
++            const auto * warm=std::getenv("LLAMA_MOE_CACHE_WARMUP");
++            fixed=std::string(mode)=="map" ? 1:std::string(mode)=="ticket"?2:std::string(mode)=="bulk"?3:0;
++            if(!fixed || !init || (std::string(init)!="rank" && std::string(init)!="spread") ||
++               (warm && atoi(warm)==0) || this->cpu_share!=1.f || n_zero!=6 || layers.size()!=40 ||
++               std::getenv("LLAMA_MOE_CACHE_TRACE") || !model.hdmd.rot.empty())
++                throw std::runtime_error("DS4_FIXED expects a complete 40-layer static plan and six selected experts");
++            for(const auto & a:groups) {
++                if(!a.host || a.ref[0]->ne[2]!=384) throw std::runtime_error("unsupported DS4_FIXED weights");
++            }
++        }
+         auto alloc_size = [&](const group & g, int32_t n_slots) {
+             const size_t alignment = ggml_backend_buft_get_alignment(devices[g.id].buft);
+             size_t res = 0;
+             for (size_t ip = 0; ip < g.ref.size(); ++ip) {
+@@ -1345,8 +1370,10 @@
+                         res += GGML_PAD(rows*sizeof(float)*(n_slots + n_zero + 1), alignment);
+                     }
+                 }
+             }
++
++            if(fixed)res += 2*g.layers.size()*GGML_PAD(size_t(384)*sizeof(int32_t),alignment);
+             res += g.n_scalar*GGML_PAD(sizeof(float), alignment);
+             return res;
+         };
+ 
+@@ -1379,8 +1406,35 @@
+                 split_sum += d.split;
+             }
+         }
+ 
++        // Layer placement and available cache space need not be proportional.
++        // Keep the configured total in bytes. Reweight the two cache partitions
++        // before the upstream per-format allocation and integer rounding.
++        if (const char * cap = std::getenv("DS4_CACHE0_MIB")) {
++            char * end = nullptr;
++            long first = std::strtol(cap, &end, 10);
++            if (first <= 0 || first > 43869 || *end || split_by_free ||
++                        size_t(first)*1048576 >= size || model.n_devices()!=2 ||
++                        devices.size()!=2 || devices[0].host_bytes==0 || devices[1].host_bytes==0)
++                throw std::runtime_error("invalid DS4_CACHE0_MIB setting or topology");
++            const size_t bytes=size_t(first)*1048576;
++            bool seen[2]={};
++            for (device & d:devices) {
++                auto * dev=ggml_backend_get_device(d.backend);
++                auto t=std::find_if(model.devices.begin(),model.devices.end(),[&](const llama_device & ld) {
++                    return ld.dev==dev;
++                });
++                size_t idx=t-model.devices.begin();
++                if (idx>=2 || seen[idx]) throw std::runtime_error("ambiguous DS4 cache device");
++                seen[idx]=true;
++                d.split=double(idx ? size-bytes : bytes);
++            }
++            split_sum=double(size);
++            LLAMA_LOG_INFO("DS4_CACHE0_MIB: budgets %.1f and %.1f MiB before rounding\n",
++                           double(bytes)/1048576.0,double(size-bytes)/1048576.0);
++        }
++
+         // within a device the budget is split by the size of the experts, so each group caches the same fraction of its experts
+         cpu_share_q = (uint32_t) std::lround(cpu_share*65536.0f);
+         if (const char * path = getenv("LLAMA_MOE_CACHE_TRACE"); path != nullptr && *path != '\0') {
+             trace = fopen(path, "wb");
+@@ -1417,8 +1471,10 @@
+             size_t n_scales = 0;
+             for (const auto & rows : g.scale_rows) {
+                 n_scales += std::count_if(rows.begin(), rows.end(), [](int64_t r) { return r > 0; });
+             }
++
++            if(fixed)n_tensors[g.id] += 2*g.layers.size();
+             n_tensors[g.id] += (g.ref.size() + n_scales)*(1 + g.layers.size()) + g.n_scalar;
+             n_tensors_host  += g.layers.size()*(n_zero > 0 ? 3 : 1); // slot maps and CPU map
+         }
+         if (n_tensors_host == 0) {
+@@ -1491,8 +1547,15 @@
+                         ggml_format_name(bound[k], "moe_cache.%s", scale->name);
+                     }
+                     set_binding(l.experts[ip], { g.id, il, (int32_t) ip, cached, bound });
+                 }
++
++                if(fixed) {
++                    l.fixed_device=ggml_new_tensor_2d(ctx,GGML_TYPE_I32,1,384);
++                    l.fixed_host=ggml_new_tensor_2d(ctx,GGML_TYPE_I32,1,384);
++                    ggml_format_name(l.fixed_device,"ds4.map.device-%d",il);
++                    ggml_format_name(l.fixed_host,"ds4.map.host-%d",il);
++                }
+                 l.slot_map = ggml_new_tensor_2d(ctx_host.get(), GGML_TYPE_I32, 1, g.ref[0]->ne[2]);
+                 ggml_format_name(l.slot_map, "moe_cache.slot_map-%d", il);
+                 layer_of[l.slot_map] = { il, false };
+                 buf_host_size += GGML_PAD(ggml_nbytes(l.slot_map), alignment_host);
+@@ -1546,9 +1609,14 @@
+             }
+         }
+ 
+         // with a CPU share, the device leaves misses to the host part
+-        if (in_graph && n_zero > 0) {
++        if(fixed) {
++            if(fixed>=2 && !init_host_part(no_alloc))
++                throw std::runtime_error("DS4_FIXED ticket requires a single compatible cache device");
++            in_graph=false;
++            LLAMA_LOG_INFO("DS4_FIXED: immutable I32 tables on GPU, host ticket=%d, regular 1-2=%d\n",fixed>=2,fixed==3);
++        } else if (in_graph && n_zero > 0) {
+             in_graph = init_host_part(no_alloc);
+         }
+ 
+         // Alias virtual loop layers to their canonical physical layer's slot maps
+@@ -1806,11 +1874,11 @@
+             }
+         }
+ 
+         // the count, then from byte 64 on the misses left to the host, the selected experts and the input of a layer, then the result
+-        const size_t size_ids = GGML_PAD(n_expert_used*max_in_graph*sizeof(int32_t), 64);
+-        hp.off_result = 64 + 2*size_ids + GGML_PAD(n_in*max_in_graph*sizeof(float), 64);
+-        hp.size       = hp.off_result + GGML_PAD(n_out*n_expert_used*max_in_graph*sizeof(float), 64);
++        const size_t size_ids = GGML_PAD(n_expert_used*ticket_limit*sizeof(int32_t), 64);
++        hp.off_result = 64 + 2*size_ids + GGML_PAD(n_in*ticket_limit*sizeof(float), 64);
++        hp.size       = hp.off_result + GGML_PAD(n_out*n_expert_used*ticket_limit*sizeof(float), 64);
+ 
+         if (!no_alloc) {
+             hp.buf.reset(ggml_backend_buft_alloc_buffer(buft_host, hp.size));
+             hp.backend.reset(ggml_backend_dev_init(cpu_dev, nullptr));
+@@ -1842,10 +1910,10 @@
+             hp.base = nullptr;
+             return false;
+         }
+ 
+-        hp.parts.resize(layers.size()*max_in_graph);
+-        hp.scratch.resize(max_in_graph);
++        hp.parts.resize(layers.size()*ticket_limit);
++        hp.scratch.resize(ticket_limit);
+         hp.id = id;
+         hp.ok = true;
+         return true;
+     }
+@@ -1866,10 +1934,10 @@
+     // nullptr if the chain reads a tensor that is not in host memory
+     const host_part::part * get_host_part(ggml_context * ctx0, int32_t il, ggml_tensor * input, ggml_tensor * selected,
+             llama_moe_cache_build_experts_t build, void * user_data) {
+         const int64_t n_tokens = selected->ne[1];
+-        GGML_ASSERT(n_tokens >= 1 && n_tokens <= max_in_graph);
+-        auto & res = hp.parts[il*max_in_graph + n_tokens - 1];
++        GGML_ASSERT(n_tokens >= 1 && n_tokens <= ticket_limit);
++        auto & res = hp.parts[il*ticket_limit + n_tokens - 1];
+         if (res) {
+             return res->graph != nullptr ? res.get() : nullptr;
+         }
+         res = std::make_unique<host_part::part>();
+@@ -2510,8 +2578,16 @@
+         };
+         size_t n_hit = 0;
+         if (!g.lru.plan(pil, ids.data(), ids.size(), n_tokens, n_used, n_zero, n_cpu, fills, cpu, n_hit)) {
+             GGML_ABORT("the MoE cache is too small for the experts selected in layer %d", il);
++        }
++        if(fixed==3){
++            // A change of slot ownership would invalidate the precomputed
++            // GPU/CPU tables. This profile requires all misses to use CPU.
++            GGML_ASSERT(has_cpu && n_tokens<=2 && fills.empty() && share_q==65536);
++            static thread_local bool once=false;
++            if(!once)LLAMA_LOG_INFO("DS4_BULK: regular queue for %d tokens, all CPU misses\n",(int)n_tokens);
++            once=true;
+         }
+         if (has_cpu) {
+             int32_t * cpu_map = (int32_t *) l.cpu_map->data;
+             for (int32_t e : l.cpu_experts) {
+@@ -2878,8 +2954,106 @@
+         ggml_backend_t backend = devices[id].backend;
+         const int32_t n_expert = g.ref[0]->ne[2];
+         size_t group_bytes = 0;
+         int32_t slot = 0;
++        // For exchangeable layers convex max(cpu, gpu) favors a balanced
++        // quota. Respect each upstream (device, format) group's slot budget.
++        const char * policy = std::getenv("DS4_PLACEMENT");
++        if (policy && *policy && std::string(policy)!="native") {
++            const bool rank=std::string(policy)=="rank";
++            if ((!rank && std::string(policy)!="spread") || !g.host || reader ||
++                n_expert!=384 || layers.size()!=40 || g.layers.empty() || g.lru.n_filled!=0 ||
++                g.n_slots<0 || size_t(g.n_slots)>384*g.layers.size())
++                throw std::runtime_error("unsupported DS4_PLACEMENT profile");
++            std::ifstream scores;
++            std::vector<int32_t> order(40*384);
++            if(rank) {
++                scores.open("/opt/engine/pref.rank");
++                if(!scores) throw std::runtime_error("DS4_PLACEMENT needs pref.rank");
++                for(int il=0;il<40;++il) {
++                    bool seen[384]={};
++                    for(int j=0;j<384;++j) {
++                        int e=-1;
++                        if(!(scores>>e) || e<0 || e>=384 || seen[e])
++                            throw std::runtime_error("invalid DS4 expert permutation");
++                        order[il*384+j]=e;
++                        seen[e]=true;
++                    }
++                }
++            }
++            int32_t remaining=(int32_t)g.layers.size();
++            for(int32_t il:g.layers) {
++                layer & la=layers[il];
++                const int32_t k=(g.n_slots-slot+remaining-1)/remaining;
++                --remaining;
++                GGML_ASSERT(il>=0 && il<40 && k>=0 && k<=384 && slot+k<=g.n_slots);
++                int32_t selected[384];
++                for(int32_t j=0;j<k;++j) {
++                    // 137 is coprime to 384, giving every expert one rank.
++                    selected[j]=rank? order[il*384+j] : (137*j+31*il)%384;
++                }
++                std::sort(selected,selected+k);
++                for(size_t ip=0;ip<la.experts.size();++ip) {
++                    const ggml_tensor * w=la.experts[ip];
++                    ggml_tensor * bank=g.banks[ip];
++                    const size_t bytes=w->nb[2];
++                    GGML_ASSERT(w->ne[2]==384 && w->ne[3]==1 && bank->nb[2]==bytes);
++                    for(int32_t j=0;j<k;) {
++                        const int32_t first=selected[j];
++                        int32_t n=1;
++                        while(j+n<k && selected[j+n]==first+n) ++n;
++                        ggml_backend_tensor_set_async(backend,bank,(const uint8_t *)w->data+size_t(first)*bytes,
++                                size_t(slot+j)*bytes,size_t(n)*bytes);
++                        group_bytes+=size_t(n)*bytes;
++                        for(int q=0;q<LLAMA_MOE_CACHE_SCALE_COUNT;++q) {
++                            if(ggml_tensor * sc=g.scale_banks[ip][q]) {
++                                const size_t stride=g.scale_rows[ip][q]*sizeof(float);
++                                ggml_backend_tensor_set_async(backend,sc,(const uint8_t *)la.scales[ip][q].data()+size_t(first)*stride,
++                                        size_t(slot+j)*stride,size_t(n)*stride);
++                                group_bytes+=size_t(n)*stride;
++                            }
++                        }
++                        j+=n;
++                    }
++                }
++                for(int32_t j=0;j<k;++j) {
++                    const int32_t e=selected[j], s=slot+j;
++                    const int32_t key=g.lru.make_key(il,e);
++                    g.lru.use(il,key);
++                    g.lru.key_of[s]=key;
++                    g.lru.slot_map[il][e]=s;
++                    g.lru.move(s,g.lru.class_of(key));
++                    ++g.lru.n_filled;
++                }
++
++                if(fixed) {
++                    int32_t gpu[384],cpu[384],check[384];
++                    for(int e=0;e<384;e++) {
++                        const int s=g.lru.slot_map[il][e];
++                        const bool hit=s>=slot && s<slot+k;
++                        if(hit && selected[s-slot]!=e) throw std::runtime_error("DS4_FIXED rank mismatch");
++                        gpu[e]=hit ? s : -1;
++                        cpu[e]=hit ? -1 : e;
++                    }
++                    // Verify the complement and the device copy once per layer.
++                    for(int i=0;i<k;++i)GGML_ASSERT(gpu[selected[i]]==slot+i);
++                    for(int dev=0;dev<2;++dev) {
++                        auto * t=dev ? la.fixed_device:la.fixed_host;
++                        const auto * v=dev ? gpu:cpu;
++                        ggml_backend_tensor_set(t,v,0,sizeof(check));
++                        ggml_backend_tensor_get(t,check,0,sizeof(check));
++                        if(std::memcmp(v,check,sizeof(check)))throw std::runtime_error("DS4_FIXED map readback mismatch");
++                    }
++                }
++                slot+=k;
++            }
++            GGML_ASSERT(slot==g.n_slots && g.lru.n_filled==g.n_slots);
++            ggml_backend_synchronize(backend);
++            g.dev.host_newer=true;
++            LLAMA_LOG_INFO("DS4_PLACEMENT: %s group %d assigned %d experts to %zu layers\n", policy,ig,slot,g.layers.size());
++            return group_bytes;
++        }
++
+         for (int32_t il : g.layers) {
+             if (slot >= g.n_slots) {
+                 break;
+             }
+@@ -3067,9 +3241,19 @@
+         cpu_part = cpu_part && !(w != nullptr && g.hdmd != nullptr && g.hdmd->rot.count(w) > 0);
+     }
+ 
+     ggml_tensor * cpu_map  = cpu_part ? pimpl->get_cpu_map(il, selected_experts->ne[1]) : nullptr;
+-    ggml_tensor * slot_map = pimpl->get_slot_map(il, selected_experts->ne[1], selected_experts->ne[0], cpu_map != nullptr);
++    // At most two tokens use the ordinary CPU work queue. A larger
++    // prefill goes through the static device tables and host call.
++    const bool regular=pimpl->fixed==3 && selected_experts->ne[1]<=2;
++    const bool fixed=pimpl->fixed!=0 && !regular;
++    if (regular && (in_graph || !cpu_map || ig<0 || !cpu_part || selected_experts->ne[0]!=6 ||
++                    layer.biases || pimpl->is_borrowed(ig))) return skip();
++    if(fixed && (!cpu_map || ig<0 || !cpu_part || selected_experts->ne[1]<=0 ||
++        selected_experts->ne[1]>128 || selected_experts->ne[0]!=6 || pimpl->is_borrowed(ig) ||
++        layer.biases || !pimpl->layers[il].fixed_device)) return skip();
++    ggml_tensor * slot_map = fixed?pimpl->layers[il].fixed_device:
++        pimpl->get_slot_map(il, selected_experts->ne[1], selected_experts->ne[0], cpu_map != nullptr);
+     if (slot_map == nullptr) {
+         return skip();
+     }
+     for (ggml_tensor * w : { layer.up_exps, layer.gate_exps, layer.down_exps, layer.gate_up_exps }) {
+@@ -3095,8 +3279,43 @@
+     if (!ggml_is_contiguous(ids)) {
+         ids = ggml_cont(ctx0, ids);
+     }
+ 
++
++    if(fixed) {
++        // The 2x384 int32 table satisfies exactly one of G[e]>=0, C[e]==e.
++        // All missing lanes receive id -1, which both backends turn into zero.
++        GGML_ASSERT(ggml_nelements(ids)==selected_experts->ne[0]*selected_experts->ne[1]);
++        auto * flat=ggml_reshape_1d(ctx0,ids,ggml_nelements(ids));
++        auto gather=[&](ggml_tensor * table) {
++            ggml_tensor * rows=ggml_get_rows(ctx0,table,flat);
++            GGML_ASSERT(ggml_backend_supports_op(pimpl->backend(il),rows));
++            ggml_backend_sched_set_tensor_backend(g.sched,rows,pimpl->backend(il));
++            return ggml_reshape_2d(ctx0,rows,selected_experts->ne[0],selected_experts->ne[1]);
++        };
++        llama_moe_cache_lookup r;
++        r.il=il;
++        r.slots=gather(slot_map);
++        if(g.ubatch.n_tokens>32) {
++            static thread_local bool logged=false;
++            if(!logged) LLAMA_LOG_INFO("DS4_STATIC: immutable cache for large ubatch %d, host limit %d\n",(int) g.ubatch.n_tokens,pimpl->ticket_limit);
++            logged=true;
++        }
++        ggml_tensor * mask=gather(pimpl->layers[il].fixed_host);
++        g.cb(r.slots,"ffn_moe_slots",il);
++        ggml_build_forward_expand(g.gf,r.slots);
++        ggml_build_forward_expand(g.gf,mask);
++        if(layer.gate_exps && layer.up_exps) {
++            ggml_build_forward_order(g.gf,pimpl->get_experts(layer.gate_exps,il));
++            ggml_build_forward_order(g.gf,pimpl->get_experts(layer.up_exps,il));
++        }
++        if(pimpl->fixed>=2 && g.ubatch.n_tokens<=pimpl->ticket_limit &&
++           impl::host_threads_spare(g.cparams,g.ubatch.n_tokens)) {
++            pimpl->hp.n_threads_next.store(impl::host_threads(g.cparams,g.ubatch.n_tokens));
++            r.host_ids=mask;
++        } else r.cpu_ids=mask;
++        return r;
++    }
+     if (in_graph) {
+         // the layers that can have a CPU part leave the CPU share of their misses to the host, as with a slot map
+         const bool share = cpu_map != nullptr && pimpl->groups[ig].dev.carry != nullptr;
+         if (share) {
+@@ -3182,8 +3401,12 @@
+     }
+ 
+     return { il, ggml_reshape_2d(ctx0, slots, selected_experts->ne[0], selected_experts->ne[1]), cpu_ids };
+ }
++
++thread_local ggml_cgraph * ds4_shared_graph = nullptr;
++thread_local ggml_tensor * ds4_shared_ffn = nullptr;
++thread_local int ds4_shared_layer = -1;
+ 
+ ggml_tensor * llama_moe_cache::build_experts(const llm_graph_context & g, const llama_moe_cache_lookup & lookup,
+         ggml_tensor * cur, ggml_tensor * selected_experts, llama_moe_cache_build_experts_t build, void * user_data) const {
+     GGML_ASSERT(lookup.slots != nullptr);
+@@ -3214,8 +3437,20 @@
+         experts = ggml_add(g.ctx0, experts, build(cur, selected_experts, lookup.slots_miss, true, user_data));
+         g.cb(experts, "ffn_moe_down_merged", lookup.il);
+     }
+     if (ticket != nullptr) {
++        const char * hint = std::getenv("DS4_OVERLAP");
++        if (hint && std::string(hint) == "1" && g.gf == ds4_shared_graph &&
++                ds4_shared_ffn && lookup.il == ds4_shared_layer && g.ubatch.n_tokens <= (pimpl->fixed ? 128 : 8) &&
++                g.loras->empty()) {
++            ggml_build_forward_expand(g.gf, experts);
++            ggml_build_forward_expand(g.gf, ds4_shared_ffn);
++            static thread_local bool logged = false;
++            if (!logged) {
++                LLAMA_LOG_INFO("DS4_OVERLAP: scheduling shared FFN before waiting for the host, first layer %d\n", lookup.il);
++                logged = true;
++            }
++        }
+         experts = pimpl->build_host_add(g.ctx0, experts, ticket, lookup.host_ids, sel, input);
+         ggml_backend_sched_set_tensor_backend(g.sched, experts, pimpl->backend(lookup.il));
+         g.cb(experts, "ffn_moe_down_merged", lookup.il);
+     } else if (lookup.host_ids != nullptr) {
+@@ -3227,8 +3462,19 @@
+     if (lookup.cpu_ids != nullptr) {
+         // the cached experts and the misses computed from the host experts, each reads the others as zero
+         // the cached experts come first in the graph, so that they are computed while the misses are
+         ggml_build_forward_expand(g.gf, experts);
++        const char * hint = std::getenv("DS4_OVERLAP");
++        if (hint && std::string(hint) == "1" && g.gf == ds4_shared_graph &&
++                ds4_shared_ffn && lookup.il == ds4_shared_layer && g.ubatch.n_tokens <= (pimpl->fixed ? 128 : 8) &&
++                g.loras->empty()) {
++            ggml_build_forward_expand(g.gf, ds4_shared_ffn);
++            static thread_local bool logged = false;
++            if (!logged) {
++                LLAMA_LOG_INFO("DS4_OVERLAP: shared FFN scheduled before CPU merge at layer %d\n", lookup.il);
++                logged = true;
++            }
++        }
+         experts = ggml_add(g.ctx0, experts, build(cur, selected_experts, lookup.cpu_ids, false, user_data));
+         g.cb(experts, "ffn_moe_down_merged", lookup.il);
+     }
+ 
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -1879,8 +1879,130 @@
+     // per-tensor activation precision policy
+     prec_policy.load(ml, *this);
+ }
+ 
++
++// Opt-in for this fixed two-socket CPU and DeepSeek-4.1 routing shape.
++// Device weights, model mappings and model files are never changed.
++#include <atomic>
++#include <thread>
++#include <sched.h>
++#include <sys/mman.h>
++#include <unistd.h>
++static void ds4_local_experts(std::vector<llama_layer> & layers,
++                        std::vector<ggml_backend_buffer_ptr> & keep) {
++    const char * binding=std::getenv("DS4_LOCAL_CPUS");
++    if (!binding) binding=std::getenv("GOMP_CPU_AFFINITY");
++    const char * enable=std::getenv("DS4_LOCAL");
++    if (!enable || std::string(enable)!="1") return;
++    if (!binding) throw std::runtime_error("DS4_LOCAL requires the CPU list");
++    std::istringstream parse(binding);
++    std::vector<int> cores;
++    int id;
++    while (parse >> id) {
++        if (id<0 || id>=192 || id/96!=1-int(cores.size()%2) ||
++                std::find(cores.begin(),cores.end(),id)!=cores.end()) {
++            throw std::runtime_error("DS4_LOCAL requires alternating sockets 1,0");
++        }
++        cores.push_back(id);
++    }
++    if (cores.size()<2 || (cores.size()%2)!=0 || sysconf(_SC_PAGESIZE)!=4096)
++        throw std::runtime_error("DS4_LOCAL requires paired cores and 4 KiB pages");
++    const int threads=std::min<int>(64,int(cores.size()));
++    struct replica {
++        ggml_tensor * w;
++        ggml_backend_buffer_ptr buf;
++        uint8_t * addr;
++    };
++    std::vector<replica> jobs;
++    size_t total=0;
++    const auto begin=ggml_time_us();
++    for (auto & layer:layers) {
++        for (auto * w:{layer.ffn_gate_exps,layer.ffn_up_exps,layer.ffn_down_exps}) {
++            if (!w || !w->buffer || !ggml_backend_buffer_is_host(w->buffer)) continue;
++            if (!w->data || w->view_src || w->extra || w->ne[2]!=384 || w->ne[3]!=1 ||
++                    w->ne[0]*w->ne[1]!=int64_t(2304)*5120 ||
++                    !(w->type==GGML_TYPE_IQ2_XXS || w->type==GGML_TYPE_IQ2_XS || w->type==GGML_TYPE_IQ1_M) ||
++                    !ggml_is_contiguous(w) || w->nb[2]%2 || w->nb[2]*384!=ggml_nbytes(w)) {
++                throw std::runtime_error("unexpected DS4_LOCAL host tensor");
++            }
++            const size_t bytes=ggml_nbytes(w);
++            total+=bytes;
++            if (total>104ULL*1024*1024*1024 || bytes%4096!=0)
++                throw std::runtime_error("unexpected DS4_LOCAL byte count");
++            ggml_backend_buffer_ptr buf(ggml_backend_buft_alloc_buffer(ggml_backend_cpu_buffer_type(),bytes+4096));
++            if (!buf) throw std::bad_alloc();
++            ggml_backend_buffer_set_usage(buf.get(), GGML_BACKEND_BUFFER_USAGE_WEIGHTS);
++            uintptr_t p=(uintptr_t)ggml_backend_buffer_get_base(buf.get());
++            auto * addr=(uint8_t *)((p+4095)&~uintptr_t(4095));
++            if (madvise(addr,bytes,MADV_NOHUGEPAGE)!=0) throw std::runtime_error("cannot select ordinary NUMA pages");
++            jobs.push_back({w,std::move(buf),addr});
++        }
++    }
++    if (jobs.empty()) throw std::runtime_error("missing DS4_LOCAL tensors");
++    std::atomic<bool> bad{false};
++    std::vector<std::thread> workers;
++    workers.reserve(threads);
++    auto copy=[&](int i) {
++        cpu_set_t s;
++        CPU_ZERO(&s); CPU_SET(cores[i],&s);
++        if (sched_setaffinity(0,sizeof(s),&s)!=0) { bad.store(true); return; }
++        for (const auto & a:jobs) {
++            const size_t bytes=a.w->nb[2]/2;
++            for (int e=i/2;e<384;e+=threads/2) {
++                const size_t off=(2*e+(i&1))*bytes;
++                const auto * src=(const uint8_t*)a.w->data+off;
++                std::memcpy(a.addr+off,src,bytes);
++                if(std::memcmp(a.addr+off,src,bytes)!=0) {bad.store(true);return;}
++            }
++        }
++    };
++    try {
++        for(int i=0;i<threads;++i) workers.emplace_back(copy,i);
++    } catch (...) {
++        for(auto & w:workers) w.join();
++        throw;
++    }
++    for(auto & w:workers) w.join();
++    if (bad.load()) throw std::runtime_error("DS4_LOCAL copy or core binding failed");
++    keep.reserve(keep.size()+jobs.size());
++    for (auto & a:jobs) {
++        a.w->data=nullptr;
++        a.w->buffer=nullptr;
++        keep.emplace_back(std::move(a.buf));
++        if (ggml_backend_tensor_alloc(keep.back().get(),a.w,a.addr)!=GGML_STATUS_SUCCESS)
++            throw std::runtime_error("DS4_LOCAL tensor init failed");
++    }
++    LLAMA_LOG_INFO("DS4_LOCAL: %zu tensors, %zu bytes copied and verified, %lld us\n",
++                   jobs.size(),total,(long long)(ggml_time_us()-begin));
++}
++
++
++// Only the active Engram tensor is locked. Normal model teardown unmaps
++// these pages, which also releases the lock in the service process.
++static void ds4_pin_engram(const ggml_tensor * table, const ggml_tensor * tok) {
++    const char * enable=std::getenv("DS4_RESIDENT");
++    if (!enable || std::string(enable)!="1") return;
++    if (!table || !table->data || !table->buffer || !ggml_backend_buffer_is_host(table->buffer) ||
++          ggml_nbytes(table)>(107ULL<<30) || ggml_nbytes(table)<(99ULL<<30)) {
++        throw std::runtime_error("unexpected DeepSeek Engram buffer");
++    }
++    const int64_t begin=ggml_time_us();
++    const size_t bytes=ggml_nbytes(table);
++    if (mlock(table->data,bytes)!=0) {
++        throw std::runtime_error(std::string("Engram page lock: ")+std::strerror(errno));
++    }
++    size_t embed_bytes=0;
++    if (tok && tok->data && tok->buffer && ggml_backend_buffer_is_host(tok->buffer) &&
++        ggml_nbytes(tok)<(1ULL<<30)) {
++        embed_bytes=ggml_nbytes(tok);
++        if (mlock(tok->data,embed_bytes)!=0) {
++            throw std::runtime_error(std::string("Embedding page lock: ")+std::strerror(errno));
++        }
++    }
++    LLAMA_LOG_INFO("DS4_RESIDENT: %zu bytes in memory, %zu embedding bytes, %lld us\n",bytes,embed_bytes,(long long)(ggml_time_us()-begin));
++}
++
+ bool llama_model_base::load_tensors(llama_model_loader & ml) {
+     const auto & split_mode   = params.split_mode;
+     const bool use_mlock      = params.load_mode == LLAMA_LOAD_MODE_MLOCK || params.load_mode == LLAMA_LOAD_MODE_MMAP_MLOCK;
+     const auto & tensor_split = params.tensor_split;
+@@ -2233,8 +2355,12 @@
+         ggml_backend_tensor_get(per_layer_tok_embd_s, &per_layer_tok_embd_scale, 0, sizeof(per_layer_tok_embd_scale));
+     }
+ 
+     load_tensors_hadamard();
++    if (arch==LLM_ARCH_DEEPSEEK41 && !no_alloc() && !pimpl->ctxs_bufs.empty()) {
++        ds4_pin_engram(per_layer_tok_embd,tok_embd);
++        ds4_local_experts(layers,pimpl->ctxs_bufs.back().second);
++    }
+ 
+     return true;
+ }
+ 
+--- a/src/models/deepseek41.cpp
++++ b/src/models/deepseek41.cpp
+@@ -1195,8 +1195,31 @@
+         if (ubatch.has_embd() && layer.ffn_exp_probs_b_vl) {
+             exp_probs_b = layer.ffn_exp_probs_b_vl;
+         }
+ 
++        ggml_tensor * ffn_shexp = build_ffn(cur,
++                layer.ffn_up_shexp, nullptr,
++                layer.ffn_gate_shexp, nullptr,
++                layer.ffn_down_shexp, nullptr,
++                nullptr, LLM_FFN_SILU, LLM_FFN_PAR, il);
++        cb(ffn_shexp, "ffn_shexp", il);
++
++        // Short-lived graph-construction hints, per building thread.
++        // Both graph ownership and layer must match at expansion.
++        extern thread_local ggml_cgraph * ds4_shared_graph;
++        extern thread_local ggml_tensor * ds4_shared_ffn;
++        extern thread_local int ds4_shared_layer;
++        struct ds4_scoped_shared {
++            ggml_cgraph * g;
++            ggml_tensor * t;
++            int layer;
++            ~ds4_scoped_shared() {
++                ds4_shared_graph = g; ds4_shared_ffn = t; ds4_shared_layer = layer;
++            }
++        } prior_shared{ds4_shared_graph, ds4_shared_ffn, ds4_shared_layer};
++        ds4_shared_graph = gf;
++        ds4_shared_ffn   = ffn_shexp;
++        ds4_shared_layer = il;
+         // the reference normalizes only when it routes to more than one expert
+         ggml_tensor * moe_out = build_moe_ffn(cur,
+                 layer.ffn_gate_inp,
+                 layer.ffn_up_exps,
+@@ -1209,15 +1232,8 @@
+                 (llama_expert_gating_func_type) hparams.expert_gating_func,
+                 il, logits);
+         cb(moe_out, "ffn_moe_out", il);
+ 
+-        ggml_tensor * ffn_shexp = build_ffn(cur,
+-                layer.ffn_up_shexp, nullptr,
+-                layer.ffn_gate_shexp, nullptr,
+-                layer.ffn_down_shexp, nullptr,
+-                nullptr, LLM_FFN_SILU, LLM_FFN_PAR, il);
+-        cb(ffn_shexp, "ffn_shexp", il);
+-
+         cur = ggml_add(ctx0, moe_out, ffn_shexp);
+         cb(cur, "ffn_out", il);
+ 
+         inpL = build_hc_post(cur, residual, ffn_mix.post, ffn_mix.comb, il);
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -1146,8 +1146,83 @@
+ }
+ 
+ // Dedicated MoE multi-token kernel.
+ // Grid: (ceil(nrows_x / c_rows_per_block), nchannels_dst)
++#include <type_traits>
++
++// Only for the nonzero IQ2_XXS and IQ2_XS magnitude grids {8,25,43}.
++// m = 0x00 or 0xff per byte. Since no magnitude is zero, the +1 used
++// to form a negative two's complement never carries into the next byte.
++static __device__ __forceinline__ uint32_t ds4_flip4(uint32_t x, uint32_t mask) {
++    return (x^mask)+(mask&0x01010101u);
++}
++static __device__ __forceinline__ uint32_t ds4_spread4(uint32_t bits) {
++    return ((bits*0x00204081u)&0x01010101u)*255u;
++}
++template<int option,bool xs>
++static __device__ __forceinline__ uint2 ds4_get_signed(uint32_t row, uint32_t key, const uint2 * expanded=nullptr) {
++    if constexpr(option==3) {
++        return expanded[(key<< (xs?9:8)) | row];
++    } else {
++        const uint2 w=xs ? ((const uint2 *)iq2xs_grid)[row]:((const uint2 *)iq2xxs_grid)[row];
++        uint2 m;
++        if constexpr(option==1) {
++            m=((const uint2 *)ksigns64)[key];
++        } else {
++            const uint32_t full=key|((__popc(key)&1)<<7);
++            m.x=ds4_spread4(full&15);
++            m.y=ds4_spread4(full>>4);
++        }
++        return make_uint2(ds4_flip4(w.x,m.x),ds4_flip4(w.y,m.y));
++    }
++}
++template<int option,bool xs>
++static __device__ __forceinline__ float ds4_iq2_dot(const void * __restrict__ src,
++     const block_q8_1 * __restrict__ activ, const int & index, const int & slot, const uint2 * expanded=nullptr) {
++    static_assert(option>=1 && option<=3,"unsupported lookup");
++    const auto * w=static_cast<const typename std::conditional<xs,block_iq2_xs,block_iq2_xxs>::type *>(src)+index;
++    const uint32_t a=get_int_b2(w->qs,slot);
++    const uint32_t b=get_int_b2(w->qs,slot+1);
++    const auto & y=activ[slot>>1];
++    int lo=0,hi=0;
++#pragma unroll
++    for(int j=0;j<4;++j) {
++        uint32_t row,key;
++        if constexpr(xs) {
++            const uint32_t c=(j<2?a:b)>>(16*(j&1));
++            row=c&511;
++            key=(c>>9)&127;
++        } else {
++            row=(a>>(8*j))&255;
++            key=(b>>(7*j))&127;
++        }
++        const uint2 g=ds4_get_signed<option,xs>(row,key,expanded);
++        int v=j<2?lo:hi;
++        v=ggml_cuda_dp4a(g.x,get_int_b4(y.qs,2*j),v);
++        v=ggml_cuda_dp4a(g.y,get_int_b4(y.qs,2*j+1),v);
++        if(j<2)lo=v;else hi=v;
++    }
++    // Preserve the exact upstream CUDA integer truncation points.
++    int k;
++    if constexpr(xs) {
++        const uint32_t pair=w->scales[slot>>1];
++        k=(lo*int(pair&15)+hi*int(pair>>4)+(lo+hi)/2)/4;
++    } else {
++        k=(lo+hi)*int((b>>27)|1)/8;
++    }
++    const float d=__half2float(w->d)*__low2float(y.ds);
++    return d*k;
++}
++
++template<ggml_type type> static __device__ __forceinline__ float ds4_moe_vec(
++        const void * __restrict__ w, const block_q8_1 * __restrict__ x, const int & ib, const int & iq) {
++    if constexpr(type==GGML_TYPE_IQ2_XXS) return ds4_iq2_dot<2,false>(w,x,ib,iq);
++    else if constexpr(type==GGML_TYPE_IQ2_XS) return ds4_iq2_dot<2,true>(w,x,ib,iq);
++    else {
++        constexpr vec_dot_q_cuda_t f=get_vec_dot_q_cuda(type);
++        return f(w,x,ib,iq);
++    }
++}
+ // Block: (warp_size, ncols_dst) - each warp handles one token independently.
+ // No shared memory reduction needed since each warp works alone.
+ // This kernel has few compiled configurations, so the type of dst is a template parameter.
+ template <ggml_type type, int c_rows_per_block, bool has_fusion, ggml_type type_dst>
+@@ -1170,9 +1245,9 @@
+     constexpr int qi  = ggml_cuda_type_traits<type>::qi;
+     constexpr int vdr = get_vdr_mmvq(type);
+     constexpr int warp_size = ggml_cuda_get_physical_warp_size();
+ 
+-    constexpr vec_dot_q_cuda_t vec_dot_q_cuda = get_vec_dot_q_cuda(type);
++    
+ 
+     const bool shared_expert = has_fusion && fusion.shared_up && blockIdx.y == gridDim.y - 1;
+     if (shared_expert) {
+         vx = fusion.shared_up;
+@@ -1238,12 +1313,12 @@
+         const int kqs = vdr * (threadIdx.x % (qi/vdr));
+ 
+ #pragma unroll
+         for (int i = 0; i < c_rows_per_block; ++i) {
+-            tmp[i] += vec_dot_q_cuda(vx, &y[kby], kbx_offset + i*stride_row_x + kbx, kqs);
++            tmp[i] += ds4_moe_vec<type>(vx, &y[kby], kbx_offset + i*stride_row_x + kbx, kqs);
+             if constexpr (has_fusion) {
+                 if (use_gate) {
+-                    tmp_gate[i] += vec_dot_q_cuda(vgate, &y[kby], kbx_offset + i*stride_row_x + kbx, kqs);
++                    tmp_gate[i] += ds4_moe_vec<type>(vgate, &y[kby], kbx_offset + i*stride_row_x + kbx, kqs);
+                 }
+             }
+         }
+     }

@@ -10,3 +10,22 @@ __pycache__/
 .DS_Store
 /labs/working_set/w4_lab
 /labs/working_set/actual.csv
+# FFN captures, checkpoints and machine-specific build directories
+*.prl
+*.gguf
+*.safetensors
+*.sqlite
+*.nsys-rep
+.env
+*.key
+key.txt
+/working/
+/systems/build*/
+/systems/moe/pr_capture
+/systems/moe/pr_replay
+/systems/transport/pr_links
+/systems/transport/pr_host
+/clients.ndjson
+/systems/moe/pr_mask_test
+*.key.*
+*.logits

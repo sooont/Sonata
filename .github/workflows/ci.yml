@@ -31,3 +31,16 @@ jobs:
           g++ -std=c++17 -O3 -fno-tree-vectorize -ffp-contract=off -Wall -Wextra run.cpp -o w4_lab
           python report.py data/weights-*.csv > actual.csv
           diff -u data/summary.csv actual.csv
+  systems:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPOCKETROUTE_TRANSPORT=ON
+      - run: cmake --build build --target pr_host pr_sync_test --parallel 2
+      - run: ctest --test-dir build -R transport_runtime --output-on-failure
+      - run: python -B systems/check.py
+      - run: python -B systems/runtime/test_pair_server.py
+      - run: python -B systems/runtime/test_bench4.py

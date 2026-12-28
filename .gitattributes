@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.pr binary
 *.prc binary
+*.csv.gz binary
+*.patch -text whitespace=-blank-at-eol
