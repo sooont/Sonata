@@ -1,4 +1,4 @@
-# Mistral 5 Nano Preview on PocketRoute
+# Mistral 5 Nano Preview on Sonata
 
 This is an experimental single-host **text** engine for the specific [Mistral snapshot](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/tree/001e8a39c5a0559a4da5683056bcc5547f0a2a18) in [source.json](source.json). It includes a native weight reader, an offline CUDA quantizer, a PyTorch graph with C++ and CUDA kernels, request slots, and an authenticated loopback worker. The code targets Linux x86-64, AVX2, FMA, F16C and NVIDIA CUDA. Vision, multi-token prediction, tools, model training and arbitrary architectures are outside this path. [中文指南](guide.zh.md) · [Matched weights and results](RESULTS.md)
 

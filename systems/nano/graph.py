@@ -1,4 +1,4 @@
-"""A direct text graph over native safetensors and PocketRoute's expert archive.
+"""A direct text graph over native safetensors and Sonata's expert archive.
 
 No GGUF reader, llama context or serving engine participates in this path.
 Blocks are grouped by Mistral's hybrid pattern. State is owned by the caller.

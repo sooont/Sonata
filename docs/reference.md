@@ -1,4 +1,4 @@
-# PocketRoute reference models
+# Sonata reference models
 
 [四路调度与 CUDA](../docs/engine.md) · [量化格式](../docs/format.md) · [剪枝和蒸馏](../docs/compression.md) · [性能测量](../docs/benchmark.md)
 
@@ -15,7 +15,7 @@
 四个请求分别选两个专家。把八份工作按专家号归组，只把每份权重解包一次供同组请求使用。每条请求有独立的 KV 缓存，结果按原来的 top-2 顺序合并。默认只需要 CPU。可选的 CUDA 后端会在 GPU 上常驻指定专家，CPU 可以同时算其余专家。
 
 ```sh
-./build/pocketroute --batch models/shift.prc 3702= 0007= 1111= 0123= 2026= --chunk 2 --trace
+./build/sonata --batch models/shift.prc 3702= 0007= 1111= 0123= 2026= --chunk 2 --trace
 ```
 
 ```text
@@ -55,23 +55,23 @@ ctest --test-dir build -C Release --output-on-failure
 Linux / macOS 单配置构建
 
 ```sh
-./build/pocketroute models/reverse.pr 3702= --trace
-./build/pocketroute models/student.prc 3702= --trace
-./build/pocketroute models/shift.prc 3702= --no-experts
-./build/pocketroute models/shift.prc 3702=
-./build/pocketroute --batch models/student.prc 3702= 0007= 1111= 0123= --trace
-./build/pocketroute --bench models/student.prc
+./build/sonata models/reverse.pr 3702= --trace
+./build/sonata models/student.prc 3702= --trace
+./build/sonata models/shift.prc 3702= --no-experts
+./build/sonata models/shift.prc 3702=
+./build/sonata --batch models/student.prc 3702= 0007= 1111= 0123= --trace
+./build/sonata --bench models/student.prc
 ```
 
 Windows PowerShell 使用 Visual Studio 生成器
 
 ```powershell
-.\build\Release\pocketroute.exe models\reverse.pr 3702= --trace
-.\build\Release\pocketroute.exe models\student.prc 3702= --trace
-.\build\Release\pocketroute.exe models\shift.prc 3702= --no-experts
-.\build\Release\pocketroute.exe models\shift.prc 3702=
-.\build\Release\pocketroute.exe --batch models\student.prc 3702= 0007= 1111= 0123= --trace
-.\build\Release\pocketroute.exe --bench models\student.prc
+.\build\Release\sonata.exe models\reverse.pr 3702= --trace
+.\build\Release\sonata.exe models\student.prc 3702= --trace
+.\build\Release\sonata.exe models\shift.prc 3702= --no-experts
+.\build\Release\sonata.exe models\shift.prc 3702=
+.\build\Release\sonata.exe --batch models\student.prc 3702= 0007= 1111= 0123= --trace
+.\build\Release\sonata.exe --bench models\student.prc
 ```
 
 也可以从项目根目录无参数运行可执行文件，再键入四个数字。前导零有意义。命令行参数模式的标准输出只包含答案，轨迹写入标准错误。
@@ -87,10 +87,10 @@ python -m pip install -r requirements.txt
 python tests/test_lab.py
 python tools/trace.py 3702
 python tools/compress.py --hidden 8 --value 16 --steps 100 --seeds 11 --save build/my.prc
-./build/pocketroute build/my.prc 3702= --trace
+./build/sonata build/my.prc 3702= --trace
 ```
 
-最后一行在 Windows 多配置构建下改用 `.\build\Release\pocketroute.exe`。保存时使用新文件名。对比 `--value 8` 与 `--value 16`，看看保留更多注意力通道如何改变准确率和文件大小。
+最后一行在 Windows 多配置构建下改用 `.\build\Release\sonata.exe`。保存时使用新文件名。对比 `--value 8` 与 `--value 16`，看看保留更多注意力通道如何改变准确率和文件大小。
 
 - [剪枝、蒸馏与量化](../docs/compression.md) · 用相同初始化和训练批次比较两种损失函数。
 - [逐专家混合精度](../docs/mixed.md) · 只有一个专家能用 4 位时，应该选调用最多的那个吗？此实验在 Python 中运行。

@@ -1,12 +1,16 @@
-# PocketRoute
+# Sonata
 
-**CPU and CUDA inference on a single host.** PocketRoute includes a native experimental text runner for Mistral 5 Nano Preview and a general GGUF service built on llama.cpp.
+**Sonata is an experimental inference engine for sparse models.** It aims to shorten the time each request waits for other work. A routed expert can start while attention runs, and a consumer waits only for the data it needs. The native Mistral 5 Nano Preview text engine and the general GGUF service use different execution paths.
+
+[Measured results](systems/nano/RESULTS.md) · [Reproduce the comparison](systems/nano/README.md#matching-w4-weights-across-engines) · [中文原理与实验](systems/nano/guide.zh.md)
+
+On two RTX 4080 SUPER cards, four simultaneous short chats with matching W4 and IQ2 weights reached 105.55–105.83 token/s per stream in their common generation window. Stock llama.cpp measured 76.95–77.26. Including prompt processing, Sonata measured 91.83–91.88 at the 256-token output limit. The long-input pilot was slower than stock end to end. The complete runtime comparison includes kernel and sampling differences.
 
 The [Nano implementation](systems/nano/README.md) reads the pinned Mistral safetensors directly, fits IQ2_XXS expert weights, and schedules the attention and expert branches independently. Compare resident experts, CPU computation, host-to-GPU staging and a second GPU. [中文实验指南](systems/nano/guide.zh.md)
 
 [DeepSeek four-stream results](systems/GRAPH_RESULTS.md) · [Run a GGUF](systems/GENERAL.md) · [Replica comparison](systems/MULTI_RESULTS.md) · [Live C++ executor](systems/kernels/pr_live.hpp) · [中文导读](systems/guide.zh.md)
 
-The GGUF service uses [llama.cpp](https://github.com/ggml-org/llama.cpp/commit/525dba5653262812d0a607e9ef1d81a9c74a2fee) for model loading, attention, KV storage and generation. PocketRoute handles CPU affinity, GPU grouping, admission, slot translation and prefix routing. Stock `llama-server` works for the general service. The optional CPU decode operator and fixed-routing C++ experiments target DeepSeek V4.1 Flash 1214.
+The GGUF service uses [llama.cpp](https://github.com/ggml-org/llama.cpp/commit/525dba5653262812d0a607e9ef1d81a9c74a2fee) for model loading, attention, KV storage and generation. Sonata handles CPU affinity, GPU grouping, admission, slot translation and prefix routing. Stock `llama-server` works for the general service. The optional CPU decode operator and fixed-routing C++ experiments target DeepSeek V4.1 Flash 1214.
 
 ## Try the planner
 
@@ -90,5 +94,9 @@ The [full CPU graph control](systems/RESULTS.md#full-cpu-graph-control) includes
 | Change compression or train a small model | [Quantization](docs/format.md) · [Pruning and distillation](docs/compression.md) |
 
 The full-model runtime uses [community GGUF weights](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF). Bring your own copy. The project distributes code, numeric timing records and small reference models. Captured activations stay local.
+
+## Compatibility
+
+Sonata was previously called PocketRoute. The original checkpoint formats, CMake options, C++ headers, CLI alias, benchmark sample order and status route remain available. The name change does not require model conversion.
 
 [MIT license](LICENSE) · [Upstream notice](systems/LICENSE.llama.cpp) · [Contributing](CONTRIBUTING.md)

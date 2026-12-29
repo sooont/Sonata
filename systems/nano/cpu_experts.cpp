@@ -1,4 +1,4 @@
-// Copyright PocketRoute contributors. See LICENSE.
+// Copyright Sonata contributors. See LICENSE.
 // An IQ2_XXS x Q8 cold-expert path. The CPU worker pool is private to one
 // submitting stream. Host functions never call CUDA or allocate memory.
 #include <cuda_runtime_api.h>

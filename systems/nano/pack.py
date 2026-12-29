@@ -2,7 +2,7 @@
 
 Each record covers one projection of one complete layer. The logical order is
 [expert, output row, input block, 66]. The same bytes can be inserted into a
-GGUF without requantization or read by the PocketRoute executor directly.
+GGUF without requantization or read by the Sonata executor directly.
 """
 
 import argparse

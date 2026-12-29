@@ -22,7 +22,7 @@ std::vector<int> encode(const std::string& s) {
 }
 
 int batch(int argc, char** argv) {
-    if (argc < 4) throw std::invalid_argument("usage: pocketroute --batch MODEL 3702= 0007= [--trace]");
+    if (argc < 4) throw std::invalid_argument("usage: sonata --batch MODEL 3702= 0007= [--trace]");
     int slots = pr::max_slots, chunk = pr::T, mask = 0;
     bool trace = false;
     std::vector<std::string> prompts;

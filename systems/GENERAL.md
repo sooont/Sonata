@@ -1,6 +1,6 @@
 # Serve GGUF on one host
 
-Use Linux or WSL2, Python 3.10+, util-linux `taskset` and a local `llama-server`. The service supports CPU-only and NVIDIA CUDA execution. The [tested upstream revision](https://github.com/ggml-org/llama.cpp/commit/525dba5653262812d0a607e9ef1d81a9c74a2fee) needs no PocketRoute patches for this path. The planner and gateway use the Python standard library.
+Use Linux or WSL2, Python 3.10+, util-linux `taskset` and a local `llama-server`. The service supports CPU-only and NVIDIA CUDA execution. The [tested upstream revision](https://github.com/ggml-org/llama.cpp/commit/525dba5653262812d0a607e9ef1d81a9c74a2fee) needs no Sonata patches for this path. The planner and gateway use the Python standard library.
 
 ## DeepSeek live expert queues
 

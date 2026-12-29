@@ -1,4 +1,4 @@
-// PocketRoute's MXFP4 -> IQ2_XXS fitter. The 256-vector decoder table is
+// Sonata's MXFP4 -> IQ2_XXS fitter. The 256-vector decoder table is
 // supplied by upstream ggml. No float expansion of the full tensor is needed.
 #include <cuda_runtime.h>
 #include <cuda_fp16.h>
@@ -377,7 +377,7 @@ extern "C" void pr_fit_end(void *ptr) { delete static_cast<Encoder *>(ptr); }
     do {                                                                                             \
         auto rc = (expr);                                                                            \
         if (rc != cudaSuccess) {                                                                     \
-            std::fprintf(stderr, "PocketRoute CUDA: %s (%d)\n", cudaGetErrorString(rc), __LINE__);   \
+            std::fprintf(stderr, "Sonata CUDA: %s (%d)\n", cudaGetErrorString(rc), __LINE__);   \
             return int(rc);                                                                          \
         }                                                                                            \
     } while (0)

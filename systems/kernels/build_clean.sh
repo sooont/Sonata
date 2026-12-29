@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rebuild a pinned llama.cpp backend with PocketRoute's decode operator.
+# Rebuild a pinned llama.cpp backend with Sonata's decode operator.
 set -euo pipefail
 umask 077
 test "$#" -eq 4 || { echo "Usage: bash build_clean.sh archive.tar.gz DIR patch manifest.json" >&2; exit 2; }

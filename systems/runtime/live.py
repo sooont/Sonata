@@ -24,7 +24,7 @@ from types import SimpleNamespace
 from pair_server import ROOT, Dispatch, Handler
 
 ROUTES = {
-    "GET": {"/health", "/v1/health", "/v1/models", "/slots", "/pocketroute/status"},
+    "GET": {"/health", "/v1/health", "/v1/models", "/slots", "/sonata/status", "/pocketroute/status"},
     "POST": {"/v1/chat/completions", "/v1/completions", "/completion", "/tokenize", "/detokenize"},
 }
 
@@ -161,7 +161,7 @@ class Live(Handler):
         if self.path not in ROUTES.get(self.command, set()):
             self.fail(404, "unknown route")
             return
-        if self.path == "/pocketroute/status":
+        if self.path in ("/sonata/status", "/pocketroute/status"):
             self.respond(200, gate.status())
             return
         with gate.reserve() as target:

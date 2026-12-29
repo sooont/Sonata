@@ -3,7 +3,7 @@
 从仓库根目录运行。先按 [README](../README.md) 编译 CPU 版本。尝试只改一个参数，把槽位从 4 减到 1，看第 5 个请求何时能开始。标准输出是按提交顺序排列的答案，逐轮记录写到标准错误。
 
 ~~~sh
-./build/pocketroute --batch models/shift.prc 3702= 0007= 1111= 0123= 2026= --slots 4 --chunk 2 --trace
+./build/sonata --batch models/shift.prc 3702= 0007= 1111= 0123= 2026= --slots 4 --chunk 2 --trace
 ~~~
 
 ~~~text

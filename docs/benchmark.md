@@ -1,9 +1,9 @@
 # 同一份 W4 权重，为什么有两种速度？
 
-先用 Release 构建。Windows 多配置构建把下文的 `./build/pocketroute` 换成 `.\build\Release\pocketroute.exe`，Windows 免安装版则用 `.\pocketroute.exe`。命令在项目根目录或免安装版目录运行。
+先用 Release 构建。Windows 多配置构建把下文的 `./build/pocketroute` 换成 `.\build\Release\sonata.exe`，Windows 免安装版则用 `.\pocketroute.exe`。命令在项目根目录或免安装版目录运行。
 
 ```sh
-./build/pocketroute --bench models/student.prc --rounds 12 --requests 512
+./build/sonata --bench models/student.prc --rounds 12 --requests 512
 ```
 
 ## 先做两个预测
@@ -54,7 +54,7 @@
 ## 复现与读数
 
 ```sh
-./build/pocketroute --bench models/student.prc --requests 2048 --rounds 40 --csv > build/run.csv
+./build/sonata --bench models/student.prc --requests 2048 --rounds 40 --csv > build/run.csv
 python tools/bench_report.py build/run.csv
 python tools/bench_report.py experiments/epyc64.csv experiments/epyc160.csv
 ```
@@ -62,8 +62,8 @@ python tools/bench_report.py experiments/epyc64.csv experiments/epyc160.csv
 汇总脚本只用 Python 标准库。Linux 上复现绑核方法时，先确认自己的进程可用哪些 CPU。原始命令如下。
 
 ```sh
-nice -n 15 taskset -c 64 ./build/pocketroute --bench models/student.prc --requests 2048 --rounds 40 --csv > build/cpu64.csv
-nice -n 15 taskset -c 160 ./build/pocketroute --bench models/student.prc --requests 2048 --rounds 40 --csv > build/cpu160.csv
+nice -n 15 taskset -c 64 ./build/sonata --bench models/student.prc --requests 2048 --rounds 40 --csv > build/cpu64.csv
+nice -n 15 taskset -c 160 ./build/sonata --bench models/student.prc --requests 2048 --rounds 40 --csv > build/cpu160.csv
 ```
 
 - [CPU 64 原始记录](../experiments/epyc64.csv) · [CPU 160 原始记录](../experiments/epyc160.csv) · [C++ 计时循环](../src/bench.cpp)

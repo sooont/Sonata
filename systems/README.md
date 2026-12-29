@@ -1,4 +1,4 @@
-# PocketRoute on a two-socket host
+# Sonata on a two-socket host
 
 For a CPU-only host, a different number of GPUs, or a generic GGUF, start with the [general launcher](GENERAL.md). This page documents the original two-socket DeepSeek kernel experiment and its hardware-specific Docker profile. See [end-to-end DeepSeek](GRAPH_RESULTS.md) for streaming tests and [replica placement](MULTI_RESULTS.md) for the general GGUF controls.
 
@@ -47,7 +47,7 @@ For the streaming comparison set `PR_UPSTREAM=1` for a pristine build, or `PR_LI
 
 ### Weights
 
-Use the [community GGUF](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/tree/02631ea947c2548e52b520d72a8fe63d43804bf5) under its own terms. The run uses the five **GSQ-RCO-IQ2_XXS** shards plus the **Engram-IQ4_NL** file. The actual routed matrices include IQ1_M, IQ2_XXS and IQ2_XS. PocketRoute consumes those weights without re-quantizing them.
+Use the [community GGUF](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/tree/02631ea947c2548e52b520d72a8fe63d43804bf5) under its own terms. The run uses the five **GSQ-RCO-IQ2_XXS** shards plus the **Engram-IQ4_NL** file. The actual routed matrices include IQ1_M, IQ2_XXS and IQ2_XS. Sonata consumes those weights without re-quantizing them.
 
 ~~~bash
 export WEIGHTS=/path/to/flat-gguf-directory

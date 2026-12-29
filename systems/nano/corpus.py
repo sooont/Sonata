@@ -1,4 +1,4 @@
-"""Make real, distinct code-review prompts from versioned PocketRoute files."""
+"""Make real, distinct code-review prompts from versioned Sonata files."""
 
 import hashlib
 from pathlib import Path

@@ -1,4 +1,4 @@
-"""Serve the native PocketRoute Nano graph on one authenticated loopback port."""
+"""Serve the native Sonata Nano graph on one authenticated loopback port."""
 
 import argparse
 import json

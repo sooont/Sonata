@@ -1,6 +1,6 @@
 # 哪个专家值得多留两位？
 
-在仓库根目录使用已装 PyTorch 的 Python 运行。自带 PocketRoute 的 FP32 小模型，脚本不会联网、训练或覆盖权重。
+在仓库根目录使用已装 PyTorch 的 Python 运行。自带 Sonata 的 FP32 小模型，脚本不会联网、训练或覆盖权重。
 
 ```sh
 python tools/mixed.py

@@ -97,7 +97,7 @@ def call(o, key, prompt, i):
         stop = choice["finish_reason"] == "stop"
         require(stop or choice["finish_reason"] == "length", "unrecognized termination")
         t = response["timings"]
-        if o.backend == "pocketroute":
+        if o.backend in ("sonata", "pocketroute"):
             require(t["reasoning_budget"] == o.budget, "wrong reasoning policy")
         else:
             require(t["predicted_n"] == response["usage"]["completion_tokens"], "wrong count")
@@ -163,7 +163,7 @@ if __name__ == "__main__":
     p.add_argument("--key-file", required=True, type=Path)
     p.add_argument("--port", type=int, required=True)
     p.add_argument("--slot", type=int)
-    p.add_argument("--backend", choices=("pocketroute", "llama.cpp"), default="pocketroute")
+    p.add_argument("--backend", choices=("sonata", "pocketroute", "llama.cpp"), default="sonata")
     p.add_argument("--alias", default="mistral-5-nano")
     p.add_argument("--count", type=int, default=100)
     p.add_argument("--limit", type=int, default=512)

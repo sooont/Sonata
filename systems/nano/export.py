@@ -1,4 +1,4 @@
-"""Export a native PocketRoute IQ2_XXS archive into a text GGUF.
+"""Export a native Sonata IQ2_XXS archive into a text GGUF.
 
 The pinned llama.cpp converter handles metadata, non-experts and the Tekken
 vocabulary. The routed projections are already quantized by fit.cu. They are
@@ -161,7 +161,7 @@ def export(o):
             view,
             gguf.LlamaFileType.MOSTLY_Q8_0,
             tmp,
-            model_name="PocketRoute Mistral 5 Nano Preview",
+            model_name="Sonata Mistral 5 Nano Preview",
         )
         model.write()
     reader = gguf.GGUFReader(tmp)

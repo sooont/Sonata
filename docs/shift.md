@@ -1,12 +1,12 @@
 # 同一个网络，什么时候才会用到专家？
 
-先运行两组对照。从仓库根目录执行。Windows 多配置构建把可执行文件路径换成 `.\build\Release\pocketroute.exe`。
+先运行两组对照。从仓库根目录执行。Windows 多配置构建把可执行文件路径换成 `.\build\Release\sonata.exe`。
 
 ```sh
-./build/pocketroute models/student.prc 3702= --trace
-./build/pocketroute models/student.prc 3702= --trace --no-experts
-./build/pocketroute models/shift.prc 3702= --trace
-./build/pocketroute models/shift.prc 3702= --trace --no-experts
+./build/sonata models/student.prc 3702= --trace
+./build/sonata models/student.prc 3702= --trace --no-experts
+./build/sonata models/shift.prc 3702= --trace
+./build/sonata models/shift.prc 3702= --trace --no-experts
 ```
 
 ## 看第一个不同的数字
@@ -42,7 +42,7 @@
 
 ```sh
 python tools/shift.py --seeds 37 38 39 --steps 600 --save build/shift-new.prc
-./build/pocketroute build/shift-new.prc 3702= --trace
+./build/sonata build/shift-new.prc 3702= --trace
 ```
 
 保存第一个种子的量化权重。再次执行时用新文件名。随附的 shift.prc 来自种子 37。对全部 10,000 组输入做 C++ 回归，完整路径正确 10,000 组，跳过专家正确 100 组。其中包含训练数据。

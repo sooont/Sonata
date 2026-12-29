@@ -399,7 +399,7 @@ class Handler(web.BaseHTTPRequestHandler):
                                     "id": app.alias,
                                     "object": "model",
                                     "created": 0,
-                                    "owned_by": "pocketroute",
+                                    "owned_by": "sonata",
                                 }
                             ],
                         },

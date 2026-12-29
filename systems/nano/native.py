@@ -1,4 +1,4 @@
-"""Native CUDA bindings for PocketRoute Nano. A device owns its scratch buffers."""
+"""Native CUDA bindings for Sonata Nano. A device owns its scratch buffers."""
 
 import ctypes as ct
 from pathlib import Path

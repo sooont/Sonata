@@ -39,7 +39,7 @@ def parser():
     p.add_argument("--gpu-layers", default="auto", help="auto, all or a positive layer count")
     p.add_argument("--cpu-moe", action="store_true", help="keep routed expert weights on the host")
     p.add_argument(
-        "--flow", action="store_true", help="enable compatible PocketRoute CPU decode extension"
+        "--flow", action="store_true", help="enable compatible Sonata CPU decode extension"
     )
     p.add_argument(
         "--graph-lanes",
@@ -130,10 +130,10 @@ def validate(o):
     if o.flow or o.graph_lanes:
         library = o.server.resolve().parent / "libggml-cpu.so"
         if not library.is_file() or not shutil.which("nm"):
-            raise ValueError("--flow requires the PocketRoute CPU build and nm")
+            raise ValueError("--flow requires the Sonata CPU build and nm")
         symbols = subprocess.check_output(["nm", "-D", str(library)], timeout=15)
         if b" T pr_decode_begin\n" not in symbols:
-            raise ValueError("this backend does not provide PocketRoute CPU flow")
+            raise ValueError("this backend does not provide Sonata CPU flow")
     if o.graph_lanes:
         folder = o.server.resolve().parent
         model_lib = folder / "libllama.so"

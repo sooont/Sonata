@@ -1,4 +1,4 @@
-// Nano's two routed projections. Reads PocketRoute's row-major IQ2_XXS
+// Nano's two routed projections. Reads Sonata's row-major IQ2_XXS
 // archive directly. Only the IQ2 decoding tables come from ggml-common.h.
 // All-GPU operation needs no host copy. A CPU plan adds a separate stream.
 #include <cuda_runtime.h>

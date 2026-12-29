@@ -15,7 +15,7 @@ int main(int argc, char** argv) try {
     char* interactive[] = {argv[0], default_model, digits, trace_flag};
     const bool demo = argc == 1;
     if (demo) {
-        std::puts("PocketRoute | CPU MoE decoder | 4 experts, top 2");
+        std::puts("Sonata | CPU MoE decoder | 4 experts, top 2");
         std::printf("Enter four digits and press Enter [3702]: ");
         std::fflush(stdout);
         if (!std::fgets(digits, sizeof digits, stdin)) return 2;
@@ -34,9 +34,9 @@ int main(int argc, char** argv) try {
     }
     if (argc < 3 || std::strlen(argv[2]) != 5 ||
         argv[2][4] != '=' || std::strspn(argv[2], "0123456789") != 4) {
-        std::fprintf(stderr, "Usage: pocketroute MODEL 3702= [--trace] [--expand] [--no-experts]\n"
-                             "       pocketroute --batch MODEL 3702= 0007= [--slots N] [--chunk N] [--trace] [--gpu-mask M]\n"
-                             "       pocketroute --bench MODEL [--rounds N] [--requests N] [--csv]\n");
+        std::fprintf(stderr, "Usage: sonata MODEL 3702= [--trace] [--expand] [--no-experts]\n"
+                             "       sonata --batch MODEL 3702= 0007= [--slots N] [--chunk N] [--trace] [--gpu-mask M]\n"
+                             "       sonata --bench MODEL [--rounds N] [--requests N] [--csv]\n");
         return 2;
     }
     auto model = pr::Model::load(argv[1]);

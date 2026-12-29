@@ -137,7 +137,7 @@ def main():
             library = o.bin/"libggml-cpu.so"
             demand(library.is_file(), "CPU backend missing")
             symbols = subprocess.check_output(["nm", "-D", str(library)], text=True, timeout=15)
-            demand(" T pr_decode_begin\n" in symbols, "flow profile needs the PocketRoute decode operator")
+            demand(" T pr_decode_begin\n" in symbols, "flow profile needs the Sonata decode operator")
         if 'PR_GRAPH_LANES' in o.extra:
             demand(b'PR_GRAPH_LANES' in (o.bin/'libllama.so').read_bytes(),"rebuild with PR_LIVE_BUILD=1")
         if o.profile in ("upstream","native"):

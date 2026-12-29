@@ -1,10 +1,15 @@
 cmake_minimum_required(VERSION 3.16)
-project(PocketRoute VERSION 0.7.0 LANGUAGES CXX)
+project(Sonata VERSION 0.7.0 LANGUAGES CXX)
 add_library(pr INTERFACE)
 target_include_directories(pr INTERFACE include)
 target_compile_features(pr INTERFACE cxx_std_17)
 add_executable(pocketroute src/main.cpp src/bench.cpp src/batch.cpp)
 target_link_libraries(pocketroute PRIVATE pr)
+set_target_properties(pocketroute PROPERTIES OUTPUT_NAME sonata)
+add_custom_command(TARGET pocketroute POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:pocketroute>"
+          "$<TARGET_FILE_DIR:pocketroute>/pocketroute${CMAKE_EXECUTABLE_SUFFIX}"
+  VERBATIM)
 option(POCKETROUTE_CUDA "Place selected experts on one CUDA device" OFF)
 if(POCKETROUTE_CUDA)
   enable_language(CUDA)

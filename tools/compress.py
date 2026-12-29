@@ -1,4 +1,4 @@
-"""Offline pruning, distillation and packed W4 experiments for PocketRoute."""
+"""Offline pruning, distillation and packed W4 experiments for Sonata."""
 import argparse
 import copy
 import struct

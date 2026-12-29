@@ -207,7 +207,7 @@ struct Model {
         static_assert(sizeof(float) == 4 && std::numeric_limits<float>::is_iec559);
         const uint16_t check = 1;
         if (*reinterpret_cast<const unsigned char*>(&check) != 1)
-            throw std::runtime_error("PocketRoute needs a little-endian CPU");
+            throw std::runtime_error("Sonata needs a little-endian CPU");
         std::ifstream in(path, std::ios::binary);
         char magic[4];
         if (!in.read(magic, 4)) throw std::runtime_error("missing or truncated model: " + path);

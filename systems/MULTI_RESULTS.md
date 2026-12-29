@@ -1,4 +1,4 @@
-# Comparing PocketRoute with llama.cpp
+# Comparing Sonata with llama.cpp
 
 Two questions need separate controls. Does changing model placement help? How much does automatic routing cost when placement stays the same?
 
@@ -10,7 +10,7 @@ Both arms use the **same unmodified** [llama.cpp revision](https://github.com/gg
 
 Each cell is the median of whole **end-to-end group throughput in token/s**. It includes first-token waiting, transfer and decoding. Change is the ratio of medians minus one. The final column counts pairs with higher throughput in the gateway arm.
 
-| Configuration | Control | PocketRoute gateway | Change | Wins |
+| Configuration | Control | Sonata gateway | Change | Wins |
 |---|---:|---:|---:|---:|
 | Two GPUs, 12 layers per process, one split copy vs two replicas | 680.32 | 879.30 | +29.25% | 6/6 |
 | Two GPUs, all layers, one split copy vs two replicas | 2350.93 | 2788.53 | +18.61% | 6/6 |

@@ -1,4 +1,4 @@
-"""Native text runtime over PocketRoute's packed expert files.
+"""Native text runtime over Sonata's packed expert files.
 
 A stage is a contiguous range of the architecture on a single CUDA device.
 An execution context owns both the recurrent states and the cached MQA rows.

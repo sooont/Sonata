@@ -1,4 +1,4 @@
-"""PocketRoute. Compare expert precision assignments without downloading a model."""
+"""Sonata. Compare expert precision assignments without downloading a model."""
 import argparse
 import copy
 import sys

@@ -1,4 +1,4 @@
-"""Summarize PocketRoute --bench --csv files with the Python standard library."""
+"""Summarize Sonata --bench --csv files with the Python standard library."""
 import argparse
 import csv
 import math
