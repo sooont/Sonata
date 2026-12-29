@@ -281,6 +281,8 @@ class Model:
         selectors=None,
         phase_offload=False,
         share_experts=0,
+        direct_cold=False,
+        prefetch_cold=False,
     ):
         started = time.perf_counter()
         if share_experts and (
@@ -366,9 +368,13 @@ class Model:
                     )
                     target.moe.group_prefill = group_prefill
                     target.moe.wide_rows = wide_rows
+                    target.moe.direct_cold = direct_cold
+                    target.moe.prefetch = prefetch_cold
                     if lanes:
                         for layer in stage.blocks:
-                            if layer.routed and (layer.bank.table is None or layer.bank.shard):
+                            if layer.routed and (
+                                layer.bank.table is None or layer.bank.shard or wide_rows
+                            ):
                                 layer.bank.repack_lanes(library)
                                 if layer.home is not None:
                                     layer.home.repack_lanes(library)

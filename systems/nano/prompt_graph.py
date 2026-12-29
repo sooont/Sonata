@@ -14,8 +14,6 @@ class PromptGraph:
     def __init__(self, ctx, size):
         if not 8 <= size <= min(ctx.ragged_limit, ctx.model.cap) or not 1 <= ctx.b <= 8:
             raise ValueError("prompt window must fit the initial cache and workspace")
-        if any(stage.team for stage in ctx.model.stages):
-            raise ValueError("host callbacks are unsupported in a prompt graph")
         self.ctx = ctx
         self.size = size
         self.graphs = []
@@ -27,6 +25,11 @@ class PromptGraph:
         for _ in range(2):
             ctx.run(dummy, start=0, lengths=[size])
             ctx.reset()
+        # A host plan owns the buffers and callback target captured below.
+        # Touch every layer at this exact width before capturing any slot.
+        for stage in ctx.model.stages:
+            if stage.team and not stage.team.cache:
+                raise RuntimeError("host expert plans were not warmed up")
         for part in ctx.parts:
             pool = None
             slots = []

@@ -17,8 +17,12 @@ class CUDAExperts:
         self.lib = ct.CDLL(str(Path(library).resolve()))
         self.lib.pr_expert_scratch.restype = ct.c_size_t
         self.lib.pr_expert_scratch.argtypes = [I, I]
-        self.lib.pr_expert_forward.restype = I
-        self.lib.pr_expert_forward.argtypes = [P] * 8 + [ct.c_size_t] + [I] * 4 + [P] * 5
+        self.lib.pr_expert_forward_v2.restype = I
+        self.lib.pr_expert_forward_v2.argtypes = [P] * 8 + [ct.c_size_t] + [I] * 4 + [P] * 7
+        self.lib.pr_fetch_create.restype = P
+        self.lib.pr_fetch_create.argtypes = []
+        self.lib.pr_fetch_destroy.restype = None
+        self.lib.pr_fetch_destroy.argtypes = [P]
         self.lib.pr_expert_merge.restype = I
         self.lib.pr_expert_merge.argtypes = [P] * 6 + [I, I, P]
         self.device = torch.device(device)
@@ -27,6 +31,10 @@ class CUDAExperts:
         self.approximate = bool(approximate)
         self.group_prefill = False
         self.wide_rows = False
+        self.direct_cold = False
+        self.prefetch = False
+        self.fetch = None
+        self.second = None
         self.pool = None
         self.staging = None
         self.capacity = max_tokens
@@ -74,6 +82,12 @@ class CUDAExperts:
         return self.pool
 
     def close(self):
+        if self.fetch:
+            with torch.cuda.device(self.device):
+                torch.cuda.synchronize(self.device)
+                self.lib.pr_fetch_destroy(self.fetch)
+                self.fetch = None
+                self.second = None
         if self.pool is not None:
             self.pool.close()
             self.pool = None
@@ -104,6 +118,8 @@ class CUDAExperts:
         with torch.cuda.device(self.device):
             plan = None
             remote = (None, None, None)
+            copy = (None, None)
+            wide = self.wide_rows and bank.lanes and ids.size(1) == 10 and not bank.shard
             if bank.shard:
                 if self.pool or bank.pinned or bank.table is None or not self.approximate:
                     raise ValueError("a shard must be a partial resident IQ2 bank")
@@ -116,16 +132,26 @@ class CUDAExperts:
                             )
                         )
                     return y
-                if self.staging is None:
+                direct = self.direct_cold and wide
+                if not direct and self.staging is None:
                     if torch.cuda.is_current_stream_capturing():
                         raise RuntimeError("warm up before capture")
                     self.staging = torch.empty((40, 811008), dtype=torch.uint8, device=self.device)
-                remote = (*bank.aliases, self.staging.data_ptr())
+                remote = (*bank.aliases, None if direct else self.staging.data_ptr())
+                if self.prefetch and not direct:
+                    if self.fetch is None:
+                        if torch.cuda.is_current_stream_capturing():
+                            raise RuntimeError("warm up prefetch before capture")
+                        self.second = torch.empty_like(self.staging)
+                        self.fetch = self.lib.pr_fetch_create()
+                        if not self.fetch:
+                            raise RuntimeError("could not create a cold transfer stream")
+                    copy = (self.fetch, self.second.data_ptr())
             elif bank.table is not None:
                 if self.pool is None or not self.approximate:
                     raise RuntimeError("partial GPU placement needs CPU pool and Q8 activations")
                 plan = self.pool.plan(bank, n, ids.size(1))
-            rc = self.lib.pr_expert_forward(
+            rc = self.lib.pr_expert_forward_v2(
                 bank.up.data_ptr(),
                 bank.down.data_ptr(),
                 x.data_ptr(),
@@ -142,14 +168,11 @@ class CUDAExperts:
                 | (2 if self.approximate and self.group_prefill else 0)
                 | (4 if bank.lanes else 0)
                 | (8 if bank.shard else 0)
-                | (
-                    16
-                    if self.wide_rows and bank.lanes and bank.table is None and ids.size(1) == 10
-                    else 0
-                ),
+                | (16 if wide else 0),
                 torch.cuda.current_stream(self.device).cuda_stream,
                 plan,
                 *remote,
+                *copy,
             )
         if rc:
             raise RuntimeError(f"CUDA expert launch failed ({rc})")
@@ -198,9 +221,9 @@ class Bank:
         self.up, self.down = weights
 
     def repack_lanes(self, library):
-        """Reorder complete GPU banks, keeping the archive and host views unchanged."""
-        if (self.table is not None and not self.shard) or self.lanes or self.device.type != "cuda":
-            raise ValueError("expected a resident bank in archive order")
+        """Interleave GPU weights and private pinned copies. CPU views stay canonical."""
+        if self.lanes or self.device.type != "cuda":
+            raise ValueError("expected a bank in archive order")
         lib = ct.CDLL(str(Path(library).resolve()))
         lib.pr_expert_lanes.argtypes = [P, P, I, P]
         lib.pr_expert_lanes.restype = I
@@ -223,10 +246,26 @@ class Bank:
                 if rc:
                     raise RuntimeError(f"expert repacking failed ({rc})")
                 setattr(self, a, dst)
+            # Pinned cold rows move independently. Pack each as a one-expert
+            # bank, so the same representation works for PCIe loads and staging.
+            # Bound the startup workspace even when most of a bank is offloaded.
+            for host in self.pinned:
+                for batch in host.split(16):
+                    x = batch.to(self.device, non_blocking=True)
+                    y = torch.empty_like(x)
+                    for source, target in zip(x.unbind(), y.unbind(), strict=True):
+                        rc = lib.pr_expert_lanes(
+                            source.data_ptr(), target.data_ptr(), 1, stream.cuda_stream
+                        )
+                        if rc:
+                            raise RuntimeError(f"cold repacking failed ({rc})")
+                    batch.copy_(y, non_blocking=True)
+            if self.pinned:
+                stream.synchronize()
         self.lanes = True
 
     def map_cold(self, library):
-        if self.table is None or self.pinned or self.up.shape[0] >= 512:
+        if self.table is None or self.pinned or self.lanes or self.up.shape[0] >= 512:
             raise ValueError("expected a partial GPU bank")
         cold = np.flatnonzero(self.route < 0)
         lib = ct.CDLL(str(Path(library).resolve()))

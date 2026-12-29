@@ -248,6 +248,8 @@ def native(d):
         "conditional": plan.get("conditional"),
         "cold_selection": plan.get("cold_selection"),
         "phase_offload": plan.get("phase_offload", False),
+        **({"direct_cold": True} if plan.get("direct_cold") else {}),
+        **({"prefetch_cold": True} if plan.get("prefetch_cold") else {}),
         "share_experts": plan.get("share_experts", 0),
         "prefill_check": d.get("prefill_check"),
         **({"prefix_check": d["prefix_check"]} if d.get("prefix_check") else {}),

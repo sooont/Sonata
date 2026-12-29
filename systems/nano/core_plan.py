@@ -199,6 +199,14 @@ def resolve(o, batch):
     )
     require(0 <= o.reserve_mib and 0 <= o.offload and 0 <= o.helper_limit <= 256, "invalid budget")
     require(not o.wide_rows or o.lanes, "four rows require interleaved weights")
+    require(
+        not o.prefetch_cold or ((o.phase_offload or o.mapped) and not o.direct_cold),
+        "prefetch requires staged --mapped or --phase-offload",
+    )
+    require(
+        not o.direct_cold or (o.wide_rows and (o.phase_offload or o.mapped)),
+        "direct cold reads require --wide-rows with --mapped or --phase-offload",
+    )
     topology = discover(o.devices)
     owners = list(topology.ordinals)
     require(owners, "Nano needs a visible CUDA backend for trunk operations")
@@ -312,6 +320,8 @@ def resolve(o, batch):
         "host_bytes": host_bytes,
         "checkpoint_bytes": o.checkpoint_bytes,
         "phase_offload": o.phase_offload,
+        "direct_cold": o.direct_cold,
+        "prefetch_cold": o.prefetch_cold,
         "share_experts": o.share_experts,
         "rates_Bps": rates,
         "relay_ns": [[*k, v] for k, v in paths.items()],
@@ -335,6 +345,8 @@ def resolve(o, batch):
 
 
 def prepare(o, batch):
+    if (o.direct_cold or o.prefetch_cold) and not o.resources:
+        raise ValueError("cold transfer options require a planned mapping")
     if o.wide_rows and not o.lanes:
         raise ValueError("use --wide-rows together with --lanes")
     if o.share_experts and (
@@ -372,6 +384,16 @@ def prepare(o, batch):
 
 
 def options(p):
+    p.add_argument(
+        "--prefetch-cold",
+        action="store_true",
+        help="stage the down projection on a side stream while computing the up projection",
+    )
+    p.add_argument(
+        "--direct-cold",
+        action="store_true",
+        help="read mapped interleaved experts in the four-row kernel without a staging copy",
+    )
     p.add_argument(
         "--wide-rows",
         action="store_true",

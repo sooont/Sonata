@@ -114,6 +114,24 @@ python3 "$kit/report.py" turnsource.json turnfollow.json turncold.json
 
 The client keeps first-turn body text only in memory for the follow-up. It replays those identical messages without a cache key. A cache hit saves prompt work. Later generation still attends to the full history.
 
+### Transferring cold experts
+
+Rebuild the shared library after changing the CUDA sources. Use the same private working directory, original, fitted archive and `kit` as above. [verify_bank.py](verify_bank.py) compares mixed hot and cold routes to a full expert bank, including repeats, four decode widths and the host path above four rows.
+
+~~~bash
+python3 "$kit/verify_bank.py" archive ./libruntime.so
+common=(original archive ./libruntime.so)
+opts=(--devices 0,1 --resources early --hot 4096 --capacity 16384 --cap 256 --lanes --wide-rows)
+sonata bench "${common[@]}" train.json "${opts[@]}" --kind fresh --steps 256 --trials 1 --collect visits.json
+opts+=(--profile visits.json --offload 1024 --steps 128 --trials 3 --kind chat)
+sonata bench "${common[@]}" host.json "${opts[@]}"
+sonata bench "${common[@]}" staged.json "${opts[@]}" --phase-offload
+sonata bench "${common[@]}" prefetch.json "${opts[@]}" --phase-offload --prefetch-cold
+sonata bench "${common[@]}" direct.json "${opts[@]}" --phase-offload --direct-cold
+~~~
+
+With `--phase-offload`, the host team handles routed misses above four rows. During decode, the device either stages each selected projection, overlaps the down transfer with the up computation using a second 30.94 MiB buffer, or reads mapped weights directly. Each mapped expert has its own interleaved payload and scale region. The CPU still reads the canonical fitted archive. Omitting both transfer flags selects single-buffer staging. [Controlled measurements](../../docs/scheduling.zh.md) report the additional traffic, negative results and batch limits.
+
 ## Control with stock llama.cpp
 
 ~~~bash

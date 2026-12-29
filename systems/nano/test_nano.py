@@ -508,6 +508,40 @@ class TestNano(unittest.TestCase):
         with self.assertRaises(ValueError):
             a.slots(3, 2)
 
+    def test_slot_gaps(self):
+        def replay(on):
+            app = Scheduler(4, 1024, Vocab(), "demo")
+            ctx = Context()
+            jobs = [
+                make(app, i, "ab" * i + "c", limit=limit) for i, limit in enumerate((10, 2, 9, 7))
+            ]
+            for job in jobs:
+                self.assertTrue(app.assign(job))
+            for _ in range(4):
+                tick(app, ctx, app.batch(), 32, merge_gaps=on)
+            self.assertEqual([j.generated for j in jobs], [4, 2, 4, 4])
+            self.assertFalse(app.jobs[1])
+            self.assertEqual(ctx.lengths[1], len(jobs[1].prompt) + (3 if on else 1))
+            # A newly arriving prompt must overwrite the padded slot safely.
+            jobs.append(make(app, 1, "z" * 32, limit=3))
+            self.assertTrue(app.assign(jobs[-1]))
+            while any(app.jobs):
+                tick(app, ctx, app.batch(), 16, merge_gaps=on)
+            return [next(response(j, app.alias))["choices"] for j in jobs], len(ctx.calls)
+
+        ref, base = replay(False)
+        got, combined = replay(True)
+        self.assertEqual(ref, got)
+        self.assertLess(combined, base)
+        ctx = Context()
+        app = Scheduler(4, 1024, Vocab(), "demo")
+        for i in [0, 2]:
+            self.assertTrue(app.assign(make(app, i)))
+        ctx.lengths[1] = ctx.capacity
+        for _ in range(2):
+            tick(app, ctx, app.batch(), 8, merge_gaps=True)
+        self.assertEqual(ctx.lengths[1], ctx.capacity)
+
     def test_slots(self):
         app = Scheduler(4, 1024, Vocab(), "demo")
         ctx = Context()

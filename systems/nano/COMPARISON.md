@@ -63,6 +63,12 @@ With the new counters and the same serving policy, `http51routine` used [four sh
 
 The server counts text and thinking tokens separately before byte decoding. Delimiters and EOS count toward completion usage but neither text nor thinking. These metrics describe distinct parts of the request. The [full numeric regression](RESULTS.md#reconstruction-and-numeric-accuracy) also tracks when an answer stops naturally after thinking is capped.
 
+### Uneven stopping times
+
+After a middle request stops, the remaining clients may occupy disjoint slot ranges. `--merge-gaps` can cover a gap with idle rows in a single decode graph. It requires no pending prefill work, a span of at most four slots and room to append within the active position bucket. Only live rows reach the sampler and the usage counters. No current prompt or saved checkpoint is overwritten. This trades some redundant computation for one fewer sequential forward pass. A different batch shape can change floating-point results.
+
+With this option, `http54routine` passed **10/10** four-way trials. The four end-to-end lane medians were **110.01, 109.18, 116.38 and 112.37 token/s**. The median of trial minima was **109.10**, the worst individual result **107.63**. All 40 answers stopped naturally, with 39 forced thinking stops. The median slowest visible body rate was **24.44** including wait and thinking and **121.28** in the common body interval. The time until every client had visible text was 2.45 s at the median. These are repeated samples of four tasks, with different output lengths and slot assignments. The before/after runs do not isolate a fixed-work gain. Each of the five additional 256-token trials in `http54chat` passed the timing target and used the entire output budget.
+
 ### Long inputs
 
 A separate fixed-length run with 4,096 source tokens per client, plus framing, measured **13.52 s** to prefill four prompts, **105.16 token/s** per stream during decoding and **8.69 token/s** per stream including prefill for a 128-token response. See `long48`. It used `--remember` and preceded the four-row kernel. The short HTTP results do not carry over to cold, long inputs.
@@ -122,7 +128,7 @@ python3 "$kit/bench_context.py" trial "${client[@]}" --questions code.json --run
 python3 "$kit/report.py" routine.json trialsource.json trialfollow.json trialcold.json
 ~~~
 
-Stop the service before the following isolated comparison.
+For `http54routine` additionally enable `--merge-gaps` and set `--runs 10` with the same routine prompts. Stop the service before the following isolated comparison.
 
 ~~~bash
 sonata bench original archive ./libruntime.so long.json --questions code.json \

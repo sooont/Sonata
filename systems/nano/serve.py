@@ -128,6 +128,30 @@ def prompt_tick(scheduler, ctx, jobs, chunk, pipe):
             deliver(scheduler, [job], scores[slot])
 
 
+def bridge(ctx, jobs):
+    """Keep an interrupted group on one graph while all intervening slots are idle.
+
+    A padding step only appends beyond the idle slot's last position. Its
+    saved prefix stays immutable and the next admission resets or rewinds it.
+    No response, token usage or sampler state is generated for idle rows.
+    """
+    if len(jobs) < 2:
+        return None
+    start, stop = jobs[0].index, jobs[-1].index + 1
+    n = stop - start
+    if n == len(jobs) or n > min(ctx.model.cap, 4):
+        return None
+    width = bucket(1 + max(ctx.lengths[j.index] for j in jobs), ctx.capacity)
+    # Never enlarge the attention window or write beyond a full idle slot.
+    if max(ctx.lengths[start:stop]) >= width:
+        return None
+    ids = [[0] for _ in range(n)]
+    for j in jobs:
+        ids[j.index - start][0] = j.prev
+    scores = ctx.run(torch.tensor(ids, dtype=torch.long), start=start, capture=True, width=width)
+    return torch.stack([scores[j.index - start] for j in jobs])
+
+
 def tick(
     scheduler,
     ctx,
@@ -138,6 +162,7 @@ def tick(
     prompt_pipe=None,
     fixed=None,
     checkpoints=None,
+    merge_gaps=False,
 ):
     # At most one bounded prefill chunk per request per iteration.
     # Existing decode requests are advanced before any new prompt.
@@ -153,6 +178,10 @@ def tick(
     if outbox is not None and len(running) != ctx.b:
         outbox.flush()
         outbox = None
+    bridged = bridge(ctx, running) if merge_gaps and not arriving else None
+    if bridged is not None:
+        deliver(scheduler, running, bridged)
+        running = []
     for group in adjacent(running):
         start = group[0].index
         width = bucket(1 + max(ctx.lengths[j.index] for j in group), ctx.capacity)
@@ -283,6 +312,8 @@ def serve(o):
         group_prefill=o.group_prefill,
         lanes=o.lanes,
         wide_rows=o.wide_rows,
+        direct_cold=o.direct_cold,
+        prefetch_cold=o.prefetch_cold,
         assignment=o.assignment,
         selectors=o.selectors,
         phase_offload=o.phase_offload,
@@ -349,6 +380,7 @@ def serve(o):
                             prompt_pipe,
                             fixed,
                             checkpoints,
+                            o.merge_gaps,
                         )
                 if sampler:
                     print("nucleus", sampler.rows, "full sorts", sampler.fallbacks, flush=True)
@@ -380,6 +412,11 @@ def parser():
         help="overlap HTTP token delivery with the next decode step",
     )
     p.add_argument("--slots", type=int, default=4)
+    p.add_argument(
+        "--merge-gaps",
+        action="store_true",
+        help="use a single decode graph across idle interior rows, up to four slots",
+    )
     p.add_argument(
         "--prefix-checkpoints",
         type=int,

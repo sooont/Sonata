@@ -10,8 +10,12 @@ from source import require
 def verify(model, prompts, o, depth=8):
     lengths = list(map(len, prompts))
     n, t = len(lengths), max(lengths)
+    independent = getattr(o, "prompt_window", 0) or getattr(o, "prompt_pipeline", False)
     require(
-        n >= 2 and n * t <= o.cap and min(lengths) > 4 and min(lengths) != t,
+        n >= 2
+        and (t if independent else n * t) <= o.cap
+        and min(lengths) > 4
+        and min(lengths) != t,
         "expected uneven prompts within the combined token cap",
     )
     require(t + depth <= o.capacity, "insufficient capacity")

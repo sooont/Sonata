@@ -6,6 +6,7 @@
 #include "square.hpp"
 #include <cstdint>
 #include <cstddef>
+#include <new>
 #define GGML_COMMON_IMPL_CUDA
 #include "ggml-common.h"
 
@@ -204,6 +205,23 @@ __global__ void packed_rows(const uint16_t *weights, const int8_t *q, const floa
     }
 }
 
+// A positive map entry selects a row in the compact resident bank. Each
+// staged or directly mapped expert instead has its own payload and scale
+// section. CPU jobs and other shards contribute zeros in this projection.
+__device__ __forceinline__ int locate(int which, int job, const int *map,
+                                       const uint16_t *remote, bool direct,
+                                       const uint16_t *&weights, int &capacity) {
+    if (unsigned(which) >= 512)
+        return -1;
+    int slot = map[which];
+    if (slot >= 0 || !remote || slot < capacity - 512)
+        return slot;
+    int offset = direct ? -(slot + 1) : job;
+    weights = remote + offset * (per_expert * 33);
+    capacity = 1;
+    return 0;
+}
+
 template <int K, int N, bool up, bool int8_mode, bool lanes>
 __global__ void expert_rows(const uint16_t *weights, const float *x, const int8_t *q,
                             const float *scales, const int *ids, const int *map, float *result,
@@ -214,16 +232,8 @@ __global__ void expert_rows(const uint16_t *weights, const float *x, const int8_
         return;
     const int job = index / N, row = index % N;
     int which = ids[job];
-    if (map && unsigned(which) < 512) {
-        which = map[which];
-        if (which < 0 && remote) {
-            if (which < capacity - 512)
-                return;
-            which = job;
-            weights = remote;
-            capacity = jobs;
-        }
-    }
+    if (map)
+        which = locate(which, job, map, remote, false, weights, capacity);
     if (unsigned(which) >= unsigned(capacity)) {
         if (lane == 0)
             result[index] = 0.f;
@@ -263,19 +273,24 @@ __global__ void expert_rows(const uint16_t *weights, const float *x, const int8_
 
 // The next four rows use the same quantized input. Keep four independent
 // accumulators in each lane, preserving the dot and warp reduction order.
-// Only a complete, resident, interleaved bank can take this path.
-template <int K, int N, bool up>
+// Compile the fully resident path separately to avoid an extra map load.
+template <int K, int N, bool up, bool mapped = false>
 __global__ void wide_rows(const uint16_t *__restrict__ weights, const int2 *__restrict__ q,
                           const float *__restrict__ scales, const int *__restrict__ ids,
-                          float *__restrict__ result) {
+                          float *__restrict__ result, const int *map = nullptr,
+                          const uint16_t *remote = nullptr, int capacity = 512,
+                          bool direct = false) {
     constexpr int blocks = K / 256;
     constexpr int rows = 4;
     static_assert(N % rows == 0 && K % 256 == 0);
     const int lane = threadIdx.x & 31;
     const int row = (blockIdx.x * blockDim.x + threadIdx.x) / 32 * rows;
     const int job = row / N;
-    const unsigned id = ids[job];
-    if (id >= 512) {
+    const uint16_t *base = weights;
+    int id = ids[job];
+    if constexpr (mapped)
+        id = locate(id, job, map, remote, direct, base, capacity);
+    if (unsigned(id) >= unsigned(mapped ? capacity : 512)) {
         if (!lane)
             for (int j = 0; j < rows; ++j)
                 result[row + j] = 0.f;
@@ -292,7 +307,8 @@ __global__ void wide_rows(const uint16_t *__restrict__ weights, const int2 *__re
         for (int j = 0; j < rows; ++j) {
             int lo, hi;
             float g;
-            decode_iq2<true>(weights, first + j * blocks + b, 512 * per_expert, lane, lo, hi, g);
+            decode_iq2<true>(base, first + j * blocks + b, (mapped ? capacity : 512) * per_expert,
+                             lane, lo, hi, g);
             int dot = __dp4a(hi, a.y, __dp4a(lo, a.x, 0));
             sum[j] += (g * scale) * float(dot);
         }
@@ -321,11 +337,25 @@ __global__ void combine(const float *projected, const float *coefficients, int t
     out[i] = v;
 }
 
+// One optional copy stream per execution queue. Its second buffer holds
+// the down projection while the first projection is still being consumed.
+struct Fetch {
+    cudaStream_t side = nullptr;
+    cudaEvent_t start = nullptr, up = nullptr, down = nullptr;
+    ~Fetch() {
+        if (start) cudaEventDestroy(start);
+        if (up) cudaEventDestroy(up);
+        if (down) cudaEventDestroy(down);
+        if (side) cudaStreamDestroy(side);
+    }
+};
+
 template <bool int8_mode, bool lanes>
 int run(const uint16_t *up, const uint16_t *down, const float *x, const int *ids,
         const float *factors, const int *map, float *out, float *scratch, int count, int top,
         int capacity, cudaStream_t stream, void *plan, const uint16_t *cold_up,
-        const uint16_t *cold_down, uint16_t *staging, bool grouped, bool partial, bool wide) {
+        const uint16_t *cold_down, uint16_t *staging, bool grouped, bool partial, bool wide,
+        Fetch *fetch, uint16_t *second) {
     float *cold = nullptr;
     if (plan) {
         int status = pr_cpu_begin(plan, x, ids, count, top, stream, &cold);
@@ -333,6 +363,22 @@ int run(const uint16_t *up, const uint16_t *down, const float *x, const int *ids
             return status;
     }
     const int jobs = count * top;
+    const bool direct = cold_up && !staging;
+    if (fetch) {
+        cudaError_t status = cudaEventRecord(fetch->start, stream);
+        if (!status) status = cudaStreamWaitEvent(fetch->side, fetch->start, 0);
+        if (status) return int(status);
+        stage_cold<<<dim3(80, jobs), 256, 0, fetch->side>>>(
+            reinterpret_cast<const uint4 *>(cold_up), reinterpret_cast<uint4 *>(staging),
+            ids, map, capacity);
+        status = cudaEventRecord(fetch->up, fetch->side);
+        if (status) return int(status);
+        stage_cold<<<dim3(80, jobs), 256, 0, fetch->side>>>(
+            reinterpret_cast<const uint4 *>(cold_down), reinterpret_cast<uint4 *>(second),
+            ids, map, capacity);
+        status = cudaEventRecord(fetch->down, fetch->side);
+        if (status) return int(status);
+    }
     float *hidden = scratch;
     float *projected = partial ? out : hidden + jobs * 4096;
     float *scales = hidden + jobs * (4096 + 768);
@@ -344,13 +390,20 @@ int run(const uint16_t *up, const uint16_t *down, const float *x, const int *ids
     const int capacity_groups = jobs <= 513 ? jobs : 513 + (jobs - 513) / 4;
     if (grouped)
         pack_jobs<<<1, 512, 0, stream>>>(ids, jobs, packets);
-    if (cold_up)
+    if (fetch) {
+        cudaError_t status = cudaStreamWaitEvent(stream, fetch->up, 0);
+        if (status) return int(status);
+    } else if (cold_up && !direct)
         stage_cold<<<dim3(80, jobs), 256, 0, stream>>>(reinterpret_cast<const uint4 *>(cold_up),
                                                        reinterpret_cast<uint4 *>(staging), ids, map,
                                                        capacity);
     if (grouped)
         packed_rows<768, 4096, true, lanes><<<capacity_groups * 512, 256, 0, stream>>>(
             up, q, scales, packets, hidden, top, capacity);
+    else if (wide && map)
+        wide_rows<768, 4096, true, true><<<jobs * 512, 64, 0, stream>>>(
+            up, reinterpret_cast<const int2 *>(q), scales, ids, hidden, map,
+            direct ? cold_up : staging, capacity, direct);
     else if (wide)
         wide_rows<768, 4096, true><<<jobs * 512, 64, 0, stream>>>(
             up, reinterpret_cast<const int2 *>(q), scales, ids, hidden);
@@ -359,13 +412,21 @@ int run(const uint16_t *up, const uint16_t *down, const float *x, const int *ids
             up, x, q, scales, ids, map, hidden, top, jobs, capacity, staging);
     if (int8_mode)
         quant<true><<<jobs * 16, 256, 0, stream>>>(hidden, q, scales, jobs * 4096);
-    if (cold_down)
+    if (fetch) {
+        cudaError_t status = cudaStreamWaitEvent(stream, fetch->down, 0);
+        if (status) return int(status);
+        staging = second;
+    } else if (cold_down && !direct)
         stage_cold<<<dim3(80, jobs), 256, 0, stream>>>(reinterpret_cast<const uint4 *>(cold_down),
                                                        reinterpret_cast<uint4 *>(staging), ids, map,
                                                        capacity);
     if (grouped)
         packed_rows<4096, 768, false, lanes><<<capacity_groups * 96, 256, 0, stream>>>(
             down, q, scales, packets, projected, top, capacity);
+    else if (wide && map)
+        wide_rows<4096, 768, false, true><<<jobs * 48, 128, 0, stream>>>(
+            down, reinterpret_cast<const int2 *>(q), scales, ids, projected, map,
+            direct ? cold_down : staging, capacity, direct);
     else if (wide && count >= 4)
         wide_rows<4096, 768, false><<<jobs * 48, 128, 0, stream>>>(
             down, reinterpret_cast<const int2 *>(q), scales, ids, projected);
@@ -389,31 +450,44 @@ extern "C" size_t pr_expert_scratch(int count, int top) {
     return size_t(count) * top * (4 * (4096 + 768 + 128) + 4096 + sizeof(Packet)) + sizeof(Packet);
 }
 
-extern "C" int pr_expert_forward(const uint16_t *up, const uint16_t *down, const float *x,
+extern "C" void *pr_fetch_create() {
+    auto *f = new (std::nothrow) Fetch();
+    if (f && (!cudaStreamCreateWithFlags(&f->side, cudaStreamNonBlocking) &&
+              !cudaEventCreateWithFlags(&f->start, cudaEventDisableTiming) &&
+              !cudaEventCreateWithFlags(&f->up, cudaEventDisableTiming) &&
+              !cudaEventCreateWithFlags(&f->down, cudaEventDisableTiming)))
+        return f;
+    delete f;
+    return nullptr;
+}
+extern "C" void pr_fetch_destroy(void *p) { delete static_cast<Fetch *>(p); }
+
+extern "C" int pr_expert_forward_v2(const uint16_t *up, const uint16_t *down, const float *x,
                                  const int *ids, const float *factors, const int *map, float *out,
                                  float *scratch, size_t bytes, int count, int top, int capacity,
                                  int approximate, cudaStream_t stream, void *plan,
                                  const uint16_t *cold_up, const uint16_t *cold_down,
-                                 uint16_t *staging) {
+                                 uint16_t *staging, void *fetch, uint16_t *second) {
     const size_t n = pr_expert_scratch(count, top);
     const bool partial = (approximate & 8) != 0;
     const bool wide = (approximate & 16) != 0;
     approximate &= ~(8 | 16);
     if (!up || !down || !x || !ids || !factors || !out || !scratch || !n || n > bytes ||
         (map && !plan && !cold_up && !partial) ||
-        (wide && (map || !(approximate & 4) || capacity != 512 || top != 10)) ||
+        (bool(fetch) != bool(second)) || (fetch && (!staging || second == staging)) ||
+        (wide && (!(approximate & 4) || (!map && capacity != 512) || top != 10)) ||
         (partial && (!map || plan || cold_up || !(approximate & 1))) ||
         (bool(cold_up) != bool(cold_down)) ||
-        (bool(cold_up) != bool(staging)) || (cold_up && (!map || plan || count > 4)) ||
+        (staging && !cold_up) || (cold_up && (!map || plan || (!wide && !staging) || count > 4)) ||
         (plan && (!map || !approximate)) || capacity <= 0 || capacity > 512 ||
         (approximate != 0 && approximate != 1 && approximate != 3 && approximate != 5 &&
-         approximate != 7) ||
-        ((approximate & 4) && map && !partial))
+         approximate != 7))
         return -1;
     auto fn =
         (approximate & 4) ? run<true, true> : (approximate ? run<true, false> : run<false, false>);
     return fn(up, down, x, ids, factors, map, out, scratch, count, top, capacity, stream, plan,
-              cold_up, cold_down, staging, (approximate & 2) && !map && count >= 128, partial, wide);
+              cold_up, cold_down, staging, (approximate & 2) && !map && count >= 128, partial, wide,
+              static_cast<Fetch *>(fetch), second);
 }
 
 // Keep the original top-k order across shards. A sum of two partial
