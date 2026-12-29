@@ -71,6 +71,19 @@ def http(d):
             "inconsistent HTTP workload",
         )
         require(r["passed"] == (common and min(r["overlap_tps"]) >= 100), "wrong decode pass")
+        if "body_n" in r:
+            for i, n in enumerate(r["body_n"]):
+                total = r["completion"][i]
+                require(
+                    type(n) is int
+                    and 0 <= n <= total
+                    and 0 <= r["thinking_n"][i] <= total - n
+                    and 0 <= r["cache_n"][i] < r["prompt"][i]
+                    and abs(n * r["e2e_tps"][i] / total - r["body_e2e_tps"][i]) < 1.1e-5,
+                    "invalid cached, visible or reasoning token counts",
+                )
+                if "turn" in d:
+                    require((r["cache_n"][i] > 0) == (d["turn"] == "follow"), "wrong prefix hit")
         hit = common and min(r["e2e_tps"]) >= 100
         require(
             r["all_four_e2e_100"] == hit
@@ -90,6 +103,17 @@ def http(d):
 
 def native(d):
     rows = d["trials"]
+    if "prefix_check" in d:
+        c = d["prefix_check"]
+        require(
+            c["full_logits_equal"] is True
+            and c["host_bytes"] == d["batch"] * 2 * 32 * (3 * 16896 + 24 * 64 * 128) * 4
+            and c["logits_checked"] == 262144 * c["predictions"]
+            and len(c["cached_n"]) == d["batch"]
+            and all(k > 0 and k % c["chunk"] == 0 for k in c["cached_n"])
+            and min(c["restored_s"], c["cold_s"]) > 0,
+            "invalid prefix verification",
+        )
     require(
         sum(d["stages"]) == 40 and not any(p.get("bind_errors") for p in d["cpu_including_warmup"]),
         "bad native layout or affinity",

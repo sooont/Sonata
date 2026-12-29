@@ -99,6 +99,21 @@ python3 -B "$kit/../runtime/live.py" serve --key-file access.key --route active.
 python3 -B "$kit/../runtime/live.py" promote --key-file access.key --route active.json --port 18460 --worker 18461
 ~~~
 
+### Exact prefix reuse for multi-turn clients
+
+Enable `--prefix-checkpoints 2 --chunk 128` on the worker. The feature is disabled by default and requires independent prompt chunks. Send a fresh, unpredictable `prompt_cache_key` per conversation and reuse that key on the next call with the full history. Set `cache_prompt` to false or omit the key to bypass reuse. The service favors the previous free slot but never queues a request solely for a cache hit. Keys do not authenticate clients. Run independent trust domains behind separate workers. For streaming, set `stream_options.include_usage` to true and read `usage.prompt_tokens_details.cached_tokens`.
+
+A slot keeps a digest of the exact encoded prefix, pinned copies of the recurrent FP32 state, and its existing attention history. It saves at the last completed chunk boundary of at least 256 tokens, with at least one fresh token left. With two entries it retains the initial boundary and a more recent boundary. A different key or an overwritten prefix invalidates reuse. There is no disk persistence or cross-slot sharing. The extra host cost for four slots and two entries each is 253,231,104 bytes. The KV ring is reconstructed from existing host rows, including after wraparound.
+
+Use `--check-prefix` with `sonata bench` and prompts longer than 256 tokens to check a changed suffix against full recomputation. For end-to-end testing generate a fixed corpus with [corpus.py](corpus.py) and run the following with the four-slot service.
+
+~~~bash
+python3 "$kit/bench_context.py" turn --questions code.json --key-file access.key --port 18461 --runs 3
+python3 "$kit/report.py" turnsource.json turnfollow.json turncold.json
+~~~
+
+The client keeps first-turn body text only in memory for the follow-up. It replays those identical messages without a cache key. A cache hit saves prompt work. Later generation still attends to the full history.
+
 ## Control with stock llama.cpp
 
 ~~~bash

@@ -7,6 +7,7 @@ supported. No tools, media, structured decoding or persistent prompt cache.
 
 import codecs
 import contextlib
+import hashlib
 import hmac
 import http.server as web
 import json
@@ -103,6 +104,15 @@ class Request:
         self.temperature = number(payload.get("temperature", 0.6), 0, 2)
         self.top_p = number(payload.get("top_p", 0.95), 1e-8, 1)
         self.index = integer(payload.get("id_slot", -1), -1, app.slots - 1)
+        self.cache_scope = None
+        self.cached = 0
+        self.checkpoint_at = None
+        scope = payload.get("prompt_cache_key")
+        if scope is not None:
+            if not isinstance(scope, str) or not 1 <= len(scope) <= 256:
+                raise ValueError("expected a nonempty cache key of at most 256 characters")
+            if app.prefix and payload.get("cache_prompt", True) is True:
+                self.cache_scope = hashlib.sha256(scope.encode("utf-8")).digest()
         self.vocab = app.vocab
         if self.chat:
             msgs = payload["messages"]
@@ -197,6 +207,7 @@ def response(job, alias):
     decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
     section = "content"
     accumulated = {"content": [], "reasoning_content": []}
+    counts = {"content": 0, "reasoning_content": 0}
     ident = {
         "id": job.identifier,
         "created": job.created,
@@ -211,6 +222,8 @@ def response(job, alias):
         token, n, finish, now, first = item
         if job.chat and token in (job.vocab.enter, job.vocab.leave):
             section = "reasoning_content" if token == job.vocab.enter else "content"
+        elif token != job.vocab.eos:
+            counts[section] += 1
         piece = decoder.decode(job.vocab.bytes(token), final=finish is not None)
         if not job.stream:
             accumulated[section].append(piece)
@@ -218,7 +231,9 @@ def response(job, alias):
         gen = max(1e-9, now - first)
         stats = {
             "prompt_n": len(job.prompt),
-            "cache_n": 0,
+            "cache_n": job.cached,
+            "body_n": counts["content"],
+            "thinking_n": counts["reasoning_content"],
             "prompt_ms": 1000 * pp,
             "prompt_per_second": len(job.prompt) / pp,
             "predicted_n": n,
@@ -250,6 +265,8 @@ def response(job, alias):
                     "prompt_tokens": len(job.prompt),
                     "completion_tokens": n,
                     "total_tokens": len(job.prompt) + n,
+                    "prompt_tokens_details": {"cached_tokens": job.cached},
+                    "completion_tokens_details": {"reasoning_tokens": counts["reasoning_content"]},
                 }
                 if not job.stream:
                     obj["usage"] = usage
@@ -261,8 +278,20 @@ def response(job, alias):
 
 
 class Scheduler:
-    def __init__(self, slots, capacity, vocab, alias, reasoning_budget=-1, sampler=None, join_ms=0):
+    def __init__(
+        self,
+        slots,
+        capacity,
+        vocab,
+        alias,
+        reasoning_budget=-1,
+        sampler=None,
+        join_ms=0,
+        prefix=False,
+    ):
         self.sampler = sampler
+        self.prefix = prefix
+        self.scopes = [None] * slots
         self.join_s = number(join_ms, 0, 50) / 1000
         self.reasoning_budget = integer(reasoning_budget, -1, 2**20)
         self.slots = slots
@@ -277,8 +306,16 @@ class Scheduler:
         with self.cond:
             if not self.online:
                 return False
-            for i, p in enumerate(self.jobs):
-                if p is None and job.index in (-1, i):
+            order = range(self.slots)
+            if self.prefix and job.index == -1:
+                # Keep a conversation on its previous slot if available.
+                order = sorted(
+                    order,
+                    key=lambda i: (self.scopes[i] != job.cache_scope, self.scopes[i] is not None),
+                )
+            for i in order:
+                if self.jobs[i] is None and job.index in (-1, i):
+                    self.scopes[i] = job.cache_scope
                     job.index = i
                     self.jobs[i] = job
                     self.cond.notify()

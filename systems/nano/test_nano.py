@@ -73,7 +73,7 @@ class Context:
             self.lengths[i] += n
             if width is not None and self.lengths[i] > width:
                 raise ValueError("overflow")
-            z[offset, 80 + self.sums[i] % 32] = 10
+            z[offset, 80 + int(self.sums[i]) % 32] = 10
         return z
 
 
@@ -91,6 +91,141 @@ def make(app, index, content="abc", limit=4, stream=False):
 
 
 class TestNano(unittest.TestCase):
+    def test_prefix_boundaries(self):
+        from types import SimpleNamespace
+
+        from checkpoint import Checkpoints, Slot
+
+        ctx = Context()
+        first, second = torch.zeros(4, 3), torch.zeros(4, 5)
+        pos = torch.zeros(4, dtype=torch.int32)
+        ctx.parts = [SimpleNamespace(cache=[(first, second)], b=4, pos=pos)]
+        ck = Checkpoints(ctx, 2, 128)
+        self.assertEqual(ck.host_bytes, 4 * 8 * 4 * 2)
+        ids = list(range(544))
+        self.assertEqual(ck.begin(2, b"a", ids[:300]), (0, 256))
+        with self.assertRaises(ValueError):
+            ck.commit(2, ids, 256)
+        for length in (256, 384, 512):
+            ctx.lengths[2] = length
+            first[2].fill_(length)
+            second[2].fill_(-length)
+            ck.commit(2, ids, length)
+        first.fill_(3)
+        second.fill_(4)
+        self.assertEqual(ck.begin(2, b"a", ids), (512, None))
+        self.assertEqual(ck.begin(2, b"a", ids[:300] + [2] * 201), (256, 384))
+        self.assertEqual(ctx.lengths[2], 256)
+        self.assertEqual(pos.tolist(), [0, 0, 256, 0])
+        self.assertTrue((first[2] == 256).all() and (second[2] == -256).all())
+        self.assertTrue((first[1] == 3).all() and (second[3] == 4).all())
+        self.assertEqual(ck.begin(1, b"a", ids), (0, 512))
+        self.assertEqual(ck.begin(2, b"a", ids[:256]), (0, None))
+        self.assertEqual(ck.begin(2, b"a", ids), (0, 512))
+        single = Slot(1)
+        single.begin(b"t", ids)
+        single.append(ids, 256)
+        single.append(ids, 384)
+        self.assertIsNone(single.begin(b"t", [8] + ids[1:]))
+        single.append(ids, 256)
+        self.assertIsNone(single.begin(b"s", ids))
+        single.append(ids, 256)
+        self.assertIsNone(single.begin(None, ids))
+        with self.assertRaises(ValueError):
+            single.append(ids, 256)
+        with self.assertRaises(ValueError):
+            Slot(3)
+
+    def test_prefix_affinity(self):
+        app = Scheduler(4, 1024, Vocab(), "demo", prefix=True)
+
+        def scoped(key, **extra):
+            return Request(
+                app,
+                CHAT,
+                dict(
+                    messages=[{"role": "user", "content": "hello"}], prompt_cache_key=key, **extra
+                ),
+            )
+
+        with self.assertRaises(ValueError):
+            scoped("")
+        with self.assertRaises(ValueError):
+            scoped(42)
+        self.assertIsNone(scoped("session", cache_prompt=False).cache_scope)
+        a = scoped("session", id_slot=3)
+        self.assertTrue(app.assign(a))
+        self.assertNotEqual(a.cache_scope, b"session")
+        self.assertEqual(len(a.cache_scope), 32)
+        app.finish(a)
+        b = scoped("session")
+        self.assertTrue(app.assign(b))
+        self.assertEqual(b.index, 3)
+        concurrent = scoped("session")
+        self.assertTrue(app.assign(concurrent))
+        self.assertNotEqual(concurrent.index, 3)
+        app.finish(b)
+        app.finish(concurrent)
+        other = scoped("other")
+        self.assertTrue(app.assign(other))
+        self.assertEqual(other.index, 1)
+
+    def test_prefix_during_stream(self):
+        from types import SimpleNamespace
+
+        from checkpoint import Checkpoints
+
+        app = Scheduler(4, 1024, Vocab(), "test", prefix=True)
+        ctx = Context()
+        # Use the slot sum as this fake model's one recurrent value.
+        values = torch.zeros(4, 1)
+        ctx.sums = values[:, 0]
+        ctx.parts = [
+            SimpleNamespace(
+                cache=[(values, torch.zeros_like(values))],
+                b=4,
+                pos=torch.zeros(4, dtype=torch.int32),
+            )
+        ]
+        ck = Checkpoints(ctx, 2, 128)
+
+        def run(key, text, hit, abort=False):
+            q = Request(
+                app,
+                CHAT,
+                {
+                    "messages": [{"role": "user", "content": text}],
+                    "prompt_cache_key": key,
+                    "temperature": 0,
+                    "max_tokens": 4,
+                    "id_slot": 1,
+                    "timings_per_token": True,
+                },
+            )
+            self.assertTrue(app.assign(q))
+            tick(app, ctx, app.batch(), 128, checkpoints=ck)
+            self.assertEqual(q.cached, hit)
+            if abort:
+                q.canceled.set()
+            while any(app.jobs):
+                tick(app, ctx, app.batch(), 128, checkpoints=ck)
+            if not abort:
+                (result,) = response(q, app.alias)
+                self.assertEqual(result["usage"]["prompt_tokens_details"]["cached_tokens"], hit)
+                self.assertEqual(result["timings"]["cache_n"], hit)
+                self.assertEqual(result["timings"]["body_n"], 4)
+                self.assertEqual(result["timings"]["thinking_n"], 0)
+                return result["choices"][0]["message"]["content"]
+
+        base = "a" * 300
+        run("a", base, 0)
+        run("a", base + "b" * 230, 256, True)
+        reused = run("a", base + "c" * 230, 256)
+        self.assertEqual(reused, run("a", base + "c" * 230, 512))
+        self.assertEqual(reused, run("b", base + "c" * 230, 0))
+        self.assertEqual(reused, run(None, base + "c" * 230, 0))
+        self.assertEqual(reused, run("b", base + "c" * 230, 0))
+
     def test_precise_prefix(self):
         from sampling import covered
 

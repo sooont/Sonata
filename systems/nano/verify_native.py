@@ -155,6 +155,11 @@ def run(lib, idx):
                 ):
                     raise ValueError("bad sparse gather")
                 start = end
+            h.rewind(1, 169)
+            view = h.slots(1, 1)
+            zero = torch.zeros(1, device=device, dtype=torch.int32)
+            got = view.run(zero, 169, width=169)
+            torch.testing.assert_close(got, values[1:2, :169], rtol=0, atol=0)
             print("history", hot, start)
         finally:
             h.close()
@@ -186,6 +191,20 @@ def run(lib, idx):
                 off += t
                 gathered = view.run(pos, t, width=off)
                 torch.testing.assert_close(gathered, ref[base:hi, :off], rtol=0, atol=0)
+        for length in (2235, 169):
+            h.rewind(1, length)
+            view = h.slots(1, 1)
+            zero = torch.zeros(1, device=device, dtype=torch.int32)
+            got = view.run(zero, length, width=length)
+            torch.testing.assert_close(got, ref[1:2, :length], rtol=0, atol=0)
+            ids = torch.randint(length, (1, 2048), device=device, dtype=torch.int32)
+            got = view.run(zero, length, ids=ids)
+            torch.testing.assert_close(
+                got,
+                torch.gather(ref[1:2], 1, ids.long().unsqueeze(-1).expand(-1, -1, 512)),
+                rtol=0,
+                atol=0,
+            )
         print("remember", off)
     finally:
         h.close()

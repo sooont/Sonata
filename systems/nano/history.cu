@@ -145,3 +145,29 @@ extern "C" int pr_remember(uint4 *primary, uint4 *recent, const int *pos, const 
     }
     return int(cudaGetLastError());
 }
+
+// Rebuild the direct-mapped GPU ring from the immutable host prefix.
+// One CTA per valid row, with disjoint destinations even after wraparound.
+namespace {
+__global__ void rewind_rows(const uint4 *primary, uint4 *recent, int *loc, int *tags,
+                            int length, int hot) {
+    const int key = length - 1 - blockIdx.x;
+    const int slot = key % hot;
+    const int lane = threadIdx.x;
+    recent[slot * 64 + lane] = primary[key * 64 + lane];
+    if (!lane && tags) {
+        tags[slot] = key;
+        loc[key] = slot;
+    }
+}
+} // namespace
+
+extern "C" int pr_rewind(const uint4 *primary, uint4 *recent, int *loc, int *tags, int length,
+                          int capacity, int hot, cudaStream_t stream) {
+    if (!primary || !recent || bool(tags) != bool(loc) || length <= 0 || length > capacity ||
+        capacity > (1 << 20) || hot <= 0 || hot > capacity)
+        return -1;
+    int n = length < hot ? length : hot;
+    rewind_rows<<<n, 64, 0, stream>>>(primary, recent, loc, tags, length, hot);
+    return int(cudaGetLastError());
+}

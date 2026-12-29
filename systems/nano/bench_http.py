@@ -47,7 +47,7 @@ def rate(events, a, b):
 def stream(port, auth, barrier, start, ordinal, prompt, o, seed, delay):
     data = {
         "model": o.alias,
-        "messages": [{"role": "user", "content": prompt}],
+        "messages": prompt if isinstance(prompt, list) else [{"role": "user", "content": prompt}],
         "stream": True,
         "stream_options": {"include_usage": True},
         "reasoning_effort": "low",
@@ -63,9 +63,13 @@ def stream(port, auth, barrier, start, ordinal, prompt, o, seed, delay):
         data.update(cache_prompt=False, ignore_eos=True)
     if o.pin:
         data["id_slot"] = ordinal
+    if getattr(o, "scopes", None):
+        data["prompt_cache_key"] = o.scopes[ordinal]
     c = http.client.HTTPConnection("127.0.0.1", port, timeout=650)
     body = json.dumps(data).encode("utf-8")
     events = []
+    body_events = []
+    counters = {}
     first_text = None
     forced_close = None
     budget = None
@@ -107,10 +111,15 @@ def stream(port, auth, barrier, start, ordinal, prompt, o, seed, delay):
                 n = t.get("predicted_n")
                 if n is not None and n > 0 and (not events or n > events[-1][1]):
                     events.append([now, n])
+                    if "body_n" in t:
+                        counters = {k: t[k] for k in ("body_n", "thinking_n", "cache_n")}
+                        body_events.append([now, t["body_n"]])
                 for choice in obj.get("choices", []):
                     d = choice.get("delta") or {}
                     if d.get("content") and first_text is None:
                         first_text = now
+                    if d.get("content") and getattr(o, "capture", None) is not None:
+                        o.capture[ordinal].append(d["content"])
                     if (d.get("content") or d.get("reasoning_content")) and first_piece is None:
                         first_piece = now
                     finish = choice.get("finish_reason") or finish
@@ -128,7 +137,18 @@ def stream(port, auth, barrier, start, ordinal, prompt, o, seed, delay):
     gaps = [1000 * (t - s) / (b - a) for (s, a), (t, b) in itertools.pairwise(events)]
     t0, n0 = events[0]
     last = events[-1][0]
+    if counters:
+        require(
+            all(type(v) is int and v >= 0 for v in counters.values())
+            and counters["body_n"] + counters["thinking_n"] <= n
+            and counters["cache_n"] == usage["prompt_tokens_details"]["cached_tokens"]
+            and counters["thinking_n"] == usage["completion_tokens_details"]["reasoning_tokens"]
+            and counters["cache_n"] < usage["prompt_tokens"],
+            "invalid token accounting",
+        )
+        counters.update(body_e2e_tps=counters["body_n"] / (end - sent), body_events=body_events)
     return {
+        **counters,
         "client": ordinal,
         "prompt": usage["prompt_tokens"],
         "completion": n,
@@ -179,6 +199,8 @@ def trial(o, auth, prompts, seed):
     visible_start = max(x["first_content"] or math.inf for x in rows)
     for row in rows:
         row["visible_overlap_tps"] = rate(row["events"], visible_start, b)
+        if "body_events" in row:
+            row["body_overlap_tps"] = rate(row["body_events"], visible_start, b)
     valid = b > a and peak == jobs
     passed = valid and all(x["overlap_tps"] >= 100 for x in rows)
     print(
@@ -208,6 +230,16 @@ def trial(o, auth, prompts, seed):
     }
 
 
+def authorization(key):
+    require(not key.is_symlink() and key.is_file(), "invalid key path")
+    if os.name == "posix":
+        require(
+            not key.stat().st_mode & 0o077 and key.stat().st_uid == os.getuid(),
+            "expected an owner-only key",
+        )
+    return "Bearer " + key.read_text(encoding="ascii").strip()
+
+
 def main(o):
     os.umask(0o077)
     require(
@@ -224,14 +256,7 @@ def main(o):
             "provide a nonnegative start delay per client, with at least one zero",
         )
     require(o.budget is None or -1 <= o.budget <= o.limit, "invalid reasoning budget")
-    key = o.key_file
-    require(not key.is_symlink() and key.is_file(), "invalid key path")
-    if os.name == "posix":
-        require(
-            not key.stat().st_mode & 0o077 and key.stat().st_uid == os.getuid(),
-            "expected an owner-only key",
-        )
-    auth = "Bearer " + key.read_text(encoding="ascii").strip()
+    auth = authorization(o.key_file)
     workload = json.loads(o.questions.read_text(encoding="utf-8"))
     questions = workload[o.kind][: o.clients]
     require(len(questions) == o.clients, "wrong prompt count")
@@ -265,7 +290,9 @@ if __name__ == "__main__":
     p.add_argument("--port", type=int, required=True)
     p.add_argument("--key-file", type=Path, required=True)
     p.add_argument("--alias", default="mistral-5-nano")
-    p.add_argument("--kind", choices=["chat", "fresh", "stagger", "code"], default="chat")
+    p.add_argument(
+        "--kind", choices=["chat", "fresh", "stagger", "code", "routine"], default="chat"
+    )
     p.add_argument("--limit", type=int, default=128)
     p.add_argument("--clients", type=int, default=4, choices=range(1, 5))
     p.add_argument("--runs", type=int, default=3)

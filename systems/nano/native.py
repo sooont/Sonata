@@ -33,6 +33,7 @@ class Device:
             "pr_dense8": [P] * 5 + [S, I, I, I, P],
             "pr_history": [P] * 6 + [I] * 5 + [P],
             "pr_remember": [P] * 6 + [I] * 5 + [P] * 3,
+            "pr_rewind": [P] * 4 + [I] * 3 + [P],
             "pr_host_alloc": [S],
             "pr_host_free": [P],
         }.items():
@@ -221,6 +222,34 @@ class History:
         if self.tags is not None:
             self.tags[start:stop].fill_(-1)
             self.locations[start:stop].fill_(-1)
+
+    def rewind(self, slot, length):
+        if (
+            type(slot) is not int
+            or type(length) is not int
+            or not 0 <= slot < self.b
+            or not 0 < length <= self.capacity
+        ):
+            raise ValueError("invalid slot or prefix length")
+        if not self.hot:
+            return
+        if not self.host:
+            raise ValueError("missing authoritative history")
+        self.invalidate(slot, slot + 1)
+        row = self.slots(slot, 1)
+        with torch.cuda.device(self.dev.device):
+            rc = self.dev.lib.pr_rewind(
+                row.host,
+                ptr(row.recent),
+                ptr(row.locations),
+                ptr(row.tags),
+                length,
+                self.capacity,
+                self.hot,
+                self.dev.stream,
+            )
+        if rc:
+            raise RuntimeError(f"history rewind failed {rc}")
 
     def slots(self, start, count):
         if not (0 <= start < self.b and 1 <= count <= self.b - start):

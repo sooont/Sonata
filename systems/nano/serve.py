@@ -128,7 +128,17 @@ def prompt_tick(scheduler, ctx, jobs, chunk, pipe):
             deliver(scheduler, [job], scores[slot])
 
 
-def tick(scheduler, ctx, jobs, chunk, coalesce=False, outbox=None, prompt_pipe=None, fixed=None):
+def tick(
+    scheduler,
+    ctx,
+    jobs,
+    chunk,
+    coalesce=False,
+    outbox=None,
+    prompt_pipe=None,
+    fixed=None,
+    checkpoints=None,
+):
     # At most one bounded prefill chunk per request per iteration.
     # Existing decode requests are advanced before any new prompt.
     running = []
@@ -163,8 +173,19 @@ def tick(scheduler, ctx, jobs, chunk, coalesce=False, outbox=None, prompt_pipe=N
             scheduler.finish(job)
             continue
         if job.prompt_cursor == 0:
-            ctx.reset(job.index)
-            if fixed is not None and 4 < len(job.prompt) <= fixed.size:
+            if checkpoints is None:
+                ctx.reset(job.index)
+            else:
+                job.cached, job.checkpoint_at = checkpoints.begin(
+                    job.index, job.cache_scope, job.prompt
+                )
+                job.prompt_cursor = job.cached
+            if (
+                fixed is not None
+                and not job.cached
+                and job.checkpoint_at is None
+                and 4 < len(job.prompt) <= fixed.size
+            ):
                 logits = fixed.run(job.index, job.prompt)
                 job.prompt_cursor = len(job.prompt)
                 deliver(scheduler, [job], logits)
@@ -174,6 +195,8 @@ def tick(scheduler, ctx, jobs, chunk, coalesce=False, outbox=None, prompt_pipe=N
         last = end == len(job.prompt)
         logits = ctx.run(ids, start=job.index, output=last)
         job.prompt_cursor = end
+        if checkpoints is not None and end == job.checkpoint_at:
+            checkpoints.commit(job.index, job.prompt, end)
         if last:
             deliver(scheduler, [job], logits)
 
@@ -235,6 +258,8 @@ def serve(o):
         raise ValueError("--filter-candidates requires --shortlist")
     if sum(bool(x) for x in [o.prompt_pipeline, o.coalesce_prefill, o.prompt_window]) > 1:
         raise ValueError("choose one prefill strategy")
+    if o.prefix_checkpoints and (o.coalesce_prefill or o.prompt_pipeline):
+        raise ValueError("checkpoint slots require independent prefill chunks")
     profiles, cores = prepare(o, o.slots)
     vocabulary = Vocabulary(o.snapshot / "tekken.json")
     model = Model(
@@ -266,7 +291,14 @@ def serve(o):
     library = model.stages[-1].dev.lib if o.filter_candidates else None
     sampler = Nucleus(o.shortlist, library) if o.shortlist else None
     app = Scheduler(
-        o.slots, o.capacity, vocabulary, o.alias, o.reasoning_budget, sampler, o.join_ms
+        o.slots,
+        o.capacity,
+        vocabulary,
+        o.alias,
+        o.reasoning_budget,
+        sampler,
+        o.join_ms,
+        bool(o.prefix_checkpoints),
     )
 
     def stop(*args):
@@ -281,6 +313,12 @@ def serve(o):
             pipe = None
             prompt_pipe = None
             fixed = None
+            checkpoints = None
+            if o.prefix_checkpoints:
+                from checkpoint import Checkpoints
+
+                checkpoints = Checkpoints(ctx, o.prefix_checkpoints, o.chunk)
+                print("checkpoint host bytes", checkpoints.host_bytes, flush=True)
             if o.prompt_window:
                 from prompt_graph import PromptGraph
 
@@ -302,7 +340,15 @@ def serve(o):
                 while jobs := app.batch():
                     if pipe is None or not pipeline_tick(app, ctx, jobs, pipe, outbox):
                         tick(
-                            app, ctx, jobs, o.chunk, o.coalesce_prefill, outbox, prompt_pipe, fixed
+                            app,
+                            ctx,
+                            jobs,
+                            o.chunk,
+                            o.coalesce_prefill,
+                            outbox,
+                            prompt_pipe,
+                            fixed,
+                            checkpoints,
                         )
                 if sampler:
                     print("nucleus", sampler.rows, "full sorts", sampler.fallbacks, flush=True)
@@ -334,6 +380,13 @@ def parser():
         help="overlap HTTP token delivery with the next decode step",
     )
     p.add_argument("--slots", type=int, default=4)
+    p.add_argument(
+        "--prefix-checkpoints",
+        type=int,
+        choices=(0, 1, 2),
+        default=0,
+        help="pinned recurrent snapshots per slot for explicit prompt_cache_key requests",
+    )
     p.add_argument(
         "--join-ms", type=float, default=0, help="initial coalescing window in milliseconds"
     )

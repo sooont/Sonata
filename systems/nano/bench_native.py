@@ -246,6 +246,13 @@ def main(o):
     )
     try:
         verification = None
+        prefix = None
+        if o.check_prefix:
+            from verify_prefix import verify_prefix
+
+            require(not o.sweep and not o.collect, "verify one held-out batch")
+            prefix = verify_prefix(model, prompt, o)
+            emit("prefix verification", prefix)
         if o.check_prefill:
             from verify_prefill import verify
 
@@ -262,6 +269,7 @@ def main(o):
                 "pipeline": o.pipeline,
                 "precise_prefill": o.precise_prefill,
                 "prefill_check": verification,
+                "prefix_check": prefix,
                 "capacity": o.capacity,
                 "hot": o.hot,
                 "remember": o.remember,
@@ -365,6 +373,11 @@ def parser():
         help="check independent positions, padding and continuation logits",
     )
     p.add_argument("--batch", type=int, default=4)
+    p.add_argument(
+        "--check-prefix",
+        action="store_true",
+        help="compare every logit on exact prefix reuse vs fresh changed continuations",
+    )
     p.add_argument(
         "--trace-layers",
         action="store_true",

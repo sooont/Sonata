@@ -168,7 +168,9 @@ def inventory(o, owners, batch, budgets=None, devices=None):
         if o.hot is None
         else batch * 1024 * o.capacity * sum(m.startswith("*") for _, _, m in specs)
     )
-    return stages, embedding + mapped, specs
+    slots = 2 if getattr(o, "check_prefix", False) else getattr(o, "prefix_checkpoints", 0)
+    o.checkpoint_bytes = slots * batch * recurrent * sum(m.startswith("M") for _, _, m in specs)
+    return stages, embedding + mapped + o.checkpoint_bytes, specs
 
 
 @torch.inference_mode()
@@ -275,7 +277,7 @@ def resolve(o, batch):
     host_bytes += spill * dims.bytes_per_bank // dims.entries * (2 if o.phase_offload else 1)
     require(
         host_bytes <= sum(c.capacity for c in cores if c.name in topology.lanes),
-        "insufficient host capacity for embeddings, history and experts",
+        "insufficient host capacity for embeddings, history, checkpoints and experts",
     )
     lookup = topology.ordinals
     o.devices = list(lookup.values())
@@ -308,6 +310,7 @@ def resolve(o, batch):
         "free_after_reserve": plan.free,
         "reserve_mib": o.reserve_mib,
         "host_bytes": host_bytes,
+        "checkpoint_bytes": o.checkpoint_bytes,
         "phase_offload": o.phase_offload,
         "share_experts": o.share_experts,
         "rates_Bps": rates,
@@ -423,6 +426,7 @@ def plan_command(args):
     p.add_argument("--capacity", type=int, default=4096)
     p.add_argument("--hot", type=int)
     p.add_argument("--remember", action="store_true")
+    p.add_argument("--prefix-checkpoints", type=int, choices=(0, 1, 2), default=0)
     p.add_argument("--dense-bits", type=int, choices=(4, 8), default=4)
     p.add_argument("--head-bits", type=int, choices=(4, 8))
     p.add_argument("--lanes", action="store_true")

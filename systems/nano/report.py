@@ -89,6 +89,21 @@ def http(d):
             if "visible_overlap_tps" in x:
                 same(v, x["visible_overlap_tps"])
             body.append(v)
+            if "body_events" in x:
+                be = x["body_events"]
+                require(
+                    len(be) == len(events)
+                    and be[-1][1] == x["body_n"]
+                    and all(
+                        u[0] == z[0] and 0 <= u[1] <= z[1] for u, z in zip(be, events, strict=True)
+                    )
+                    and all(a[1] <= b[1] for a, b in itertools.pairwise(be))
+                    and 0 <= x["cache_n"] < x["prompt"]
+                    and 0 <= x["thinking_n"] <= x["completion"] - x["body_n"],
+                    "inconsistent visible token counters",
+                )
+                same(rate(be, visible_start, stop), x["body_overlap_tps"])
+                same(x["body_n"] / (x["end"] - x["sent"]), x["body_e2e_tps"])
         passed = ok and min(overlap) >= 100
         require(passed == run["all_four_100"], "invalid speed claim")
         rows.append(
@@ -108,6 +123,20 @@ def http(d):
                 "completion": [x["completion"] for x in streams],
                 "finish": [x["finish"] for x in streams],
                 "forced_close": [x.get("forced_close") for x in streams],
+                **(
+                    {
+                        k: [rounded(x[k]) for x in streams]
+                        for k in (
+                            "body_n",
+                            "cache_n",
+                            "thinking_n",
+                            "body_e2e_tps",
+                            "body_overlap_tps",
+                        )
+                    }
+                    if "body_n" in streams[0]
+                    else {}
+                ),
                 "after_all_bodies_tps": [rounded(v) for v in body],
                 **{
                     k: [rounded(x[k]) for x in streams]
@@ -122,7 +151,7 @@ def http(d):
                 },
             }
         )
-    require(rows and d["kind"] in ("chat", "fresh", "stagger", "code"), "missing trials")
+    require(rows and d["kind"] in ("chat", "fresh", "stagger", "code", "routine"), "missing trials")
     metrics = {
         k: [median(r[k][i] for r in rows) for i in range(4)]
         for k in (
@@ -134,8 +163,12 @@ def http(d):
             "first_content_s",
         )
     }
+    if "body_n" in rows[0]:
+        for key in ("body_e2e_tps", "body_overlap_tps"):
+            metrics[key] = [median(r[key][i] for r in rows) for i in range(4)]
     return {
         "type": "http",
+        **({"turn": d["turn"]} if "turn" in d else {}),
         "set": d["kind"],
         "limit": d["limit"],
         "source_tokens": d.get("source_tokens"),
@@ -217,6 +250,7 @@ def native(d):
         "phase_offload": plan.get("phase_offload", False),
         "share_experts": plan.get("share_experts", 0),
         "prefill_check": d.get("prefill_check"),
+        **({"prefix_check": d["prefix_check"]} if d.get("prefix_check") else {}),
         "pipeline": d.get("pipeline", False),
         "precise_prefill": d.get("precise_prefill", False),
         "stage_warm_ms": r.get("warm", {}).get("stage_ms"),

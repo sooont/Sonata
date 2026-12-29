@@ -1,4 +1,10 @@
 {
+  "routine": [
+    "我把 Python 里的 b = a 改成 b = a.copy() 后，改 b[0][0] 还是会影响 a。用一个很短的例子解释原因和修法。",
+    "I need to ask a teammate to review a pull request by Thursday, with no pressure if they are busy. Draft the message in two sentences, then give me a slightly more casual version.",
+    "下周要跟同学做第一次开源项目讨论，一共只有半小时。请给我一个分配到分钟的简短议程，最后要能定下谁做什么。",
+    "我测到模型输出 512 个 token 用了 5.6 秒，前 0.6 秒在处理输入。帮我分别算端到端速度和生成速度，顺便解释哪个更适合衡量用户体验。"
+  ],
   "chat": [
     "我在做一个多线程 C++ 向量计算库，机器是双路服务器。你能把线程池、任务粒度、内存分配和缓存行对齐之间的关系讲清楚吗？从一个矩阵向量乘法的示例开始，给出具体代码和测试步骤，我想跟着动手。",
     "We run a small online shop and are migrating a slow daily inventory report from spreadsheets to PostgreSQL. Write an implementation plan with sample tables, realistic queries, indexes and a rollout plan. Show how to compare the new report to the old one. Explain the decisions for engineers new to SQL.",

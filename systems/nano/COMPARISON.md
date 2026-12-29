@@ -57,9 +57,27 @@ A [separate probe](data/window.json) on the 96-token prompt graph before the fou
 
 The prompt graph masks padding and restores the correct logical positions. On the four chat prompts, changing only the padding ids preserved every tested score. All 36 greedy decisions agreed with unpadded execution. The maximum probability total variation at temperature 0.45 was **0.061**, so the changed matrix shapes can affect sampling. Omit `--prompt-window` to use unpadded inputs.
 
+### Naturally terminated answers
+
+With the new counters and the same serving policy, `http51routine` used [four shorter tasks](data/prompts.json) with a 2,048-token ceiling. All 20 responses ended with a stop token. All 20 had the thinking section closed at the 256-token budget. The median of the slowest end-to-end stream per trial was **103.20 token/s**. Four of five trials passed the target. The worst individual stream was 99.35. The corresponding median for visible body tokens alone, including the time spent waiting and thinking, was **23.80 token/s**. Once all four bodies had started, the median slowest visible rate during the common interval was **121.15 token/s**.
+
+The server counts text and thinking tokens separately before byte decoding. Delimiters and EOS count toward completion usage but neither text nor thinking. These metrics describe distinct parts of the request. The [full numeric regression](RESULTS.md#reconstruction-and-numeric-accuracy) also tracks when an answer stops naturally after thinking is capped.
+
 ### Long inputs
 
 A separate fixed-length run with 4,096 source tokens per client, plus framing, measured **13.52 s** to prefill four prompts, **105.16 token/s** per stream during decoding and **8.69 token/s** per stream including prefill for a 128-token response. See `long48`. It used `--remember` and preceded the four-row kernel. The short HTTP results do not carry over to cold, long inputs.
+
+### Repeated context
+
+The [two-turn client](bench_context.py) reads four different 4,096-token source excerpts and appends short-answer instructions. It uses the actual body of each first answer in a second request. It then repeats those messages with the same per-request seed, this time without reuse. Each of three trials starts with fresh keys. Each stream is pinned to a slot. We ran the cached turn first each time, so the paired observations do not eliminate launch order effects. The source excerpts are local inputs, identified by corpus digest. The test saved no text, credentials or cache keys.
+
+| Run | Cached tokens per client | Last first token | Last first text | Slowest end-to-end token/s | Slowest body token/s including wait |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| http51source | 0 | 12.43 s | 14.94 s | 23.49 | 7.40 |
+| http51cold | 0 | 12.80 s | 15.30 s | 20.19 | 4.13 |
+| http51follow | 4,096 | 1.06 s | 3.59 s | 76.75 | 15.84 |
+
+Each entry is a median over trial extrema. All 36 requests stopped before the 1,024-token limit after reaching the thinking cap. The 12 matched follow-ups had identical input and output lengths. None of the three trials crossed 100 token/s on all four streams end-to-end. Separate from HTTP, `long51` changed the last 43 input tokens following a 4,096-token prefix. Reuse took 0.407 s for all four inputs versus 14.232 s for full recomputation, a single observation. All 9,437,184 FP32 logits agreed across 36 predictions. The extra recurrent snapshots took 241.5 MiB of pinned host RAM. This test checks exact reuse with identical chunk shapes.
 
 ## Reproduce
 
@@ -93,6 +111,24 @@ python3 "$kit/bench_http.py" arrive.json "${client[@]}" --limit 512 --kind stagg
 python3 "$kit/bench_http.py" longer.json "${client[@]}" --limit 1024
 python3 "$kit/bench_http.py" high.json "${client[@]}" --limit 512 --kind fresh --budget 256
 python3 "$kit/report.py" chat.json fresh.json arrive.json longer.json high.json
+~~~
+
+For `http51` add `--remember --prefix-checkpoints 2` to the server above. The fixed code corpus used in the historical runs predates the new client, so regenerating from a later source tree changes the input. Use the same corpus file for every comparison.
+
+~~~bash
+python3 "$kit/bench_http.py" routine.json "${client[@]}" --kind routine --runs 5 --limit 2048
+python3 "$kit/corpus.py" original code.json --source-tokens 4096
+python3 "$kit/bench_context.py" trial "${client[@]}" --questions code.json --runs 3
+python3 "$kit/report.py" routine.json trialsource.json trialfollow.json trialcold.json
+~~~
+
+Stop the service before the following isolated comparison.
+
+~~~bash
+sonata bench original archive ./libruntime.so long.json --questions code.json \
+  --kind code --fixed-corpus --source-tokens 4096 --capacity 16384 --steps 128 \
+  --trials 1 --resources early --lanes --hot 4096 --remember --cap 256 \
+  --wide-rows --check-prefix
 ~~~
 
 The benchmark machine had already verified the immutable source and archive. The example verifies them at startup. The service timings exclude initialization. The portable runs included a short warmup request. From the source checkout, `python -B systems/nano/check_results.py` checks the published data with the Python standard library, including recalculating the portable metrics. The HTTP summaries omit raw per-token event times and can only be checked for internal consistency.
