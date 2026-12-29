@@ -20,10 +20,18 @@ class Shape:
     in_bytes: int
     reduced_bytes: int
     out_bytes: int
+    # Additional bytes that must stay with a bank, for example the cost
+    # of upgrading a subset of resident rows to a higher precision.
+    resident_extra: int = 0
+    min_resident: int = 1
 
     def __post_init__(self):
         if (
             not 0 < self.selected <= self.entries
+            or type(self.resident_extra) is not int
+            or self.resident_extra < 0
+            or type(self.min_resident) is not int
+            or not 1 <= self.min_resident <= self.entries
             or self.bytes_per_bank % self.entries
             or min(
                 self.bytes_per_bank,
@@ -88,7 +96,16 @@ def solve(
         or helper_mode not in ("execute", "stage")
         or type(share) is not int
         or not 0 <= share < shape.entries
-        or (share and (policy != "late" or offload or times is not None))
+        or (
+            share
+            and (
+                policy != "late"
+                or offload
+                or times is not None
+                or shape.resident_extra
+                or shape.min_resident > 1
+            )
+        )
     ):
         raise ValueError("invalid placement inputs")
     if not stages or any(a.stop != b.start for a, b in pairwise(stages)):
@@ -124,6 +141,9 @@ def solve(
                 continue
             main = ns(a, p.main_bytes // (p.stop - p.start))
             touched = batch * shape.selected * unit
+            touched += (
+                batch * shape.selected * shape.resident_extra + shape.entries - 1
+            ) // shape.entries
             local = touched * share // shape.entries
             work = ns(b, touched - local)
             main += ns(a, local)
@@ -142,8 +162,9 @@ def solve(
                 # extra copy on a remote selector so independently chosen
                 # assignments cannot overcommit memory even during startup.
                 extra = p.banks * shape.router_bytes if mode == "early" else 0
+                extra += p.banks * shape.resident_extra
                 cold = max(offload, total - (free[b] - extra) // unit)
-                if cold > total - p.banks or (cold and (share or not helpers)):
+                if cold > total - p.banks * shape.min_resident or (cold and (share or not helpers)):
                     continue
                 resident = (total - cold) * unit + extra
                 select = ns(route, shape.router_bytes)

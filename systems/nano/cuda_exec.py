@@ -17,8 +17,8 @@ class CUDAExperts:
         self.lib = ct.CDLL(str(Path(library).resolve()))
         self.lib.pr_expert_scratch.restype = ct.c_size_t
         self.lib.pr_expert_scratch.argtypes = [I, I]
-        self.lib.pr_expert_forward_v2.restype = I
-        self.lib.pr_expert_forward_v2.argtypes = [P] * 8 + [ct.c_size_t] + [I] * 4 + [P] * 7
+        self.lib.pr_expert_forward_v3.restype = I
+        self.lib.pr_expert_forward_v3.argtypes = [P] * 8 + [ct.c_size_t] + [I] * 4 + [P] * 9 + [I]
         self.lib.pr_fetch_create.restype = P
         self.lib.pr_fetch_create.argtypes = []
         self.lib.pr_fetch_destroy.restype = None
@@ -92,7 +92,7 @@ class CUDAExperts:
             self.pool.close()
             self.pool = None
 
-    def project(self, bank, x, ids, coefficients, out=None):
+    def project(self, bank, x, ids, coefficients, out=None, per_route=False):
         n = x.shape[0]
         if (
             x.ndim != 2
@@ -111,7 +111,10 @@ class CUDAExperts:
             raise ValueError("wrong device, dtype or strides")
         if bank.lanes and not self.approximate:
             raise ValueError("lane layout requires int8 activations")
-        shape = (n, ids.shape[1], 768) if bank.shard else x.shape
+        if per_route and (bank.cold_count or bank.shard or self.pool or not self.approximate):
+            raise ValueError("per-route calibration requires all experts resident")
+        partial = bank.shard or per_route
+        shape = (n, ids.shape[1], 768) if partial else x.shape
         y = x.new_empty(shape) if out is None else out
         if y.shape != shape or y.dtype != x.dtype or y.device != x.device or not y.is_contiguous():
             raise ValueError("invalid output storage")
@@ -120,6 +123,8 @@ class CUDAExperts:
             remote = (None, None, None)
             copy = (None, None)
             wide = self.wide_rows and bank.lanes and ids.size(1) == 10 and not bank.shard
+            if bank.mx and not wide:
+                raise ValueError("native mixed experts require a full top-ten wide projection")
             if bank.shard:
                 if self.pool or bank.pinned or bank.table is None or not self.approximate:
                     raise ValueError("a shard must be a partial resident IQ2 bank")
@@ -147,11 +152,11 @@ class CUDAExperts:
                         if not self.fetch:
                             raise RuntimeError("could not create a cold transfer stream")
                     copy = (self.fetch, self.second.data_ptr())
-            elif bank.table is not None:
+            elif bank.table is not None and bank.cold_count:
                 if self.pool is None or not self.approximate:
                     raise RuntimeError("partial GPU placement needs CPU pool and Q8 activations")
                 plan = self.pool.plan(bank, n, ids.size(1))
-            rc = self.lib.pr_expert_forward_v2(
+            rc = self.lib.pr_expert_forward_v3(
                 bank.up.data_ptr(),
                 bank.down.data_ptr(),
                 x.data_ptr(),
@@ -167,12 +172,17 @@ class CUDAExperts:
                 int(self.approximate)
                 | (2 if self.approximate and self.group_prefill else 0)
                 | (4 if bank.lanes else 0)
-                | (8 if bank.shard else 0)
+                | (8 if partial else 0)
                 | (16 if wide else 0),
                 torch.cuda.current_stream(self.device).cuda_stream,
                 plan,
                 *remote,
                 *copy,
+                *(
+                    (bank.mx[0].data_ptr(), bank.mx[1].data_ptr(), len(bank.mx[0]))
+                    if bank.mx
+                    else (None, None, 0)
+                ),
             )
         if rc:
             raise RuntimeError(f"CUDA expert launch failed ({rc})")
@@ -188,6 +198,8 @@ class Bank:
         self.pinned = []
         self.aliases = []
         self.table = None
+        self.mx = []
+        self.cold_count = 0
         if subset is not None:
             subset = np.asarray(subset, dtype=np.int64)
             if (
@@ -201,6 +213,7 @@ class Bank:
             table = np.full(512, -1, np.int32)
             table[subset] = np.arange(len(subset), dtype=np.int32)
             other = np.flatnonzero(table < 0)
+            self.cold_count = len(other)
             table[other] = -1 - np.arange(len(other), dtype=np.int32)
             self.route = table
             self.table = torch.from_numpy(table).to(self.device)

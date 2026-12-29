@@ -39,15 +39,18 @@ Earlier W8 trials placed 448 experts per device in host RAM and retained 128 rec
 
 ## Reconstruction and numeric accuracy
 
-The [full GSM8K test set](data/full_numeric.json) has 1,319 cases, scored in the same deterministic order at temperature zero with a 512-token total limit. All three runs used the same fitted W4 and IQ2 weights. The final run uses early routing, wide expert rows and the 96-token prompt graph. The other two used the earlier worker. The graph covers 813 of the 1,319 prompts.
+The [full GSM8K test set](data/full_numeric.json) has 1,319 cases, scored in the same deterministic order at temperature zero with a 512-token total limit. The first three runs used the same fitted W4 and IQ2 weights. The third and fourth use early routing, wide expert rows and the 96-token prompt graph. The fourth restores the original MXFP4 projections of 32 frequently selected experts in each routed block. The graph covers 813 of the 1,319 prompts.
 
 | Configuration | Strict exact | Correct | Forced thinking stops | Natural answer stops | Generated tokens |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Earlier, budget 96 | 1,091 | 82.71% | 416 | 1,319 | 95,810 |
 | Earlier, uncapped thinking | 1,226 | 92.95% | 0 | 1,299 | 130,056 |
 | Wide rows, budget 254 | 1,226 | 92.95% | 69 | 1,319 | 121,036 |
+| Frequency, 32 MXFP4 per block, budget 254 | 1,222 | 92.65% | 54 | 1,319 | 108,826 |
 
-At a total limit of 512, the service's default thinking policy yields 254 tokens. We requested that budget explicitly. Compared with the earlier uncapped run, the new worker gained five answers and lost five. It generated 6.94% fewer tokens. Against the earlier budget of 96, it gained 139 and lost four. Changes in the input matrix shape and the thinking limit are confounded. Equal aggregate scores leave individual regressions and other domains untested.
+At a total limit of 512, the service's default thinking policy yields 254 tokens. We requested that budget explicitly. Compared with the earlier uncapped run, the all-IQ2 wide-row worker gained five answers and lost five. It generated 6.94% fewer tokens. Against the earlier budget of 96, it gained 139 and lost four. Changes in the input matrix shape and the thinking limit are confounded. Equal aggregate scores leave individual regressions and other domains untested.
+
+Against the third row, the frequency-based layout gained 24 answers and lost 28. The change was −0.30 percentage points (exact paired two-sided p = 0.678). It used 10.09% fewer generated tokens, including thinking. This single subject and budget show no clear improvement from assigning more bits to frequently used experts. A non-significant difference also leaves open the possibility of a meaningful loss. The [per-question records](data/full_numeric.json) contain scores, usage and termination flags. No generated answers are published.
 
 The [dense study](data/dense.json) covers 4,136,632,320 BF16 weights. Relative L2 error was 0.545% with W8, 8.741% with the initial W4 scale and 8.412% after fitting. The [expert study](data/study.json) covers 448 slices. Run `python3 systems/nano/summarize.py systems/nano/data/study.json` to reproduce separate tuning and held-out statistics. The reference for expert reconstruction is the published MXFP4 data. We cannot recover a pre-quantization master from that data.
 

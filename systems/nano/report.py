@@ -151,7 +151,10 @@ def http(d):
                 },
             }
         )
-    require(rows and d["kind"] in ("chat", "fresh", "stagger", "code", "routine"), "missing trials")
+    require(
+        rows and d["kind"] in ("chat", "fresh", "stagger", "code", "routine", "daily"),
+        "missing trials",
+    )
     metrics = {
         k: [median(r[k][i] for r in rows) for i in range(4)]
         for k in (
@@ -169,6 +172,7 @@ def http(d):
     return {
         "type": "http",
         **({"turn": d["turn"]} if "turn" in d else {}),
+        **({"prompts_sha256": d["prompts_sha256"]} if d["kind"] == "daily" else {}),
         "set": d["kind"],
         "limit": d["limit"],
         "source_tokens": d.get("source_tokens"),
@@ -248,8 +252,15 @@ def native(d):
         "conditional": plan.get("conditional"),
         "cold_selection": plan.get("cold_selection"),
         "phase_offload": plan.get("phase_offload", False),
+        **({"mx_ranking": plan.get("mx_ranking", "frequency")} if plan.get("mx_hot") else {}),
+        **({"mx_widths": plan["mx_widths"]} if plan.get("mx_widths") else {}),
         **({"direct_cold": True} if plan.get("direct_cold") else {}),
         **({"prefetch_cold": True} if plan.get("prefetch_cold") else {}),
+        **(
+            {k: plan[k] for k in ("mx_hot", "mx_profile_mass", "mx_additional_bytes")}
+            if plan.get("mx_hot")
+            else {}
+        ),
         "share_experts": plan.get("share_experts", 0),
         "prefill_check": d.get("prefill_check"),
         **({"prefix_check": d["prefix_check"]} if d.get("prefix_check") else {}),

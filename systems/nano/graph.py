@@ -276,9 +276,12 @@ class Block:
             coef = prob.gather(1, top)
             coef = coef * (3.16 / coef.sum(-1, keepdim=True).clamp_min(1e-4))
             ids = top.int()
+        latent = reduce(z, out=out)
         if self.recorder is not None:
             self.recorder(self.index, ids)
-        return reduce(z, out=out), ids, coef
+            if hasattr(self.recorder, "observe"):
+                self.recorder.observe(self.index, latent, ids, coef)
+        return latent, ids, coef
 
     def routed_branch(self, x):
         b, t = x.shape[:2]

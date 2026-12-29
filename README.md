@@ -6,6 +6,8 @@
 
 On two 16 GiB RTX 4080 SUPERs, the slowest of four concurrent chats reached **106.85 token/s end to end** across three trials (median). All four returned visible text. The 256-token limit included thinking, and every stream reached that limit. In the same short test, Basalt-Ada in peer mode with speculation measured 69.55. Strata serialized generation and returned no visible text before the limit. Quantization, reasoning and cache settings differ. See [raw timings and test scope](systems/nano/COMPARISON.md#service-comparison).
 
+With [mixed precision](systems/nano/PRECISION.md), the engine keeps 896 selected experts in their source MXFP4 format. On [32 distinct prompts](systems/nano/COMPARISON.md#thirty-two-different-requests), all eight groups of four returned visible answers and stopped before the limit. The median slowest stream was **104.68 token/s** including thinking, **16.45** for visible tokens including all waiting, and **117.41** during overlapping visible generation. The service capped thinking on 31 of the 32 requests. See [math accuracy and limitations](systems/nano/RESULTS.md#reconstruction-and-numeric-accuracy).
+
 In an earlier [matched W4 and IQ2 comparison](systems/nano/RESULTS.md) the native worker delivered 105.55–105.83 token/s in the common generation interval versus 76.95–77.26 for stock llama.cpp. Cold long inputs remain a bottleneck. [中文调度实验与复现](docs/scheduling.zh.md)
 
 The [Nano implementation](systems/nano/README.md) reads the pinned Mistral safetensors directly, fits IQ2_XXS expert weights, and schedules the attention and expert branches independently. Compare resident experts, CPU computation, host-to-GPU staging and a second GPU. [中文实验指南](systems/nano/guide.zh.md)

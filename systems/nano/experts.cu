@@ -271,15 +271,62 @@ __global__ void expert_rows(const uint16_t *weights, const float *x, const int8_
         result[index] = sum;
 }
 
+// The native MXFP4 payload packs two adjacent E2M1 values per byte.
+// Scale by two to express the entire codebook as signed bytes, including
+// negative zero. The corresponding factor of 1/2 enters the shared scale.
+__device__ __forceinline__ int native_codes(unsigned w) {
+    const unsigned signs = __byte_perm(0, 0xffffffffu, (w >> 1) & 0x4444);
+    const unsigned positive = __byte_perm(0x03020100, 0x0c080604, w & 0x7777);
+    const unsigned negative = __byte_perm(0xfdfeff00, 0xf4f8fafc, w & 0x7777);
+    return (negative & signs) | (positive & ~signs);
+}
+
+__device__ __forceinline__ float native_scale(unsigned e) {
+    // E8M0 255 is rejected by the loader. Preserve subnormal exponents.
+    return __uint_as_float(e > 1 ? ((e - 1) << 23) : (0x200000u << e));
+}
+
+template <int K, int N>
+__device__ __forceinline__ void native_rows(const uint8_t *mx, int expert, int row, int x,
+                                            const int2 *q, const float *scales, float *result) {
+    constexpr int count = K * N;
+    const uint8_t *data = mx + expert * (count / 2 + count / 32);
+    const auto *codes = reinterpret_cast<const uint32_t *>(data);
+    const auto *exp = data + count / 2;
+    const int lane = threadIdx.x & 31;
+    float sum[4] = {};
+#pragma unroll 4
+    for (int b = 0; b < K / 256; ++b) {
+        const int2 a = q[x + b * 32];
+        const float scale = scales[x / 4 + b * 8];
+#pragma unroll
+        for (int j = 0; j < 4; ++j) {
+            const int i = (row % N + j) * (K / 8) + b * 32 + lane;
+            const unsigned w = codes[i];
+            const int dot = __dp4a(native_codes(w >> 16), a.y,
+                                    __dp4a(native_codes(w), a.x, 0));
+            sum[j] += (native_scale(exp[i / 4]) * scale) * float(dot);
+        }
+    }
+#pragma unroll
+    for (int j = 0; j < 4; ++j) {
+#pragma unroll
+        for (int step = 16; step; step >>= 1)
+            sum[j] += __shfl_down_sync(active, sum[j], step);
+        if (!lane)
+            result[row + j] = sum[j];
+    }
+}
+
 // The next four rows use the same quantized input. Keep four independent
 // accumulators in each lane, preserving the dot and warp reduction order.
 // Compile the fully resident path separately to avoid an extra map load.
-template <int K, int N, bool up, bool mapped = false>
+template <int K, int N, bool up, bool mapped = false, bool mixed = false>
 __global__ void wide_rows(const uint16_t *__restrict__ weights, const int2 *__restrict__ q,
                           const float *__restrict__ scales, const int *__restrict__ ids,
                           float *__restrict__ result, const int *map = nullptr,
                           const uint16_t *remote = nullptr, int capacity = 512,
-                          bool direct = false) {
+                          bool direct = false, const uint8_t *mx = nullptr, int native = 0) {
     constexpr int blocks = K / 256;
     constexpr int rows = 4;
     static_assert(N % rows == 0 && K % 256 == 0);
@@ -290,6 +337,13 @@ __global__ void wide_rows(const uint16_t *__restrict__ weights, const int2 *__re
     int id = ids[job];
     if constexpr (mapped)
         id = locate(id, job, map, remote, direct, base, capacity);
+    const int x = (up ? job / 10 : job) * (K / 8) + lane;
+    if constexpr (mixed) {
+        if (id >= 512 && id - 512 < native) {
+            native_rows<K, N>(mx, id - 512, row, x, q, scales, result);
+            return;
+        }
+    }
     if (unsigned(id) >= unsigned(mapped ? capacity : 512)) {
         if (!lane)
             for (int j = 0; j < rows; ++j)
@@ -297,7 +351,6 @@ __global__ void wide_rows(const uint16_t *__restrict__ weights, const int2 *__re
         return;
     }
     const int first = (id * N + row % N) * blocks;
-    const int x = (up ? job / 10 : job) * (K / 8) + lane;
     float sum[rows] = {};
 #pragma unroll 4
     for (int b = 0; b < blocks; ++b) {
@@ -355,7 +408,7 @@ int run(const uint16_t *up, const uint16_t *down, const float *x, const int *ids
         const float *factors, const int *map, float *out, float *scratch, int count, int top,
         int capacity, cudaStream_t stream, void *plan, const uint16_t *cold_up,
         const uint16_t *cold_down, uint16_t *staging, bool grouped, bool partial, bool wide,
-        Fetch *fetch, uint16_t *second) {
+        Fetch *fetch, uint16_t *second, const uint8_t *mx_up, const uint8_t *mx_down, int native) {
     float *cold = nullptr;
     if (plan) {
         int status = pr_cpu_begin(plan, x, ids, count, top, stream, &cold);
@@ -400,6 +453,10 @@ int run(const uint16_t *up, const uint16_t *down, const float *x, const int *ids
     if (grouped)
         packed_rows<768, 4096, true, lanes><<<capacity_groups * 512, 256, 0, stream>>>(
             up, q, scales, packets, hidden, top, capacity);
+    else if (native)
+        wide_rows<768, 4096, true, true, true><<<jobs * 512, 64, 0, stream>>>(
+            up, reinterpret_cast<const int2 *>(q), scales, ids, hidden, map,
+            direct ? cold_up : staging, capacity, direct, mx_up, native);
     else if (wide && map)
         wide_rows<768, 4096, true, true><<<jobs * 512, 64, 0, stream>>>(
             up, reinterpret_cast<const int2 *>(q), scales, ids, hidden, map,
@@ -423,6 +480,10 @@ int run(const uint16_t *up, const uint16_t *down, const float *x, const int *ids
     if (grouped)
         packed_rows<4096, 768, false, lanes><<<capacity_groups * 96, 256, 0, stream>>>(
             down, q, scales, packets, projected, top, capacity);
+    else if (native)
+        wide_rows<4096, 768, false, true, true><<<jobs * 48, 128, 0, stream>>>(
+            down, reinterpret_cast<const int2 *>(q), scales, ids, projected, map,
+            direct ? cold_down : staging, capacity, direct, mx_down, native);
     else if (wide && map)
         wide_rows<4096, 768, false, true><<<jobs * 48, 128, 0, stream>>>(
             down, reinterpret_cast<const int2 *>(q), scales, ids, projected, map,
@@ -462,24 +523,28 @@ extern "C" void *pr_fetch_create() {
 }
 extern "C" void pr_fetch_destroy(void *p) { delete static_cast<Fetch *>(p); }
 
-extern "C" int pr_expert_forward_v2(const uint16_t *up, const uint16_t *down, const float *x,
+extern "C" int pr_expert_forward_v3(const uint16_t *up, const uint16_t *down, const float *x,
                                  const int *ids, const float *factors, const int *map, float *out,
                                  float *scratch, size_t bytes, int count, int top, int capacity,
                                  int approximate, cudaStream_t stream, void *plan,
                                  const uint16_t *cold_up, const uint16_t *cold_down,
-                                 uint16_t *staging, void *fetch, uint16_t *second) {
+                                 uint16_t *staging, void *fetch, uint16_t *second,
+                                 const uint8_t *mx_up, const uint8_t *mx_down, int native) {
     const size_t n = pr_expert_scratch(count, top);
     const bool partial = (approximate & 8) != 0;
     const bool wide = (approximate & 16) != 0;
     approximate &= ~(8 | 16);
-    if (!up || !down || !x || !ids || !factors || !out || !scratch || !n || n > bytes ||
-        (map && !plan && !cold_up && !partial) ||
+    if ((!up && capacity) || (!down && capacity) || !x || !ids || !factors || !out || !scratch ||
+        !n || n > bytes || capacity < 0 || capacity > 512 || native < 0 ||
+        native > 512 - capacity || (!capacity && native != 512) ||
+        (native && (!mx_up || !mx_down || !map || !wide)) ||
+        (map && !plan && !cold_up && !partial && !(native && native + capacity == 512)) ||
         (bool(fetch) != bool(second)) || (fetch && (!staging || second == staging)) ||
         (wide && (!(approximate & 4) || (!map && capacity != 512) || top != 10)) ||
-        (partial && (!map || plan || cold_up || !(approximate & 1))) ||
+        (partial && (plan || cold_up || !(approximate & 1))) ||
         (bool(cold_up) != bool(cold_down)) ||
         (staging && !cold_up) || (cold_up && (!map || plan || (!wide && !staging) || count > 4)) ||
-        (plan && (!map || !approximate)) || capacity <= 0 || capacity > 512 ||
+        (plan && (!map || !approximate)) ||
         (approximate != 0 && approximate != 1 && approximate != 3 && approximate != 5 &&
          approximate != 7))
         return -1;
@@ -487,7 +552,7 @@ extern "C" int pr_expert_forward_v2(const uint16_t *up, const uint16_t *down, co
         (approximate & 4) ? run<true, true> : (approximate ? run<true, false> : run<false, false>);
     return fn(up, down, x, ids, factors, map, out, scratch, count, top, capacity, stream, plan,
               cold_up, cold_down, staging, (approximate & 2) && !map && count >= 128, partial, wide,
-              static_cast<Fetch *>(fetch), second);
+              static_cast<Fetch *>(fetch), second, mx_up, mx_down, native);
 }
 
 // Keep the original top-k order across shards. A sum of two partial

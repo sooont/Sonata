@@ -6,6 +6,8 @@ The native forward pass uses no llama.cpp model context or graph. It reuses the 
 
 ## Current scheduler
 
+[Mixed-precision experiments](PRECISION.md) explain how to rank individual routed experts, keep selected source MXFP4 projections, and compare alternative allocations at the same resident byte count.
+
 [Four-way service results and commands](COMPARISON.md) cover the early router, split pipeline, prompt graph and wide expert kernel. [中文调度原理与消融](../../docs/scheduling.zh.md) includes block timings, memory limits and measured slowdowns.
 
 Install with `python -m pip install .` from the repository root before changing directories. The `sonata` CLI defaults to W4 dense weights, fused operations and automatic placement. The historical scripts below keep their original defaults for reproduction. Use `sonata inspect` in a CUDA-enabled PyTorch environment, then `sonata plan original --devices 0,1 --batch 4 --capacity 16384 --hot 4096` after verifying the source. Calibration and CPU assistance are optional. Compare only runs with matching precision, context and slot count.

@@ -187,12 +187,17 @@ def main(o):
         )
         key = path.read_text(encoding="ascii").strip()
         check(key and key.isprintable(), "invalid key")
-    prompts = json.loads(o.questions.read_text(encoding="utf-8"))[o.kind][: o.clients]
-    check(len(prompts) == o.clients, "insufficient prompts")
+    stride = o.clients if o.kind == "daily" else 0
+    count = o.clients + stride * (o.runs - 1)
+    prompts = json.loads(o.questions.read_text(encoding="utf-8"))[o.kind][:count]
+    check(
+        len(prompts) == count and (not stride or len(set(prompts)) == count),
+        "insufficient or repeated prompts",
+    )
     digest = hashlib.sha256(json.dumps(prompts, ensure_ascii=False).encode("utf-8")).hexdigest()
     runs = []
     for i in range(o.runs):
-        result = trial(o, key, prompts, i)
+        result = trial(o, key, prompts[stride * i : stride * i + o.clients], i)
         runs.append(result)
         print(
             i,
@@ -231,6 +236,6 @@ if __name__ == "__main__":
     p.add_argument("--runs", type=int, default=3)
     p.add_argument("--budget", type=int)
     p.add_argument("--effort", choices=("low", "none"), default="low")
-    p.add_argument("--kind", choices=("chat", "fresh", "code"), default="chat")
+    p.add_argument("--kind", choices=("chat", "fresh", "code", "routine", "daily"), default="chat")
     p.add_argument("--timeout", type=int, default=900)
     main(p.parse_args())

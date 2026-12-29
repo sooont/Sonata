@@ -91,6 +91,79 @@ def make(app, index, content="abc", limit=4, stream=False):
 
 
 class TestNano(unittest.TestCase):
+    def test_weighted_residual(self):
+        import sys
+
+        root = Path(__file__).resolve().parents[2]
+        if (root / "sonata").is_dir():
+            sys.path.insert(0, str(root))
+        from precision_fit import accumulate, rank, residual
+
+        ids = torch.tensor([[0, 1, 2], [0, 2, 3], [2, 3, 1]], dtype=torch.int32)
+        values = torch.tensor(
+            [
+                [[10.0, 0.0], [-10.0, 0.0], [1.0, 1.0]],
+                [[1.0, 0.0], [-1.0, 0.0], [2.0, -1.0]],
+                [[2.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+            ]
+        )
+        gram = np.zeros((4, 4), np.float64)
+        accumulate(gram, ids[:2], values[:2])
+        accumulate(gram, ids[2:], values[2:])
+        direct = torch.zeros(3, 4, 2)
+        for i in range(3):
+            direct[i, ids[i].long()] = values[i]
+        ref = direct.transpose(0, 1).reshape(4, -1)
+        np.testing.assert_array_equal(gram, (ref @ ref.T).numpy())
+        orders = rank(gram, [2, 2, 3, 2])
+        self.assertEqual(orders["frequency"][0], 2)
+        for order in orders.values():
+            expected = [float(direct[:, order[k:]].sum(1).square().sum()) for k in range(5)]
+            self.assertEqual(residual(gram, order, range(5)), expected)
+        self.assertLess(
+            residual(gram, orders["greedy"], [1])[0], residual(gram, orders["energy"], [1])[0]
+        )
+
+    def test_mixed_experts(self):
+        from mixed import UPGRADE_BYTES, remap, select
+
+        self.assertEqual(UPGRADE_BYTES, 1720320)
+        counts = {"3": [4, 2, 9, 1, 4] + [0] * 507}
+        ids, fraction = select(counts, 3)
+        self.assertEqual(ids[3].tolist(), [2, 0, 4])
+        self.assertAlmostEqual(fraction, 17 / 20)
+        ordered = {"3": list(reversed(range(512)))}
+        reserved, weight = select(counts, 3, ordered)
+        self.assertEqual(weight, 0)
+        self.assertEqual(reserved[3].tolist(), [511, 510, 509])
+        kept = budget_placement(counts, [0], None, [508], min_keep=4, pinned=reserved)
+        self.assertEqual(kept[3].tolist(), [2, 509, 510, 511])
+        both = {"3": counts["3"], "4": counts["3"]}
+        selected, _ = select(both, 2, widths={3: 0, 4: 4})
+        split = budget_placement(both, [0], None, [1018], min_keep=3, pinned=selected)
+        self.assertEqual([len(split[i]) for i in [3, 4]], [1, 5])
+        with self.assertRaises(ValueError):
+            select(both, 2, widths={3: 4, 4: 4})
+        with self.assertRaises(ValueError):
+            select(counts, 3, {"3": [1] * 512})
+        with self.assertRaises(ValueError):
+            budget_placement(counts, [0], None, [508], min_keep=3, pinned=reserved)
+        table, source = remap(None, ids[3])
+        self.assertEqual(table[:6].tolist(), [513, 0, 512, 1, 514, 2])
+        self.assertEqual(source[:3].tolist(), [1, 3, 5])
+        keep = budget_placement(counts, [0], None, [508], min_keep=4)
+        self.assertEqual(keep[3].tolist(), [0, 1, 2, 4])
+        with self.assertRaises(ValueError):
+            budget_placement(counts, [0], None, [509], min_keep=4)
+        table = -np.arange(1, 513, dtype=np.int32)
+        table[[3, 9, 1, 2, 0, 4]] = np.arange(6)
+        mapped, src = remap(table, ids[3])
+        self.assertEqual(mapped[[5, 6, 7]].tolist(), [-6, -7, -8])
+        self.assertEqual(src.tolist(), [2, 0, 1])
+        for bad in ([4, 4], [6], [512], [-1], [], [1, 0, 2, 3, 4, 9]):
+            with self.assertRaises(ValueError):
+                remap(table, bad)
+
     def test_prefix_boundaries(self):
         from types import SimpleNamespace
 

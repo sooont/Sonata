@@ -314,6 +314,7 @@ def serve(o):
         wide_rows=o.wide_rows,
         direct_cold=o.direct_cold,
         prefetch_cold=o.prefetch_cold,
+        mx_ids=o.mx_ids,
         assignment=o.assignment,
         selectors=o.selectors,
         phase_offload=o.phase_offload,

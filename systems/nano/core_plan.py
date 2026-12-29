@@ -17,7 +17,9 @@ from source import HEADERS, MANIFEST, ROUTED, header, require
 MIB = 1 << 20
 
 
-def shape(bits):
+def shape(bits, mx_hot=0):
+    from mixed import UPGRADE_BYTES
+
     from sonata import Shape
 
     return Shape(
@@ -28,6 +30,8 @@ def shape(bits):
         in_bytes=3072 * 4,
         reduced_bytes=788 * 4,
         out_bytes=768 * 4,
+        resident_extra=mx_hot * UPGRADE_BYTES,
+        min_resident=mx_hot + 1,
     )
 
 
@@ -200,6 +204,10 @@ def resolve(o, batch):
     require(0 <= o.reserve_mib and 0 <= o.offload and 0 <= o.helper_limit <= 256, "invalid budget")
     require(not o.wide_rows or o.lanes, "four rows require interleaved weights")
     require(
+        o.mx_hot or (o.mx_ranking == "frequency" and not o.mx_allocate),
+        "specify an --mx-hot count for precision planning",
+    )
+    require(
         not o.prefetch_cold or ((o.phase_offload or o.mapped) and not o.direct_cold),
         "prefetch requires staged --mapped or --phase-offload",
     )
@@ -223,7 +231,7 @@ def resolve(o, batch):
     stages, host_bytes, specs = inventory(
         o, owners, batch, [budgets[k] for k in owners], list(topology.ordinals.values())
     )
-    dims = shape(o.dense_bits)
+    dims = shape(o.dense_bits, o.mx_hot)
     costs = None
     variants = {}
     if o.calibration:
@@ -327,6 +335,45 @@ def resolve(o, batch):
         "relay_ns": [[*k, v] for k, v in paths.items()],
         "cold_selection": ("profile" if o.profile else "uniform") if spill else None,
     }
+    o.mx_ids = None
+    if o.mx_hot:
+        from mixed import select
+
+        require(
+            o.profile
+            and o.lanes
+            and o.wide_rows
+            and not o.share_experts
+            and not o.calibration
+            and not o.balance_profile,
+            "mixed precision requires --profile, --lanes and --wide-rows without a resident calibration or shards",
+        )
+        profile = json.loads(o.profile.read_text(encoding="utf-8"))
+        require(
+            not hasattr(o, "kind") or profile["kind"] != o.kind, "use a held-out routing profile"
+        )
+        ranking = None
+        widths = None
+        if o.mx_ranking != "frequency" or o.mx_allocate:
+            from precision_fit import allocate, trained
+
+            ranking = trained(profile, o)[o.mx_ranking]
+            if o.mx_allocate:
+                groups = [
+                    [k for k, _, m in specs if m.endswith("E") and stage.start <= k < stage.stop]
+                    for stage in stages
+                ]
+                widths = allocate(profile["score"], groups, o.mx_ranking, o.mx_hot)
+                o.core_plan["mx_widths"] = {str(k): v for k, v in widths.items()}
+        o.mx_ids, coverage = select(profile["counts"], o.mx_hot, ranking, widths)
+        require(
+            set(o.mx_ids) == {i for i, _, m in specs if m.endswith("E")},
+            "incomplete routing profile",
+        )
+        o.core_plan["mx_hot"] = o.mx_hot
+        o.core_plan["mx_ranking"] = o.mx_ranking
+        o.core_plan["mx_profile_mass"] = coverage
+        o.core_plan["mx_additional_bytes"] = len(o.mx_ids) * dims.resident_extra
     if not spill:
         return {}, o.core_lanes
     if o.profile:
@@ -339,12 +386,28 @@ def resolve(o, batch):
         visits = {str(i): [1] * 512 for i, _, m in specs if m.endswith("E")}
     targets = [o.assignment[i][0] for i in o.devices]
     placement = plan_profile(
-        o.snapshot, visits, None, o.devices, o.cuts, o.cold_counts, o.relay, targets
+        o.snapshot,
+        visits,
+        None,
+        o.devices,
+        o.cuts,
+        o.cold_counts,
+        o.relay,
+        targets,
+        min_keep=dims.min_resident,
+        pinned=o.mx_ids,
     )
     return placement, o.core_lanes
 
 
 def prepare(o, batch):
+    o.mx_ids = None
+    require(
+        o.mx_hot or (o.mx_ranking == "frequency" and not o.mx_allocate),
+        "provide an --mx-hot upgrade count",
+    )
+    if o.mx_hot and not o.resources:
+        raise ValueError("mixed precision requires a resource plan")
     if (o.direct_cold or o.prefetch_cold) and not o.resources:
         raise ValueError("cold transfer options require a planned mapping")
     if o.wide_rows and not o.lanes:
@@ -384,6 +447,23 @@ def prepare(o, batch):
 
 
 def options(p):
+    p.add_argument(
+        "--mx-allocate",
+        action="store_true",
+        help="optimize the number of promoted experts per layer at a fixed stage budget",
+    )
+    p.add_argument(
+        "--mx-ranking",
+        choices=("frequency", "energy", "greedy"),
+        default="frequency",
+        help="priority rule for upgrading resident experts at fixed capacity",
+    )
+    p.add_argument(
+        "--mx-hot",
+        type=int,
+        default=0,
+        help="resident experts per routed layer kept at source MXFP4 precision, ranked by --profile",
+    )
     p.add_argument(
         "--prefetch-cold",
         action="store_true",

@@ -217,6 +217,21 @@ def main(o):
     else:
         prompt = encode(o.snapshot, o.questions, o.kind, o.batch)
     profile = Profile() if o.collect else None
+    if o.collect_errors or o.score_upgrades:
+        from precision_fit import ErrorProfile
+
+        require(
+            o.collect
+            and o.eager
+            and not place
+            and not o.mx_hot
+            and not o.trace_layers
+            and not o.trace_joins
+            and o.trials == 1
+            and sum(map(len, prompt)) * 2 + (o.steps + 3) * o.batch <= 8192,
+            "expert calibration needs one eager, resident IQ2 run and up to 8192 trace rows",
+        )
+        profile = ErrorProfile()
     emit("begin", o.kind, list(map(len, prompt)), memory(o.devices))
     model = Model(
         o.snapshot,
@@ -241,6 +256,7 @@ def main(o):
         wide_rows=o.wide_rows,
         direct_cold=o.direct_cold,
         prefetch_cold=o.prefetch_cold,
+        mx_ids=o.mx_ids,
         assignment=o.assignment,
         selectors=o.selectors,
         phase_offload=o.phase_offload,
@@ -263,7 +279,7 @@ def main(o):
             emit("prefill verification", verification)
         for batch, dest in zip(batches, paths, strict=True):
             data = run_group(model, prompt[:batch], o, profile)
-            if profile is not None:
+            if profile is not None and not (o.collect_errors or o.score_upgrades):
                 write(o.collect, {"kind": o.kind, "counts": profile.result()})
             record = {
                 "kind": o.kind,
@@ -342,6 +358,8 @@ def main(o):
             )
     finally:
         model.close()
+    if o.collect_errors or o.score_upgrades:
+        write(o.collect, profile.fit(o))
 
 
 def parser():
@@ -454,6 +472,17 @@ def parser():
         help="skip repeated digests only for a previously checked immutable snapshot and archive",
     )
     p.add_argument("--collect", type=Path, help="write aggregate routing counts")
+    target = p.add_mutually_exclusive_group()
+    target.add_argument(
+        "--collect-errors",
+        action="store_true",
+        help="also fit upgrade orders from transient routed activations",
+    )
+    target.add_argument(
+        "--score-upgrades",
+        type=Path,
+        help="evaluate an existing precision ranking on a separate trace",
+    )
     p.add_argument("--profile", type=Path, help="load routing counts from a separate prompt set")
     p.add_argument(
         "--relay", action="store_true", help="execute the routed projections on the next GPU"

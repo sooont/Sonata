@@ -66,6 +66,7 @@ class Stage:
         selectors=None,
         phase_offload=False,
         share_experts=0,
+        mx_ids=None,
     ):
         self.index = index
         self.dev = Device(library, index, cap, fused=fused, dense_bits=dense_bits)
@@ -107,6 +108,10 @@ class Stage:
             )
             if subset is not None and (mapped or phase_offload):
                 block.bank.map_cold(library)
+            if block.routed and mx_ids and len(mx_ids[desc[0]]):
+                from mixed import promote
+
+                promote(block.bank, raw, desc[1], mx_ids[desc[0]])
             self.blocks.append(block)
             if len(self.blocks) % 5 == 0:
                 torch.cuda.empty_cache()
@@ -283,8 +288,11 @@ class Model:
         share_experts=0,
         direct_cold=False,
         prefetch_cold=False,
+        mx_ids=None,
     ):
         started = time.perf_counter()
+        if mx_ids and (not lanes or not wide_rows or share_experts):
+            raise ValueError("mixed precision needs interleaved wide expert banks")
         if share_experts and (
             not relay
             or relay_router
@@ -354,6 +362,7 @@ class Model:
                             selectors,
                             phase_offload,
                             share_experts,
+                            mx_ids,
                         )
                     )
                     stage = self.stages[-1]
@@ -568,7 +577,9 @@ def placement(profile, keep):
     }
 
 
-def budget_placement(profile, devices, cuts, budgets, relay=False, targets=None):
+def budget_placement(
+    profile, devices, cuts, budgets, relay=False, targets=None, min_keep=1, pinned=None
+):
     """Minimize total observed misses for fixed counts of equal-sized cold experts.
 
     The budget order is the physical device order. In relay mode the first
@@ -581,6 +592,7 @@ def budget_placement(profile, devices, cuts, budgets, relay=False, targets=None)
     if targets is not None and sorted(targets) != sorted(devices):
         raise ValueError("target order must be a permutation of device ordinals")
     counts = counts_by_block(profile)
+    require(type(min_keep) is int and 1 <= min_keep <= 512, "bad resident minimum")
     require(all(0 <= k < 40 for k in counts), "bad block id")
     require(len({int(a.sum()) for a in counts.values()}) == 1, "inconsistent calibration lengths")
     out = {}
@@ -588,11 +600,31 @@ def budget_placement(profile, devices, cuts, budgets, relay=False, targets=None)
         index = (i + int(relay)) % len(spans) if targets is None else devices.index(targets[i])
         limit = budgets[index]
         layers = sorted(k for k in counts if start <= k < stop)
-        if type(limit) is not int or not 0 <= limit <= 511 * len(layers):
+        if type(limit) is not int or not 0 <= limit <= (512 - min_keep) * len(layers):
             raise ValueError("impossible per-device cold count")
         if not limit:
             continue
-        order = {k: np.argsort(-counts[k], kind="stable")[::-1][:-1] for k in layers}
+        if pinned is not None:
+            require(
+                all(k in pinned for k in layers)
+                and sum(len(pinned[k]) for k in layers) == (min_keep - 1) * len(layers),
+                "protected count disagrees with stage reservation",
+            )
+        order = {}
+        for k in layers:
+            ranks = np.argsort(-counts[k], kind="stable")[::-1]
+            if pinned is not None:
+                ids = np.asarray(pinned[k])
+                require(
+                    ids.ndim == 1
+                    and ids.dtype.kind in "iu"
+                    and len(ids) < 512
+                    and np.unique(ids).size == len(ids)
+                    and np.all((ids >= 0) & (ids < 512)),
+                    "invalid protected expert list",
+                )
+                ranks = ranks[~np.isin(ranks, ids)]
+            order[k] = ranks[:-1] if pinned is not None else ranks[: 512 - min_keep]
         by_freq = {}
         for k, ids in order.items():
             for j in ids:
@@ -616,10 +648,12 @@ def budget_placement(profile, devices, cuts, budgets, relay=False, targets=None)
     return out
 
 
-def plan_profile(snapshot, counts, keep, devices, cuts, budgets, relay, targets=None):
+def plan_profile(
+    snapshot, counts, keep, devices, cuts, budgets, relay, targets=None, min_keep=1, pinned=None
+):
     p = json.loads((Path(snapshot) / "params.json").read_text(encoding="utf-8"))
     expected = {i for i, _, name in pattern(p["hybrid_layer_pattern"]) if name.endswith("E")}
     require(len(counts) == 28 and {int(k) for k in counts} == expected, "incomplete profile")
     if budgets is None:
         return placement(counts, keep if keep is not None else 496)
-    return budget_placement(counts, devices, cuts, budgets, relay, targets)
+    return budget_placement(counts, devices, cuts, budgets, relay, targets, min_keep, pinned)

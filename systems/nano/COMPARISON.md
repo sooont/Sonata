@@ -39,6 +39,25 @@ The last row reached the four-way target in all three trials. All 12 streams rea
 - The Basalt numbers use the [Ada fork v0.12.0-ada.1](https://github.com/KurrynDev13/Basalt-Ada/releases/tag/v0.12.0-ada.1). [Upstream Basalt](https://github.com/jesdga95/basalt/blob/5b24ad3f5a1d90bf3a496bcea4a3772f082327b8/README.md) has different hardware targets. The converted engine keeps MXFP4 experts and uses MXFP8 for many projections. We used `--gpu 0,1 --gpu-mode peer --max-context 8192 --max-running 4` with `--spec 0` or `--spec 3`. Its tensor path admitted one active generation. It reported reused prompt tokens on some repeats. The client left the reasoning budget to the service.
 - We did not obtain a comparable SGLang run. The [pinned Mistral recipe](https://github.com/sgl-project/sglang/blob/29de461332110f1e14f8dec9ff9b7bf3be0cb3bd/docs/cookbook/autoregressive/Mistral/Mistral-5.mdx) and its [MX quantization backend](https://github.com/sgl-project/sglang/blob/29de461332110f1e14f8dec9ff9b7bf3be0cb3bd/python/sglang/srt/layers/quantization/mistral5_mx.py#L54) require a different accelerator class for that path. The installed cards are SM89. We found no working Nano comparison for the separate [ro99](https://github.com/ro99/strata), [mehbul](https://github.com/mehbul/strata) and [Cintu07](https://github.com/Cintu07/strata) projects named Strata. No speed is inferred for any of these.
 
+## Thirty-two different requests
+
+The [daily set](data/prompts.json) covers writing, translation, code, arithmetic, debugging and explanations in Chinese and English. We send eight simultaneous groups of four without reusing a question. Each has a 2,048-token completion limit, low reasoning effort, temperature 0.45, top-p 0.95 and its own seed from 770 through 801. The client leaves the thinking limit to each server. These are authored prompts. Their distribution is not known to represent production traffic.
+
+The [portable client](bench_portable.py) uses final usage, send time and stream end time. The [instrumented client](bench_http.py) also polls active slots and requires token counters for thinking, visible text and cache hits. The two clients run separately, so timings and individual generated lengths can differ. A pass below requires four simultaneous streams, at least 100 token/s end to end **on every stream**, and overlap after all four have begun visible text. For Sonata, 256 thinking tokens are available at this output limit.
+
+### Instrumented Sonata measurements
+
+| Layout | Trials passed | Median slowest | Worst stream | Slowest body incl. wait | Slowest body during overlap | All text started | Stop / forced thinking |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 32 by frequency, repeated short prompts | 5/5 | 104.89 | 103.34 | 22.41 | 116.67 | 2.54 s | 20 / 17 |
+| 32 by frequency, daily | 8/8 | 103.69 | 101.60 | 16.07 | 116.27 | 2.55 s | 32 / 30 |
+| 32 by greedy error, repeated short prompts | 5/5 | 105.38 | 104.88 | 22.56 | 117.47 | 2.54 s | 20 / 20 |
+| 32 by greedy error, daily | 8/8 | 104.68 | 103.67 | 16.45 | 117.41 | 2.53 s | 32 / 31 |
+
+Both layouts keep 896 of 14,336 experts at their original MXFP4 precision and the remainder at IQ2_XXS. They use the same server options as `http54routine`. The desktop network tunnel is outside these loopback measurements. The stop column counts ordinary final stop tokens, which can follow a forced end to thinking. Body speed including wait divides visible token count by the complete request duration. Body speed during overlap counts only the part when all clients have begun the answer and none has finished. The difference matters on short answers.
+
+[Published trial summaries](data/runs.json) · [Portable stream records](data/portable_daily.json) · [Selection method](PRECISION.md)
+
 ## What a user sees
 
 The [instrumented HTTP client](bench_http.py) additionally polls slots and reads cumulative token counters. Compute each stream's rate in the common interval from the latest first token to the earliest last token. End-to-end includes the initial wait. Each speed in this table is a median of **per-trial minima**. Time to text is the median of the slowest request's time to its first visible body piece.
@@ -126,6 +145,13 @@ python3 "$kit/bench_http.py" routine.json "${client[@]}" --kind routine --runs 5
 python3 "$kit/corpus.py" original code.json --source-tokens 4096
 python3 "$kit/bench_context.py" trial "${client[@]}" --questions code.json --runs 3
 python3 "$kit/report.py" routine.json trialsource.json trialfollow.json trialcold.json
+~~~
+
+For the daily runs, use the [precision calibration](PRECISION.md#run-the-same-experiment) first. Add `--remember --prefix-checkpoints 2 --merge-gaps --profile ranks.json --mx-hot 32` to the server and choose `--mx-ranking frequency` or `--mx-ranking greedy`. The `daily57mix` and `daily60greedy` summaries use the second command below. The first uses no server-specific token timing fields.
+
+~~~bash
+python3 "$kit/bench_portable.py" "$kit/data/prompts.json" daily-sse.json "${client[@]}" --kind daily --clients 4 --runs 8 --limit 2048
+python3 "$kit/bench_http.py" daily-counters.json "${client[@]}" --kind daily --clients 4 --runs 8 --limit 2048
 ~~~
 
 For `http54routine` additionally enable `--merge-gaps` and set `--runs 10` with the same routine prompts. Stop the service before the following isolated comparison.

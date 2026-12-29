@@ -41,6 +41,66 @@ def problem(n, size=4096):
 
 
 class Placement(unittest.TestCase):
+    def test_layer_budget(self):
+        from sonata.precision import allocate_widths
+
+        rng = random.Random(14)
+        for n in range(1, 6):
+            rows = [{i: rng.randrange(1, 50) for i in (0, 1, 3, 4)} for _ in range(n)]
+            for limit in range(4 * n + 1):
+                scores = [
+                    (sum(row[k] for row, k in zip(rows, choice, strict=True)), choice)
+                    for choice in itertools.product(*rows)
+                    if sum(choice) == limit
+                ]
+                if scores:
+                    self.assertEqual(allocate_widths(rows, limit), min(scores)[1])
+                else:
+                    with self.assertRaises(ValueError):
+                        allocate_widths(rows, limit)
+        for row in ({}, {2: float("nan")}, {-2: 1.0}, {3: -1.0}):
+            with self.assertRaises(ValueError):
+                allocate_widths([row], 2)
+
+    def test_error_aware_upgrades(self):
+        from sonata.precision import upgrade_order
+
+        # High individual errors can cancel exactly in the routed sum.
+        gram = [[100, -100, 0], [-100, 100, 0], [0, 0, 1]]
+        self.assertEqual(upgrade_order(gram), [2, 0, 1])
+        for bad in ([], [[0, 1]], [[0, 1], [2, 0]], [[-1]], [[float("nan")]]):
+            with self.assertRaises(ValueError):
+                upgrade_order(bad)
+        rng = random.Random(708)
+        for width in range(1, 18):
+            d = [[rng.randrange(-4, 5) for _ in range(9)] for _ in range(width)]
+            gram = [[sum(x * y for x, y in zip(a, b, strict=True)) for a in d] for b in d]
+            left = set(range(width))
+            for picked in upgrade_order(gram):
+
+                def loss(i, rows=left, terms=d):
+                    return sum(sum(terms[j][k] for j in rows - {i}) ** 2 for k in range(9)), i
+
+                self.assertEqual(picked, min(left, key=loss))
+                left.remove(picked)
+
+    def test_upgraded_bank_reservations(self):
+        from dataclasses import replace
+
+        a, stages, base, n, rates, links = problem(1, 1500)
+        a.append(Core("ram", AUX, 5000, 0, 8))
+        rates["ram"] = 10**9
+        upgrade = replace(base, resident_extra=235, min_resident=7)
+        plan = solve(a, stages, upgrade, n, rates, links)
+        self.assertEqual(plan.paths[0].spill, 3)
+        self.assertEqual(plan.paths[0].resident, 935)
+        self.assertEqual(plan.free["0"], 65)
+        with self.assertRaises(ValueError):
+            solve(a, stages, replace(upgrade, min_resident=8), n, rates, links)
+        for kw in ({"resident_extra": -1}, {"min_resident": 0}, {"min_resident": 11}):
+            with self.assertRaises(ValueError):
+                replace(base, **kw)
+
     def test_against_exhaustive_search(self):
         rng = random.Random(1167)
         for n in range(1, 6):

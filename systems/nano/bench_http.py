@@ -8,6 +8,7 @@ and slots. The shared interval ends at the earliest last generated token.
 import argparse
 import bisect
 import concurrent.futures
+import hashlib
 import http.client
 import itertools
 import json
@@ -258,10 +259,18 @@ def main(o):
     require(o.budget is None or -1 <= o.budget <= o.limit, "invalid reasoning budget")
     auth = authorization(o.key_file)
     workload = json.loads(o.questions.read_text(encoding="utf-8"))
-    questions = workload[o.kind][: o.clients]
-    require(len(questions) == o.clients, "wrong prompt count")
+    stride = o.clients if o.kind == "daily" else 0
+    count = o.clients + stride * (o.runs - 1)
+    questions = workload[o.kind][:count]
+    require(
+        len(questions) == count and (not stride or len(set(questions)) == count),
+        "wrong prompt count",
+    )
     require(o.alias in [m["id"] for m in get(o.port, auth, "/v1/models")["data"]], "wrong model")
-    rows = [trial(o, auth, questions, 770 + i * 4) for i in range(o.runs)]
+    rows = [
+        trial(o, auth, questions[stride * i : stride * i + o.clients], 770 + i * 4)
+        for i in range(o.runs)
+    ]
     meta = {
         "model": o.alias,
         "kind": o.kind,
@@ -275,6 +284,10 @@ def main(o):
     }
     if o.kind == "code":
         meta.update(corpus=workload["corpus"], source_tokens=workload["source_tokens"])
+    if stride:
+        meta["prompts_sha256"] = hashlib.sha256(
+            json.dumps(questions, ensure_ascii=False).encode("utf-8")
+        ).hexdigest()
     with o.result.open("x", encoding="ascii", newline="\n") as f:
         print(json.dumps(meta, allow_nan=False), file=f)
 
@@ -291,7 +304,7 @@ if __name__ == "__main__":
     p.add_argument("--key-file", type=Path, required=True)
     p.add_argument("--alias", default="mistral-5-nano")
     p.add_argument(
-        "--kind", choices=["chat", "fresh", "stagger", "code", "routine"], default="chat"
+        "--kind", choices=["chat", "fresh", "stagger", "code", "routine", "daily"], default="chat"
     )
     p.add_argument("--limit", type=int, default=128)
     p.add_argument("--clients", type=int, default=4, choices=range(1, 5))
