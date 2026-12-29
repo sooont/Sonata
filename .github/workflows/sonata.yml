@@ -1,0 +1,32 @@
+name: Sonata scheduler
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  core:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: '3.10'
+          - os: windows-latest
+            python: '3.12'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Check placement and async execution
+        run: python -B -m unittest discover -s tests -p test_sonata.py -v
+      - name: Recompute published metrics
+        run: python -B systems/nano/check_results.py
+      - name: Build and install the wheel
+        run: python -m pip install --no-deps .
+      - name: Check the installed entry point outside the checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          sonata inspect --host-only
+          sonata demo
+          sonata calibrate --help
+          python -I -c "from importlib.resources import files; assert files('sonata.nano').joinpath('data', 'prompts.json').is_file()"

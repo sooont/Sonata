@@ -46,6 +46,11 @@ class Context:
     def __init__(self):
         self.reset_all()
         self.capacity = 1024
+        self.ragged_limit = 1024
+        self.model = self
+        self.b = 4
+        self.after_submit = None
+        self.cap = 512
         self.calls = []
 
     def reset_all(self):
@@ -56,13 +61,16 @@ class Context:
         self.lengths[i] = 0
         self.sums[i] = 0
 
-    def run(self, ids, start, output=True, capture=False, width=None):
+    def run(self, ids, start, output=True, capture=False, width=None, lengths=None):
         self.calls.append((start, len(ids), ids.shape[1], capture))
+        if capture and self.after_submit:
+            self.after_submit()
         z = torch.zeros(len(ids), 128)
         for offset, row in enumerate(ids.tolist()):
             i = start + offset
-            self.sums[i] += sum(row)
-            self.lengths[i] += len(row)
+            n = lengths[offset] if lengths is not None else len(row)
+            self.sums[i] += sum(row[:n])
+            self.lengths[i] += n
             if width is not None and self.lengths[i] > width:
                 raise ValueError("overflow")
             z[offset, 80 + self.sums[i] % 32] = 10
@@ -83,6 +91,158 @@ def make(app, index, content="abc", limit=4, stream=False):
 
 
 class TestNano(unittest.TestCase):
+    def test_precise_prefix(self):
+        from sampling import covered
+
+        row = np.zeros(9, np.int32)
+        row[0] = 4
+        row[1:5].view(np.float32)[:] = [0.1, 0.2, 0.4, 0.2]
+        row[5:] = [7, 2, 4, 11]
+        self.assertIsNone(covered(row, 1))
+        self.assertIsNone(covered(row, 0.95))
+        self.assertIsNone(covered(row, 0.6))
+        cdf, ids = covered(row, 0.35)
+        self.assertEqual(choose(cdf, ids, 0.35, 0.5), 4)
+        row[0] = 5
+        self.assertIsNone(covered(row, 0.2))
+        row[0] = 0
+        self.assertIsNone(covered(row, 0.2))
+
+    def test_overlap_io(self):
+        from serve import Outbox
+
+        for stop in (False, True):
+            app = Scheduler(4, 1024, Vocab(), "demo")
+            ctx = Context()
+            box = Outbox()
+            ctx.after_submit = box.flush
+            requests = [make(app, i, limit=i + 4, stream=True) for i in range(4)]
+            for job in requests:
+                self.assertTrue(app.assign(job))
+            for step in range(7):
+                tick(app, ctx, app.batch(), 8, outbox=box)
+                if step == 0:
+                    self.assertEqual(len(box), 0)
+                    self.assertEqual([q.output.qsize() for q in requests], [1] * 4)
+                if step == 1:
+                    self.assertEqual(len(box), 4)
+                    if stop:
+                        requests[0].canceled.set()
+            self.assertFalse(box)
+            self.assertFalse(any(app.jobs))
+            for i, q in enumerate(requests):
+                n = 1 if i == 0 and stop else q.limit
+                self.assertEqual(q.output.qsize(), n)
+                self.assertEqual(
+                    [q.output.get_nowait()[1] for _ in range(n)], list(range(1, n + 1))
+                )
+
+    def test_calibration(self):
+        import sys
+
+        from calibrate import calibrate, conditional, load_conditional, load_costs
+
+        root = Path(__file__).resolve().parents[2]
+        if (root / "sonata").is_dir():
+            sys.path.insert(0, str(root))
+        from sonata import Stage
+
+        blocks = [*range(14), *range(20, 34)]
+        stages = [Stage("a", 0, 20, 100, 14), Stage("b", 20, 40, 100, 14)]
+
+        def measurement(n, early):
+            span = 0.1 if (n == 4) == early else 0.2
+            record = {
+                "stages": [20, 20],
+                "dense_bits": 4,
+                "head_bits": 4,
+                "lanes": False,
+                "fused": True,
+                "profile_collection": False,
+                "cold_by_block": {},
+                "graphs": True,
+                "capacity": 8192,
+                "hot": None,
+                "remember": False,
+                "kind": "fresh",
+                "corpus": None,
+                "group_prefill": False,
+                "relay": True,
+                "relay_router": early,
+                "asynchronous": True,
+            }
+            record["run"] = {
+                "steady": [
+                    {
+                        "batch": n,
+                        "prompts": [10] * n,
+                        "generated": [128] * n,
+                        "generated_sha256": "a" * 64,
+                        "context_bucket": 256,
+                    }
+                ]
+            }
+            record["join_trace"] = {
+                "steps": 8,
+                "block_medians": {str(k): {"span_ms": span} for k in blocks},
+            }
+            return record
+
+        samples = [measurement(n, t) for n in [1, 4] for t in (False, True)]
+        final = calibrate(samples[2:])
+        spec = final["spec"]
+        owners = ["a", "b"]
+        costs = load_costs(final, spec, owners)
+        self.assertEqual(costs["a", "b", "early"], 1400000)
+        data = json.loads(json.dumps(conditional(samples)))
+        costs, rules = load_conditional(data, spec, owners, stages, blocks, 4, 0)
+        self.assertEqual(costs["a", "b", "early"], 1900000)
+        self.assertEqual(sum(bool(r.override) for r in rules["a", "b"].values()), 4)
+        self.assertEqual(rules["a", "b"][0].choose(1), "late")
+        self.assertEqual(rules["a", "b"][0].choose(4), "early")
+        for bad in (
+            {"core_plan": {"share_experts": 128}},
+            {"pipeline": True},
+            {"core_plan": {"conditional": {"3": 1}}},
+        ):
+            with self.assertRaises(ValueError):
+                calibrate([samples[0] | bad])
+        with self.assertRaises(ValueError):
+            conditional([samples[0] | {"wide_rows": True}, *samples[1:]])
+        with self.assertRaises(ValueError):
+            conditional(samples[1:])
+        samples[0]["run"]["steady"][0]["generated_sha256"] = "b" * 64
+        with self.assertRaises(ValueError):
+            conditional(samples)
+
+    def test_placement_permutation(self):
+        counts = {str(i): list(range(512)) for i in range(40)}
+        devices = [1, 9, 5]
+        got = budget_placement(counts, devices, [10, 25], [2, 7, 3], targets=[5, 1, 9])
+        self.assertEqual(
+            [
+                sum(512 - len(v) for k, v in got.items() if lo <= k < hi)
+                for lo, hi in [(0, 10), (10, 25), (25, 40)]
+            ],
+            [3, 2, 7],
+        )
+        with self.assertRaises(ValueError):
+            budget_placement(counts, devices, [10, 25], [2, 7, 3], targets=[5, 5, 9])
+
+    def test_split_numbers(self):
+        from graph import shard_mask
+
+        for i in (0, 3, 20, 39):
+            for n in (1, 3, 32, 128, 255, 256, 257, 509, 511):
+                ids = shard_mask(i, n)
+                self.assertEqual(ids.dtype, np.bool_)
+                self.assertEqual(len(ids), 512)
+                self.assertEqual(ids.sum(), n)
+                self.assertEqual((~ids).sum(), 512 - n)
+        for n in (-1, 0, 512):
+            with self.assertRaises(ValueError):
+                shard_mask(0, n)
+
     def test_mxfp4(self):
         packed = np.arange(256, dtype=np.uint8).reshape(16, 16)
         scale = np.arange(119, 135, dtype=np.uint8).reshape(-1, 1)
@@ -199,9 +359,14 @@ class TestNano(unittest.TestCase):
         a = object.__new__(History)
         a.b, a.hot, a.dev, a.capacity, a.host, a.buffer = 4, 2, None, 128, 123456, None
         a.recent = torch.zeros(4, 2, 512)
+        a.locations = torch.zeros(4, 128, dtype=torch.int32)
+        a.tags = torch.zeros(4, 2, dtype=torch.int32)
         s = a.slots(1, 2)
         self.assertEqual(s.host, 123456 + 128 * 1024)
         s.recent.fill_(1)
+        s.invalidate(0, 1)
+        self.assertEqual(a.tags[:, 0].tolist(), [0, -1, 0, 0])
+        self.assertEqual(a.locations[:, 4].tolist(), [0, -1, 0, 0])
         self.assertEqual(a.recent[:, 0, 0].tolist(), [0.0, 1.0, 1.0, 0.0])
         with self.assertRaises(ValueError):
             s.close()
@@ -237,6 +402,53 @@ class TestNano(unittest.TestCase):
                 total += follow
             self.assertEqual("".join(want), obj["choices"][0]["message"]["content"])
             self.assertEqual(ctx.lengths[i], len(job.prompt) + job.limit - 1)
+
+    def test_prefill(self):
+        for chunk in (16, 8):
+            for rows in ((10, 11, 12, 13), (11, 11, 11, 11), (5, 15, 6, 8)):
+                results = []
+                for joined in (False, True):
+                    app = Scheduler(4, 1024, Vocab(), "demo")
+                    ctx = Context()
+                    jobs = [make(app, i, chr(65 + i) * n, limit=6) for i, n in enumerate(rows)]
+                    for job in jobs:
+                        self.assertTrue(app.assign(job))
+                    while any(app.jobs):
+                        tick(app, ctx, app.batch(), chunk, joined)
+                    if chunk == 16 and rows[0] >= 10:
+                        self.assertEqual(ctx.calls[0][1], 4 if joined else 1)
+                    self.assertEqual(ctx.lengths, [n + 6 for n in rows])
+                    results.append([next(response(j, app.alias))["choices"] for j in jobs])
+                self.assertEqual(results[0], results[1])
+
+    def test_portable_metrics(self):
+        from bench_portable import reduce_trial, summary
+
+        rows = [
+            {
+                "client": i,
+                "sent": 0.0,
+                "first": i + 0.1,
+                "last": i + 0.9,
+                "first_body": None,
+                "end": i + 1.0,
+                "completion": 50,
+                "e2e_tps": 50 / (i + 1.0),
+            }
+            for i in range(4)
+        ]
+        run = reduce_trial(rows)
+        self.assertEqual(run["received_overlap_s"], 0)
+        self.assertEqual(summary([run])["overlapped"], 0)
+        self.assertAlmostEqual(run["total_e2e_tps"], 50.0)
+        for row in rows:
+            row["first"] = 0.2
+        run = reduce_trial(rows)
+        self.assertAlmostEqual(run["received_overlap_s"], 0.7)
+        self.assertEqual(summary([run])["body_overlapped"], 0)
+        rows[1]["e2e_tps"] = 10
+        with self.assertRaises(ValueError):
+            reduce_trial(rows)
 
     def test_incremental(self):
         app = Scheduler(4, 1024, Vocab(), "demo")

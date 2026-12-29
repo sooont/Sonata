@@ -1,7 +1,6 @@
 """Serve the native Sonata Nano graph on one authenticated loopback port."""
 
 import argparse
-import json
 import os
 import signal
 import threading
@@ -10,7 +9,8 @@ from pathlib import Path
 
 import torch
 from bench_native import groups
-from engine import Model, memory, plan_profile
+from core_plan import options, prepare
+from engine import Model, memory
 from sampling import Nucleus
 from worker import Scheduler, Vocabulary, listen
 
@@ -56,16 +56,79 @@ def bucket(length, capacity):
     return min(capacity, 1 << max(9, (length - 1).bit_length()))
 
 
-def deliver(scheduler, jobs, logits):
+class Outbox(list):
+    """Let HTTP writers run while the next stage is busy.
+
+    Keep at most one nonterminal event per active slot. The first and final
+    tokens, partial batches, prompt arrivals and cancellations bypass this
+    handoff. A slot is never reused with an event still pending.
+    """
+
+    def flush(self):
+        for job, item in self:
+            if not job.canceled.is_set():
+                job.send(item)
+        self.clear()
+
+
+def deliver(scheduler, jobs, logits, outbox=None):
     tokens = (scheduler.sampler or pick)(logits, jobs)
     now = time.perf_counter()
     for job, token in zip(jobs, tokens, strict=True):
-        done = job.accept(token, now)
+        done = job.accept(token, now, outbox)
         if done or job.canceled.is_set():
             scheduler.finish(job)
 
 
-def tick(scheduler, ctx, jobs, chunk):
+def together(scheduler, ctx, group, chunk):
+    """Use one matrix when adjacent slots have similarly sized prompts."""
+    if len(group) < 2 or any(j.canceled.is_set() for j in group):
+        return False
+    cursors = [j.prompt_cursor for j in group]
+    lengths = [min(chunk, len(j.prompt) - c) for j, c in zip(group, cursors, strict=True)]
+    last = [c + n == len(j.prompt) for j, c, n in zip(group, cursors, lengths, strict=True)]
+    t = max(lengths)
+    if (
+        len(group) * t > ctx.model.cap
+        or len(set(cursors)) != 1
+        or len(set(last)) != 1
+        or min(lengths) <= 4
+        or sum(lengths) * 4 < len(group) * t * 3
+    ):
+        return False
+    ragged = min(lengths) != t
+    if ragged and (cursors[0] or t > ctx.ragged_limit or not last[0]):
+        return False
+    prompts = []
+    for j, c, n in zip(group, cursors, lengths, strict=True):
+        if not c:
+            ctx.reset(j.index)
+        prompts.append(j.prompt[c : c + n] + [0] * (t - n))
+    ids = torch.tensor(prompts, dtype=torch.long)
+    logits = ctx.run(ids, start=group[0].index, output=last[0], lengths=lengths if ragged else None)
+    for job, n in zip(group, lengths, strict=True):
+        job.prompt_cursor += n
+    if last[0]:
+        deliver(scheduler, group, logits)
+    return True
+
+
+def prompt_tick(scheduler, ctx, jobs, chunk, pipe):
+    items = []
+    for job in jobs:
+        a = job.prompt_cursor
+        if a == 0:
+            ctx.reset(job.index)
+        end = min(len(job.prompt), a + chunk)
+        items.append((job.index, job.prompt[a:end], end == len(job.prompt)))
+    scores = pipe.run(items)
+    for job, (slot, ids, final) in zip(jobs, items, strict=True):
+        job.prompt_cursor += len(ids)
+        if final:
+            deliver(scheduler, [job], scores[slot])
+
+
+def tick(scheduler, ctx, jobs, chunk, coalesce=False, outbox=None, prompt_pipe=None, fixed=None):
     # At most one bounded prefill chunk per request per iteration.
     # Existing decode requests are advanced before any new prompt.
     running = []
@@ -77,18 +140,35 @@ def tick(scheduler, ctx, jobs, chunk):
             running.append(job)
         else:
             arriving.append(job)
+    if outbox is not None and len(running) != ctx.b:
+        outbox.flush()
+        outbox = None
     for group in adjacent(running):
         start = group[0].index
         width = bucket(1 + max(ctx.lengths[j.index] for j in group), ctx.capacity)
         ids = torch.tensor([[j.prev] for j in group], dtype=torch.long)
         logits = ctx.run(ids, start=start, capture=True, width=width)
-        deliver(scheduler, group, logits)
+        deliver(scheduler, group, logits, outbox)
+    if prompt_pipe is not None and len(arriving) > 1 and not running:
+        prompt_tick(scheduler, ctx, arriving, chunk, prompt_pipe)
+        return
+    if coalesce and arriving and not running:
+        pending = []
+        for group in adjacent(arriving):
+            if not together(scheduler, ctx, group, chunk):
+                pending.extend(group)
+        arriving = pending
     for job in arriving:
         if job.canceled.is_set():
             scheduler.finish(job)
             continue
         if job.prompt_cursor == 0:
             ctx.reset(job.index)
+            if fixed is not None and 4 < len(job.prompt) <= fixed.size:
+                logits = fixed.run(job.index, job.prompt)
+                job.prompt_cursor = len(job.prompt)
+                deliver(scheduler, [job], logits)
+                continue
         end = min(job.prompt_cursor + chunk, len(job.prompt))
         ids = torch.tensor([job.prompt[job.prompt_cursor : end]], dtype=torch.long)
         last = end == len(job.prompt)
@@ -96,6 +176,34 @@ def tick(scheduler, ctx, jobs, chunk):
         job.prompt_cursor = end
         if last:
             deliver(scheduler, [job], logits)
+
+
+def pipeline_tick(scheduler, ctx, jobs, pipe, outbox=None):
+    """Advance one wave, or drain before accepting new prompts and resets."""
+    steady = len(jobs) == ctx.b and all(
+        j.index == i and j.prev is not None and not j.canceled.is_set() for i, j in enumerate(jobs)
+    )
+    if outbox is not None and not steady:
+        outbox.flush()
+        outbox = None
+    if steady:
+        start, count = pipe.groups[pipe.cursor]
+        group = jobs[start : start + count]
+        width = bucket(1 + max(ctx.lengths[j.index] for j in group), ctx.capacity)
+        ids = torch.tensor([[j.prev] for j in group], dtype=torch.long)
+        done = pipe.step(ids, width, group)
+    elif pipe.pipe.occupied:
+        done = pipe.step()
+        if not pipe.pipe.occupied:
+            pipe.cursor = 0
+    else:
+        return False
+    if outbox is not None:
+        outbox.flush()
+    if done is not None:
+        logits, _, group = done.payload
+        deliver(scheduler, group, logits, outbox)
+    return True
 
 
 def prime(ctx, n):
@@ -113,28 +221,21 @@ def prime(ctx, n):
 def serve(o):
     os.umask(0o077)
     torch.backends.cuda.matmul.allow_tf32 = False
+    if o.precise_prefill:
+        torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
     if (
         not 1 <= o.slots <= 16
         or not 8 <= o.chunk <= o.cap <= 4096
         or not 512 <= o.capacity <= 2**20
     ):
         raise ValueError("invalid slot or chunk dimensions")
-    if not o.devices or o.slots > o.cap:
+    if o.slots > o.cap:
         raise ValueError("unsupported capacity")
-    cores = {} if not o.cores else dict(zip(o.devices, o.cores, strict=True))
-    profiles = {}
-    if o.profile is None and (o.cold_counts is not None or o.keep is not None or o.mapped):
-        raise ValueError("offload policy requires --profile")
-    if o.profile:
-        profiles = plan_profile(
-            o.snapshot,
-            json.loads(o.profile.read_text(encoding="utf-8"))["counts"],
-            o.keep,
-            o.devices,
-            o.cuts,
-            o.cold_counts,
-            o.relay,
-        )
+    if o.filter_candidates and not o.shortlist:
+        raise ValueError("--filter-candidates requires --shortlist")
+    if sum(bool(x) for x in [o.prompt_pipeline, o.coalesce_prefill, o.prompt_window]) > 1:
+        raise ValueError("choose one prefill strategy")
+    profiles, cores = prepare(o, o.slots)
     vocabulary = Vocabulary(o.snapshot / "tekken.json")
     model = Model(
         o.snapshot,
@@ -145,6 +246,7 @@ def serve(o):
         o.cap,
         profiles,
         cores,
+        asynchronous=not getattr(o, "serial", False),
         check=not o.trust_verified_files,
         progress=print,
         mapped=o.mapped,
@@ -153,8 +255,16 @@ def serve(o):
         dense_bits=o.dense_bits,
         head_bits=o.head_bits,
         relay_router=o.relay_router,
+        group_prefill=o.group_prefill,
+        lanes=o.lanes,
+        wide_rows=o.wide_rows,
+        assignment=o.assignment,
+        selectors=o.selectors,
+        phase_offload=o.phase_offload,
+        share_experts=o.share_experts,
     )
-    sampler = Nucleus(o.shortlist) if o.shortlist else None
+    library = model.stages[-1].dev.lib if o.filter_candidates else None
+    sampler = Nucleus(o.shortlist, library) if o.shortlist else None
     app = Scheduler(
         o.slots, o.capacity, vocabulary, o.alias, o.reasoning_budget, sampler, o.join_ms
     )
@@ -164,7 +274,25 @@ def serve(o):
         threading.Thread(target=app.stop, daemon=True).start()
 
     try:
-        with model.context(o.slots, o.capacity, o.hot) as ctx:
+        with model.context(o.slots, o.capacity, o.hot, o.remember) as ctx:
+            outbox = Outbox() if o.overlap_io else None
+            if outbox is not None:
+                ctx.after_submit = outbox.flush
+            pipe = None
+            prompt_pipe = None
+            fixed = None
+            if o.prompt_window:
+                from prompt_graph import PromptGraph
+
+                fixed = PromptGraph(ctx, o.prompt_window)
+            if o.prompt_pipeline:
+                from prompt_pipe import PromptPipeline
+
+                prompt_pipe = PromptPipeline(ctx, o.chunk)
+            if o.pipeline:
+                from decode_pipe import DecodePipeline
+
+                pipe = DecodePipeline(ctx)
             for n in sorted({1, o.slots}):
                 prime(ctx, n)
             signal.signal(signal.SIGTERM, stop)
@@ -172,14 +300,21 @@ def serve(o):
             with listen(app, o.port, o.key_file):
                 print("ready", o.slots, o.capacity, memory(o.devices), flush=True)
                 while jobs := app.batch():
-                    tick(app, ctx, jobs, o.chunk)
+                    if pipe is None or not pipeline_tick(app, ctx, jobs, pipe, outbox):
+                        tick(
+                            app, ctx, jobs, o.chunk, o.coalesce_prefill, outbox, prompt_pipe, fixed
+                        )
                 if sampler:
                     print("nucleus", sampler.rows, "full sorts", sampler.fallbacks, flush=True)
+                    if sampler.filter:
+                        print(
+                            "covered", sampler.filter.hits, "of", sampler.filter.calls, flush=True
+                        )
     finally:
         model.close()
 
 
-if __name__ == "__main__":
+def parser():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("snapshot", type=Path)
     p.add_argument("archive", type=Path)
@@ -187,12 +322,23 @@ if __name__ == "__main__":
     p.add_argument("--port", type=int, required=True)
     p.add_argument("--key-file", type=Path, required=True)
     p.add_argument("--alias", default="mistral-5-nano")
-    p.add_argument("--devices", type=groups, default=[0])
+    p.add_argument("--devices", type=groups)
     p.add_argument("--cuts", type=groups)
     p.add_argument("--capacity", type=int, default=4096)
+    p.add_argument(
+        "--pipeline", action="store_true", help="interleave full decode groups across local stages"
+    )
+    p.add_argument(
+        "--overlap-io",
+        action="store_true",
+        help="overlap HTTP token delivery with the next decode step",
+    )
     p.add_argument("--slots", type=int, default=4)
     p.add_argument(
         "--join-ms", type=float, default=0, help="initial coalescing window in milliseconds"
+    )
+    p.add_argument(
+        "--filter-candidates", action="store_true", help="filter a proven prefix before full top-k"
     )
     p.add_argument(
         "--shortlist",
@@ -207,6 +353,16 @@ if __name__ == "__main__":
         help="optional cap on low-effort reasoning, -1 preserves model behavior",
     )
     p.add_argument("--hot", type=int)
+    p.add_argument(
+        "--precise-prefill",
+        action="store_true",
+        help="disable reduced-precision FP16 GEMM reductions",
+    )
+    p.add_argument(
+        "--remember",
+        action="store_true",
+        help="cache the last sparse selection in the hot window when it fits",
+    )
     p.add_argument(
         "--relay-router",
         action="store_true",
@@ -224,6 +380,22 @@ if __name__ == "__main__":
     p.add_argument("--cap", type=int, default=128)
     p.add_argument("--chunk", type=int, default=128)
     p.add_argument(
+        "--prompt-window",
+        type=int,
+        default=0,
+        help="capture a bounded fresh prefill graph per slot",
+    )
+    p.add_argument(
+        "--prompt-pipeline",
+        action="store_true",
+        help="overlap distinct prompts across model stages without padding",
+    )
+    p.add_argument(
+        "--coalesce-prefill",
+        action="store_true",
+        help="combine similarly sized adjacent prompts when no other job is decoding",
+    )
+    p.add_argument(
         "--trust-verified-files",
         action="store_true",
         help="only for an immutable previously authenticated snapshot and archive",
@@ -237,6 +409,20 @@ if __name__ == "__main__":
         "--cold-counts", type=groups, help="cold expert count per GPU across all its blocks"
     )
     p.add_argument("--mapped", action="store_true")
+    p.add_argument(
+        "--lanes",
+        action="store_true",
+        help="separate IQ2 scales and interleave signs with grid ids in full GPU banks",
+    )
+    p.add_argument(
+        "--group-prefill",
+        action="store_true",
+        help="reuse each resident expert row for up to four prefill jobs",
+    )
     p.add_argument("--relay", action="store_true")
     p.add_argument("--cores", type=groups, action="append")
-    serve(p.parse_args())
+    return options(p)
+
+
+if __name__ == "__main__":
+    serve(parser().parse_args())

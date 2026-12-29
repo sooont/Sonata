@@ -57,6 +57,8 @@ def stream(port, auth, barrier, start, ordinal, prompt, o, seed, delay):
         "temperature": 0 if o.fixed else 0.45,
         "seed": seed,
     }
+    if o.budget is not None:
+        data["reasoning_budget"] = o.budget
     if o.fixed:
         data.update(cache_prompt=False, ignore_eos=True)
     if o.pin:
@@ -121,6 +123,8 @@ def stream(port, auth, barrier, start, ordinal, prompt, o, seed, delay):
     )
     n = usage.get("completion_tokens")
     require(n == events[-1][1] and (not o.fixed or n == o.limit), "token count mismatch")
+    if o.budget is not None:
+        require(budget == o.budget, "reasoning budget not acknowledged")
     gaps = [1000 * (t - s) / (b - a) for (s, a), (t, b) in itertools.pairwise(events)]
     t0, n0 = events[0]
     last = events[-1][0]
@@ -155,7 +159,7 @@ def trial(o, auth, prompts, seed):
     require(not any(x.get("is_processing") for x in get(o.port, auth, "/slots")), "other traffic")
     start = []
     barrier = threading.Barrier(jobs + 1, action=lambda: start.append(time.perf_counter()))
-    delays = [0, 1.5, 3.5, 6.0] if o.kind == "stagger" else [0] * jobs
+    delays = o.delays or ([0, 1.5, 3.5, 6.0] if o.kind == "stagger" else [0] * jobs)
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
         fs = [
             pool.submit(stream, o.port, auth, barrier, start, i, p, o, seed + i, delays[i])
@@ -212,6 +216,14 @@ def main(o):
     )
     if o.result.exists():
         raise FileExistsError(o.result)
+    if o.delays is not None:
+        require(
+            len(o.delays) == o.clients
+            and min(o.delays) == 0
+            and all(math.isfinite(x) and 0 <= x <= 600 for x in o.delays),
+            "provide a nonnegative start delay per client, with at least one zero",
+        )
+    require(o.budget is None or -1 <= o.budget <= o.limit, "invalid reasoning budget")
     key = o.key_file
     require(not key.is_symlink() and key.is_file(), "invalid key path")
     if os.name == "posix":
@@ -231,6 +243,8 @@ def main(o):
         "limit": o.limit,
         "fixed": o.fixed,
         "pin": o.pin,
+        "delays": o.delays,
+        "requested_budget": o.budget,
         "runs": rows,
         "mean_e2e_tps": statistics.mean(r["aggregate_e2e"] for r in rows),
     }
@@ -246,7 +260,7 @@ if __name__ == "__main__":
     p.add_argument(
         "--questions",
         type=Path,
-        default=Path(__file__).resolve().parents[1] / "runtime/questions.json",
+        default=Path(__file__).resolve().parent / "data/prompts.json",
     )
     p.add_argument("--port", type=int, required=True)
     p.add_argument("--key-file", type=Path, required=True)
@@ -255,6 +269,10 @@ if __name__ == "__main__":
     p.add_argument("--limit", type=int, default=128)
     p.add_argument("--clients", type=int, default=4, choices=range(1, 5))
     p.add_argument("--runs", type=int, default=3)
+    p.add_argument(
+        "--budget", type=int, help="Sonata reasoning budget, -1 leaves thinking uncapped"
+    )
+    p.add_argument("--delays", type=float, nargs="+", help="per-client launch delays in seconds")
     p.add_argument("--fixed", action="store_true")
     p.add_argument("--pin", action="store_true")
     main(p.parse_args())

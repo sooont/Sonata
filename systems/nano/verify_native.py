@@ -158,6 +158,37 @@ def run(lib, idx):
             print("history", hot, start)
         finally:
             h.close()
+    # Include repeated indices, evictions, padding, interior slot views,
+    # prompt chunks that exceed the window and a reused request.
+    h = History(dev, 4, 3097, 2048)
+    try:
+        h.remember()
+        ref = rand(4, 3097, 512).half()
+        for base, n in [(0, 4), (1, 2)]:
+            hi = base + n
+            h.invalidate(base, hi)
+            ref[base:hi].neg_()
+            view = h.slots(base, n)
+            off = 0
+            for t in [1377, 1709, 1, 1, 1, 1, 1]:
+                pos = torch.full((n,), off, device=device, dtype=torch.int32)
+                rows = ref[base:hi, off : off + t].contiguous()
+                ids = torch.randint(-3, 3097, (n, 2048), device=device, dtype=torch.int32)
+                ids[:, :4] = torch.tensor([-1, 0, 0, 3097], device=device, dtype=torch.int32)
+                for repeat in range(2):
+                    got = view.run(pos, t, rows if not repeat else None, ids=ids)
+                    can = (ids >= 0) & (ids < off + t)
+                    expected = torch.gather(
+                        ref[base:hi], 1, ids.clamp(0, 3096).long().unsqueeze(-1).expand(-1, -1, 512)
+                    )
+                    expected[~can] = 0
+                    torch.testing.assert_close(got, expected, rtol=0, atol=0)
+                off += t
+                gathered = view.run(pos, t, width=off)
+                torch.testing.assert_close(gathered, ref[base:hi, :off], rtol=0, atol=0)
+        print("remember", off)
+    finally:
+        h.close()
     for k, n in [(768, 1024), (3072, 256), (4096, 128), (12288, 64)]:
         source = rand(n, k).bfloat16()
         source[0].zero_()

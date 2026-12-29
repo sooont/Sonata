@@ -63,6 +63,9 @@ class Stage:
         dense_bits=8,
         head_bits=None,
         relay_router=False,
+        selectors=None,
+        phase_offload=False,
+        share_experts=0,
     ):
         self.index = index
         self.dev = Device(library, index, cap, fused=fused, dense_bits=dense_bits)
@@ -71,6 +74,7 @@ class Stage:
         self.branch = torch.cuda.Stream(device=index) if asynchronous else None
         self.blocks = []
         self.head = None
+        self.boundaries = None
         self.team = None
         self.relay = None
         if peer is not None:
@@ -78,7 +82,7 @@ class Stage:
                 raise ValueError("relay requires asynchronous execution")
             with torch.cuda.device(peer):
                 remote = Device(library, peer, cap, fused=relay_router, dense_bits=dense_bits)
-            self.relay = Relay(self.side, remote, cap, relay_router)
+            self.relay = Relay(self.side, remote, cap, relay_router, share_experts)
         for desc in blocks:
             subset = placement.get(desc[0])
             if subset is not None and self.team is None and not mapped:
@@ -99,8 +103,9 @@ class Stage:
                 False,
                 subset,
                 self.relay,
+                (selectors or {}).get(desc[0]),
             )
-            if subset is not None and mapped:
+            if subset is not None and (mapped or phase_offload):
                 block.bank.map_cold(library)
             self.blocks.append(block)
             if len(self.blocks) % 5 == 0:
@@ -119,21 +124,33 @@ class Stage:
         torch.cuda.empty_cache()
 
     def close(self):
+        for layer in self.blocks:
+            layer.flow = None
         for dev in [self.dev, self.side]:
             dev.moe.close()
         if self.relay:
             self.relay.peer.moe.close()
 
-    def run(self, z, states, positions, width, output=True):
-        for block, state in zip(self.blocks, states, strict=True):
+    def run(self, z, states, positions, width, output=True, lengths=None):
+        events = self.boundaries if z.shape[1] == 1 else None
+        if events:
+            events[0].record()
+        for i, (block, state) in enumerate(zip(self.blocks, states, strict=True)):
             z = block(z, state, positions, width, self.branch)
+            if events:
+                events[i + 1].record()
         if self.head is not None and output:
+            if lengths is not None:
+                idx = (lengths.long() - 1)[:, None, None, None]
+                z = z.gather(1, idx.expand(-1, 1, z.size(2), z.size(3)))
             z = self.head(read_streams(z[:, -1:], self.read, self.norm)).squeeze(1)
+            if events:
+                events[-1].record()
         return z
 
 
 class StageState:
-    def __init__(self, stage, b, capacity, hot):
+    def __init__(self, stage, b, capacity, hot, remember=False):
         self.stage = stage
         self.b = b
         self.capacity = capacity
@@ -144,6 +161,8 @@ class StageState:
             try:
                 for layer in stage.blocks:
                     self.cache.append(layer.state(b, capacity, hot))
+                    if remember and isinstance(self.cache[-1][0], History):
+                        self.cache[-1][0].remember()
                 self.pos = torch.zeros(b, dtype=torch.int32, device=stage.dev.device)
             except BaseException:
                 self.close()
@@ -159,12 +178,14 @@ class StageState:
     def reset(self, start=0, stop=None):
         with torch.cuda.device(self.stage.index):
             for a, b in self.cache:
-                if not isinstance(a, History):
+                if isinstance(a, History):
+                    a.invalidate(start, stop)
+                else:
                     a[start:stop].zero_()
                     b[start:stop].zero_()
             self.pos[start:stop].zero_()
 
-    def forward(self, z, width, capture=False, output=True, start=0):
+    def forward(self, z, width, capture=False, output=True, start=0, lengths=None):
         s = self.stage
         n, t = z.shape[:2]
         if (
@@ -197,10 +218,24 @@ class StageState:
             s.compute.wait_stream(prior)
             with torch.cuda.stream(s.compute):
                 if not capture or n not in self.ready:
-                    y = s.run(z, states, positions, width, output)
+                    counts = None
+                    if lengths is not None:
+                        counts = torch.tensor(lengths, device=z.device, dtype=torch.int32)
+                        pad = (torch.arange(t, device=z.device)[None, :] >= counts[:, None])[
+                            :, :, None
+                        ]
+                        tail = (
+                            counts.long()[:, None, None]
+                            + torch.arange(3, device=z.device)[None, :, None]
+                        )
+                        states = [
+                            (a, b) if isinstance(a, History) else (a, b, (pad, tail))
+                            for a, b in states
+                        ]
+                    y = s.run(z, states, positions, width, output, counts)
                     if t == 1 and output:
                         self.ready.add(n)
-                    positions.add_(t)
+                    positions.add_(t if counts is None else counts)
                 else:
                     if key not in self.graphs:
                         buf = torch.empty_like(z, memory_format=torch.contiguous_format)
@@ -239,10 +274,36 @@ class Model:
         dense_bits=8,
         head_bits=None,
         relay_router=False,
+        group_prefill=False,
+        lanes=False,
+        wide_rows=False,
+        assignment=None,
+        selectors=None,
+        phase_offload=False,
+        share_experts=0,
     ):
         started = time.perf_counter()
+        if share_experts and (
+            not relay
+            or relay_router
+            or not asynchronous
+            or placement
+            or not assignment
+            or any(m != "late" for _, m in assignment.values())
+        ):
+            raise ValueError("shards need a resident late relay on every stage")
         if relay_router and (not fused or not relay):
             raise ValueError("the remote router requires --fused and --relay")
+        if assignment is not None:
+            if set(assignment) != set(devices) or {i for i, _ in assignment.values()} != set(
+                devices
+            ):
+                raise ValueError("one bank assignment per stage and per worker required")
+            for owner, (worker, mode) in assignment.items():
+                if mode not in (("serial", "local") if owner == worker else ("early", "late")):
+                    raise ValueError("inconsistent assignment")
+                if mode == "early" and not fused:
+                    raise ValueError("early routing requires fused operators")
         self.devices = devices
         self.cap = cap
         self.stages = []
@@ -264,6 +325,11 @@ class Model:
         try:
             for offset, (gpu, a, b) in enumerate(layout(len(specs), devices, cuts)):
                 peer = devices[(offset + 1) % len(devices)] if relay else None
+                parallel, move_router = asynchronous, relay_router
+                if assignment is not None:
+                    worker, mode = assignment[gpu]
+                    peer = None if worker == gpu else worker
+                    parallel, move_router = mode != "serial", mode == "early"
                 with torch.cuda.device(gpu):
                     self.stages.append(
                         Stage(
@@ -274,17 +340,40 @@ class Model:
                             specs[a:b],
                             cap,
                             placement,
-                            cores.get(peer if relay else gpu),
-                            asynchronous,
+                            cores.get(gpu if peer is None else peer),
+                            parallel,
                             b == len(specs),
                             mapped,
                             peer,
                             fused,
                             dense_bits,
                             head_bits,
-                            relay_router,
+                            move_router,
+                            selectors,
+                            phase_offload,
+                            share_experts,
                         )
                     )
+                    stage = self.stages[-1]
+                    if assignment is not None:
+                        from stream_queue import bind
+
+                        for layer in stage.blocks:
+                            if layer.routed:
+                                layer.flow = bind(layer, stage.compute, stage.branch)
+                    target = (
+                        stage.relay.peer if stage.relay else (stage.side if parallel else stage.dev)
+                    )
+                    target.moe.group_prefill = group_prefill
+                    target.moe.wide_rows = wide_rows
+                    if lanes:
+                        for layer in stage.blocks:
+                            if layer.routed and (layer.bank.table is None or layer.bank.shard):
+                                layer.bank.repack_lanes(library)
+                                if layer.home is not None:
+                                    layer.home.repack_lanes(library)
+                        torch.cuda.synchronize(target.device)
+                        torch.cuda.empty_cache()
                     if progress:
                         progress(
                             "stage",
@@ -309,12 +398,14 @@ class Model:
                 if layer.routed:
                     layer.recorder = callback
 
-    def context(self, b, capacity, hot=None):
-        return Context(self, b, capacity, hot)
+    def context(self, b, capacity, hot=None, remember=False):
+        return Context(self, b, capacity, hot, remember)
 
 
 class Context:
-    def __init__(self, model, b, capacity, hot):
+    def __init__(self, model, b, capacity, hot, remember=False):
+        if remember and (hot is None or hot < 1):
+            raise ValueError("selection caching requires --hot")
         if not 1 <= b <= min(model.cap, 256) or not 1 <= capacity <= 2**20 or b * capacity > 2**24:
             raise ValueError("bad request dimensions")
         self.model = model
@@ -323,10 +414,12 @@ class Context:
         self.b = b
         self.capacity = capacity
         self.lengths = [0] * b
+        self.after_submit = None
+        self.ragged_limit = min(capacity, hot or capacity, 2048)
         self.parts = []
         try:
             for s in model.stages:
-                self.parts.append(StageState(s, b, capacity, hot))
+                self.parts.append(StageState(s, b, capacity, hot, remember))
         except BaseException:
             self.close()
             raise
@@ -350,7 +443,13 @@ class Context:
             s.reset(i, j)
         self.lengths[i:j] = [0] * (j - i)
 
-    def run(self, ids, capture=False, width=None, output=True, start=0):
+    def run(self, ids, capture=False, width=None, output=True, start=0, lengths=None):
+        """Optionally batch right-padded, fresh prompts in an initial window.
+
+        The padded suffix is always in the causal future. The initial window
+        cannot wrap a K/V ring or take the sparse retrieval path. Each real
+        append replaces its row before it becomes visible.
+        """
         if (
             not self.parts
             or ids.device.type != "cpu"
@@ -363,7 +462,22 @@ class Context:
         ):
             raise ValueError("invalid CPU token matrix")
         stop = start + ids.shape[0]
-        ends = [a + ids.shape[1] for a in self.lengths[start:stop]]
+        if lengths is not None:
+            if (
+                capture
+                or not output
+                or ids.shape[1] < 2
+                or ids.shape[1] > self.ragged_limit
+                or any(self.lengths[start:stop])
+                or len(lengths) != len(ids)
+                or any(type(v) is not int or not 1 <= v <= ids.shape[1] for v in lengths)
+                or max(lengths) != ids.shape[1]
+                or (width is not None and width != ids.shape[1])
+            ):
+                raise ValueError("ragged prefill requires a fresh contiguous nonsparse window")
+            ends = list(lengths)
+        else:
+            ends = [a + ids.shape[1] for a in self.lengths[start:stop]]
         width = max(ends) if width is None else width
         if max(ends) > width or width > self.capacity:
             raise ValueError("context too small")
@@ -375,7 +489,9 @@ class Context:
         z = z.unsqueeze(2).expand(-1, -1, 3, -1).contiguous()
         for part in self.parts:
             z = z.to(part.stage.dev.device)
-            z = part.forward(z, width, capture, output, start)
+            z = part.forward(z, width, capture, output, start, lengths)
+            if capture and self.after_submit and part is self.parts[0]:
+                self.after_submit()
         self.lengths[start:stop] = ends
         return z
 
@@ -446,7 +562,7 @@ def placement(profile, keep):
     }
 
 
-def budget_placement(profile, devices, cuts, budgets, relay=False):
+def budget_placement(profile, devices, cuts, budgets, relay=False, targets=None):
     """Minimize total observed misses for fixed counts of equal-sized cold experts.
 
     The budget order is the physical device order. In relay mode the first
@@ -456,12 +572,15 @@ def budget_placement(profile, devices, cuts, budgets, relay=False):
     """
     spans = layout(40, devices, cuts)
     require(len(budgets) == len(spans), "provide one cold count per device")
+    if targets is not None and sorted(targets) != sorted(devices):
+        raise ValueError("target order must be a permutation of device ordinals")
     counts = counts_by_block(profile)
     require(all(0 <= k < 40 for k in counts), "bad block id")
     require(len({int(a.sum()) for a in counts.values()}) == 1, "inconsistent calibration lengths")
     out = {}
     for i, (_, start, stop) in enumerate(spans):
-        limit = budgets[(i + int(relay)) % len(spans)]
+        index = (i + int(relay)) % len(spans) if targets is None else devices.index(targets[i])
+        limit = budgets[index]
         layers = sorted(k for k in counts if start <= k < stop)
         if type(limit) is not int or not 0 <= limit <= 511 * len(layers):
             raise ValueError("impossible per-device cold count")
@@ -491,10 +610,10 @@ def budget_placement(profile, devices, cuts, budgets, relay=False):
     return out
 
 
-def plan_profile(snapshot, counts, keep, devices, cuts, budgets, relay):
+def plan_profile(snapshot, counts, keep, devices, cuts, budgets, relay, targets=None):
     p = json.loads((Path(snapshot) / "params.json").read_text(encoding="utf-8"))
     expected = {i for i, _, name in pattern(p["hybrid_layer_pattern"]) if name.endswith("E")}
     require(len(counts) == 28 and {int(k) for k in counts} == expected, "incomplete profile")
     if budgets is None:
         return placement(counts, keep if keep is not None else 496)
-    return budget_placement(counts, devices, cuts, budgets, relay)
+    return budget_placement(counts, devices, cuts, budgets, relay, targets)

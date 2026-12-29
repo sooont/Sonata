@@ -288,3 +288,33 @@ extern "C" int pr_select10(const float *prob, const float *bias, int *ids, float
 }
 #undef STATUS
 #undef BOUNDED
+
+// For exact nucleus sampling, filter the already normalized FP32 distribution.
+// On overflow or insufficient mass the caller uses the original selection path.
+namespace {
+__global__ void candidates(const float *prob, unsigned *out, int columns, int capacity,
+                           float limit) {
+    const int row = blockIdx.y;
+    const int col = blockIdx.x * blockDim.x + threadIdx.x;
+    if (col >= columns)
+        return;
+    const float p = prob[row * columns + col];
+    if (!(p >= limit))
+        return;
+    unsigned *dst = out + row * (1 + 2 * capacity);
+    const unsigned index = atomicAdd(dst, 1u);
+    if (index < unsigned(capacity)) {
+        dst[1 + index] = __float_as_uint(p);
+        dst[1 + capacity + index] = col;
+    }
+}
+} // namespace
+
+extern "C" int pr_candidates(const float *p, unsigned *out, int rows, int columns, int capacity,
+                             float limit, cudaStream_t stream) {
+    if (!p || !out || rows <= 0 || rows > 16 || columns <= 0 || columns > (1 << 24)
+            || capacity <= 0 || capacity > 4096 || !(limit > 0.f && limit < 1.f))
+        return -1;
+    candidates<<<dim3((columns + 255) / 256, rows), 256, 0, stream>>>(p, out, columns, capacity, limit);
+    return int(cudaGetLastError());
+}

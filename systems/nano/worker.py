@@ -160,7 +160,7 @@ class Request:
         except queue.Full:
             self.canceled.set()
 
-    def accept(self, token, now):
+    def accept(self, token, now, defer_to=None):
         self.generated += 1
         if self.chat:
             if (
@@ -185,7 +185,11 @@ class Request:
             end = "stop"
         elif self.generated >= self.limit:
             end = "length"
-        self.send((token, self.generated, end, now, self.first))
+        item = (token, self.generated, end, now, self.first)
+        if defer_to is not None and end is None and self.generated > 1:
+            defer_to.append((self, item))
+        else:
+            self.send(item)
         return end is not None
 
 

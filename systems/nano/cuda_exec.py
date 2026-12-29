@@ -19,10 +19,14 @@ class CUDAExperts:
         self.lib.pr_expert_scratch.argtypes = [I, I]
         self.lib.pr_expert_forward.restype = I
         self.lib.pr_expert_forward.argtypes = [P] * 8 + [ct.c_size_t] + [I] * 4 + [P] * 5
+        self.lib.pr_expert_merge.restype = I
+        self.lib.pr_expert_merge.argtypes = [P] * 6 + [I, I, P]
         self.device = torch.device(device)
         if self.device.type != "cuda" or self.device.index is None:
             raise ValueError("provide a CUDA device with an index")
         self.approximate = bool(approximate)
+        self.group_prefill = False
+        self.wide_rows = False
         self.pool = None
         self.staging = None
         self.capacity = max_tokens
@@ -30,6 +34,38 @@ class CUDAExperts:
         if not n or not 1 <= max_tokens <= 4096:
             raise ValueError("invalid token capacity")
         self.scratch = torch.empty(n, device=self.device, dtype=torch.uint8)
+
+    def merge(self, home, other, ids, table, coef):
+        n, top = ids.shape
+        if not (
+            home.shape == other.shape == (n, top, 768)
+            and table.shape == (512,)
+            and coef.shape == ids.shape
+            and 1 <= top <= 10
+            and 1 <= n <= self.capacity
+        ):
+            raise ValueError("invalid home and remote projections")
+        args = (home, other, ids, table, coef)
+        if any(
+            t.device != self.device or t.dtype != d or not t.is_contiguous()
+            for t, d in zip(
+                args,
+                (torch.float32, torch.float32, torch.int32, torch.int32, torch.float32),
+                strict=True,
+            )
+        ):
+            raise ValueError("incorrect projected values or map")
+        out = home.new_empty((n, 768))
+        rc = self.lib.pr_expert_merge(
+            *(t.data_ptr() for t in args),
+            out.data_ptr(),
+            n,
+            top,
+            torch.cuda.current_stream(self.device).cuda_stream,
+        )
+        if rc:
+            raise RuntimeError(f"expert merge failed ({rc})")
+        return out
 
     def enable_cpu(self, threads, cpus=None):
         if self.pool is not None:
@@ -59,18 +95,19 @@ class CUDAExperts:
             for t, d in ((x, torch.float32), (ids, torch.int32), (coefficients, torch.float32))
         ):
             raise ValueError("wrong device, dtype or strides")
-        y = torch.empty_like(x) if out is None else out
-        if (
-            y.shape != x.shape
-            or y.dtype != x.dtype
-            or y.device != x.device
-            or not y.is_contiguous()
-        ):
+        if bank.lanes and not self.approximate:
+            raise ValueError("lane layout requires int8 activations")
+        shape = (n, ids.shape[1], 768) if bank.shard else x.shape
+        y = x.new_empty(shape) if out is None else out
+        if y.shape != shape or y.dtype != x.dtype or y.device != x.device or not y.is_contiguous():
             raise ValueError("invalid output storage")
         with torch.cuda.device(self.device):
             plan = None
             remote = (None, None, None)
-            if bank.pinned:
+            if bank.shard:
+                if self.pool or bank.pinned or bank.table is None or not self.approximate:
+                    raise ValueError("a shard must be a partial resident IQ2 bank")
+            elif bank.pinned and (self.pool is None or n <= 4):
                 if n > 4:
                     for i in range(0, n, 4):
                         y[i : i + 4].copy_(
@@ -101,7 +138,15 @@ class CUDAExperts:
                 n,
                 ids.size(1),
                 bank.up.size(0),
-                int(self.approximate),
+                int(self.approximate)
+                | (2 if self.approximate and self.group_prefill else 0)
+                | (4 if bank.lanes else 0)
+                | (8 if bank.shard else 0)
+                | (
+                    16
+                    if self.wide_rows and bank.lanes and bank.table is None and ids.size(1) == 10
+                    else 0
+                ),
                 torch.cuda.current_stream(self.device).cuda_stream,
                 plan,
                 *remote,
@@ -115,6 +160,8 @@ class Bank:
     def __init__(self, folder, layer, device, subset=None, check=True):
         self.device = torch.device(device)
         self.host = []
+        self.lanes = False
+        self.shard = False
         self.pinned = []
         self.aliases = []
         self.table = None
@@ -149,6 +196,34 @@ class Bank:
                 data = np.asarray(source)[subset]
             weights.append(torch.from_numpy(data).to(self.device))
         self.up, self.down = weights
+
+    def repack_lanes(self, library):
+        """Reorder complete GPU banks, keeping the archive and host views unchanged."""
+        if (self.table is not None and not self.shard) or self.lanes or self.device.type != "cuda":
+            raise ValueError("expected a resident bank in archive order")
+        lib = ct.CDLL(str(Path(library).resolve()))
+        lib.pr_expert_lanes.argtypes = [P, P, I, P]
+        lib.pr_expert_lanes.restype = I
+        with torch.cuda.device(self.device):
+            stream = torch.cuda.current_stream(self.device)
+            for a in ("up", "down"):
+                src = getattr(self, a)
+                if (
+                    not src.is_contiguous()
+                    or src.dtype != torch.uint8
+                    or not 1 <= src.shape[0] <= 512
+                    or src.numel() != src.shape[0] * 811008
+                    or src.device != self.device
+                ):
+                    raise ValueError("unexpected expert dimensions")
+                dst = torch.empty_like(src)
+                rc = lib.pr_expert_lanes(
+                    src.data_ptr(), dst.data_ptr(), src.shape[0], stream.cuda_stream
+                )
+                if rc:
+                    raise RuntimeError(f"expert repacking failed ({rc})")
+                setattr(self, a, dst)
+        self.lanes = True
 
     def map_cold(self, library):
         if self.table is None or self.pinned or self.up.shape[0] >= 512:

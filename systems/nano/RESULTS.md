@@ -1,5 +1,7 @@
 # Mistral 5 Nano Preview measurements
 
+For the updated scheduler and the comparison with Strata and Basalt-Ada, see [four simultaneous conversations](COMPARISON.md). The earlier measurements below preserve a controlled comparison against llama.cpp.
+
 These are single-machine results from the native text worker. [Four-client records](data/runs.json) contain per-trial timings and counts. [Numeric evaluations](data/numeric.json) contain scores by public question index. [Reproduction instructions](README.md#matching-w4-weights-across-engines) cover the fast worker, GGUF export and stock control.
 
 ## Same fitted weights, different runtimes

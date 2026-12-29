@@ -32,7 +32,11 @@ __global__ void quant(const float *x, int8_t *q, float *scales, int count) {
         scales[i / 32] = scale;
 }
 
-__device__ int signed_grid(uint32_t data, uint32_t mask) { return int(__vsub4(data ^ mask, mask)); }
+__device__ int signed_grid(uint32_t data, uint32_t mask) {
+    // All byte magnitudes in the pinned grid are 8, 25 or 43.
+    // A negative byte is (~m)+1, which cannot carry into its neighbor.
+    return int((data ^ mask) + (mask & 0x01010101u));
+}
 
 // A mapped expert has 811008 bytes in each projection. Coalesce reads
 // across 128-byte boundaries before running the normal GPU kernel.
@@ -52,7 +56,155 @@ __global__ void stage_cold(const uint4 *cold, uint4 *cache, const int *ids, cons
         dst[j] = src[j];
 }
 
-template <int K, int N, bool up, bool int8_mode>
+// A 256-value block holds d and 32 16-bit words. For a resident
+// bank, separate d so each payload is exactly 64 consecutive bytes.
+// Each lane gets eight grid bits, seven sign bits and one of the four
+// multiplier bits. Ballot restores the eight 4-bit multipliers.
+constexpr int per_expert = 4096 * 768 / 256;
+__global__ void transpose_iq2(const uint16_t *src, uint16_t *dst, int groups) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    int id = i / 32, lane = i & 31;
+    if (id >= groups)
+        return;
+    const uint16_t *p = src + id * 33;
+    unsigned word = p[1 + lane];
+    unsigned pair = __shfl_sync(active, word, (lane & 3) / 2, 4);
+    unsigned tags = __shfl_sync(active, word, 2, 4) | (__shfl_sync(active, word, 3, 4) << 16);
+    unsigned grid = (pair >> (8 * (lane & 1))) & 255;
+    unsigned sign = (tags >> (7 * (lane & 3))) & 127;
+    unsigned factor = (tags >> (28 + (lane & 3))) & 1;
+    dst[i] = grid | (sign << 8) | (factor << 15);
+    if (lane == 0)
+        dst[groups * 32 + id] = p[0];
+}
+
+template <bool lanes>
+__device__ __forceinline__ void decode_iq2(const uint16_t *weights, int tile, int groups, int lane,
+                                           int &lo, int &hi, float &g) {
+    unsigned id, pattern, factor;
+    float d;
+    if constexpr (lanes) {
+        const unsigned word = weights[tile * 32 + lane];
+        d = __half2float(__ushort_as_half(weights[groups * 32 + tile]));
+        id = word & 255;
+        pattern = (word >> 8) & 127;
+        factor = (__ballot_sync(active, word & 32768) >> (lane & ~3)) & 15;
+    } else {
+        const uint16_t *p = weights + tile * 33;
+        d = __half2float(__ushort_as_half(p[0]));
+        const unsigned word = p[1 + lane];
+        const unsigned code = __shfl_sync(active, word, (lane & 3) / 2, 4);
+        const unsigned tags =
+            __shfl_sync(active, word, 2, 4) | (__shfl_sync(active, word, 3, 4) << 16);
+        id = (code >> (8 * (lane & 1))) & 255;
+        pattern = (tags >> (7 * (lane & 3))) & 127;
+        factor = tags >> 28;
+    }
+    const uint64_t mags = iq2xxs_grid[id];
+    const uint64_t sign = ksigns64[pattern];
+    lo = signed_grid(uint32_t(mags), uint32_t(sign));
+    hi = signed_grid(uint32_t(mags >> 32), uint32_t(sign >> 32));
+    g = d * (float(factor * 2 + 1) * 0.125f);
+}
+
+// Prefill uses one block to bin token/route pairs by expert. The bins
+// and up to four source positions per group never leave the device.
+// Each dot product is accumulated in the decode order. Entries are
+// written to their original job index before the weighted reduction.
+struct Packet {
+    int expert, jobs[4];
+};
+
+__global__ void pack_jobs(const int *ids, int jobs, Packet *packets) {
+    __shared__ int count[513], base[513], cursor[513];
+    const int lane = threadIdx.x;
+    for (int i = lane; i < 513; i += blockDim.x) {
+        count[i] = 0;
+        cursor[i] = 0;
+    }
+    __syncthreads();
+    for (int j = lane; j < jobs; j += blockDim.x) {
+        int id = ids[j];
+        atomicAdd(&count[unsigned(id) < 512 ? id : 512], 1);
+    }
+    __syncthreads();
+    if (lane == 0) {
+        int blocks = 0;
+        for (int i = 0; i < 513; i++) {
+            base[i] = blocks;
+            blocks += (count[i] + 3) / 4;
+        }
+        packets[0].expert = blocks;
+    }
+    __syncthreads();
+    for (int j = lane; j < jobs; j += blockDim.x) {
+        int id = ids[j];
+        id = unsigned(id) < 512 ? id : 512;
+        const int i = atomicAdd(&cursor[id], 1);
+        Packet &slot = packets[1 + base[id] + i / 4];
+        slot.jobs[i % 4] = j;
+        if (!(i % 4)) {
+            slot.expert = id;
+            for (int k = count[id] - i; k < 4; k++)
+                slot.jobs[k] = -1;
+        }
+    }
+}
+
+template <int K, int N, bool up, bool lanes>
+__global__ void packed_rows(const uint16_t *weights, const int8_t *q, const float *scales,
+                            const Packet *packets, float *result, int top, int capacity) {
+    const int idx = (blockIdx.x * blockDim.x + threadIdx.x) / 32;
+    const int packet = idx / N, row = idx % N, lane = threadIdx.x & 31;
+    if (packet >= packets[0].expert)
+        return;
+    const Packet &p = packets[1 + packet];
+    const int which = p.expert;
+    if (unsigned(which) >= unsigned(capacity)) {
+        if (lane == 0) {
+#pragma unroll
+            for (int j = 0; j < 4; ++j)
+                if (p.jobs[j] >= 0)
+                    result[p.jobs[j] * N + row] = 0.f;
+        }
+        return;
+    }
+    const int tile = (which * N + row) * (K / 256);
+    int offsets[4];
+    float sum[4] = {};
+#pragma unroll
+    for (int j = 0; j < 4; ++j) {
+        const int job = p.jobs[j];
+        offsets[j] = job < 0 ? -1 : (up ? job / top : job) * K + lane * 8;
+    }
+#pragma unroll 2
+    for (int block = 0; block < K / 256; ++block) {
+        int lo, hi;
+        float g;
+        decode_iq2<lanes>(weights, tile + block, capacity * per_expert, lane, lo, hi, g);
+#pragma unroll
+        for (int j = 0; j < 4; ++j) {
+            if (offsets[j] >= 0) {
+                const int offset = offsets[j] + block * 256;
+                const int2 a = *reinterpret_cast<const int2 *>(q + offset);
+                int dot = __dp4a(hi, a.y, __dp4a(lo, a.x, 0));
+                sum[j] += g * scales[offset / 32] * float(dot);
+            }
+        }
+    }
+#pragma unroll
+    for (int j = 0; j < 4; ++j) {
+        if (offsets[j] < 0)
+            continue;
+#pragma unroll
+        for (int step = 16; step; step >>= 1)
+            sum[j] += __shfl_down_sync(active, sum[j], step);
+        if (!lane)
+            result[p.jobs[j] * N + row] = sum[j];
+    }
+}
+
+template <int K, int N, bool up, bool int8_mode, bool lanes>
 __global__ void expert_rows(const uint16_t *weights, const float *x, const int8_t *q,
                             const float *scales, const int *ids, const int *map, float *result,
                             int top, int jobs, int capacity, const uint16_t *remote) {
@@ -78,25 +230,14 @@ __global__ void expert_rows(const uint16_t *weights, const float *x, const int8_
         return;
     }
     const int src = (up ? job / top : job) * K;
-    const uint16_t *tile = weights + (size_t(which) * N + row) * (K / 256 * 33);
+    const int tile = (which * N + row) * (K / 256);
     float sum = 0.f;
 #pragma unroll 4
     for (int block = 0; block < K / 256; ++block) {
-        const uint16_t *p = tile + 33 * block;
-        // All lanes together load the 64 payload bytes; one quartet
-        // represents a group of 32 weights. d is a warp-uniform load.
-        const float d = __half2float(__ushort_as_half(p[0]));
-        const unsigned word = p[1 + lane];
-        const unsigned code = __shfl_sync(active, word, (lane & 3) / 2, 4);
-        const unsigned tags =
-            __shfl_sync(active, word, 2, 4) | (__shfl_sync(active, word, 3, 4) << 16);
-        const int id = (code >> (8 * (lane & 1))) & 255;
-        const int pattern = (tags >> (7 * (lane & 3))) & 127;
-        const uint64_t mags = iq2xxs_grid[id];
-        const uint64_t sign = ksigns64[pattern];
-        const int lo = signed_grid(uint32_t(mags), uint32_t(sign));
-        const int hi = signed_grid(uint32_t(mags >> 32), uint32_t(sign >> 32));
-        const float g = d * (float((tags >> 28) * 2 + 1) * 0.125f);
+
+        int lo, hi;
+        float g;
+        decode_iq2<lanes>(weights, tile + block, capacity * per_expert, lane, lo, hi, g);
         const int offset = src + block * 256 + 8 * lane;
         if (int8_mode) {
             const int2 a = *reinterpret_cast<const int2 *>(q + offset);
@@ -120,6 +261,52 @@ __global__ void expert_rows(const uint16_t *weights, const float *x, const int8_
         result[index] = sum;
 }
 
+// The next four rows use the same quantized input. Keep four independent
+// accumulators in each lane, preserving the dot and warp reduction order.
+// Only a complete, resident, interleaved bank can take this path.
+template <int K, int N, bool up>
+__global__ void wide_rows(const uint16_t *__restrict__ weights, const int2 *__restrict__ q,
+                          const float *__restrict__ scales, const int *__restrict__ ids,
+                          float *__restrict__ result) {
+    constexpr int blocks = K / 256;
+    constexpr int rows = 4;
+    static_assert(N % rows == 0 && K % 256 == 0);
+    const int lane = threadIdx.x & 31;
+    const int row = (blockIdx.x * blockDim.x + threadIdx.x) / 32 * rows;
+    const int job = row / N;
+    const unsigned id = ids[job];
+    if (id >= 512) {
+        if (!lane)
+            for (int j = 0; j < rows; ++j)
+                result[row + j] = 0.f;
+        return;
+    }
+    const int first = (id * N + row % N) * blocks;
+    const int x = (up ? job / 10 : job) * (K / 8) + lane;
+    float sum[rows] = {};
+#pragma unroll 4
+    for (int b = 0; b < blocks; ++b) {
+        const int2 a = q[x + b * 32];
+        const float scale = scales[x / 4 + b * 8];
+#pragma unroll
+        for (int j = 0; j < rows; ++j) {
+            int lo, hi;
+            float g;
+            decode_iq2<true>(weights, first + j * blocks + b, 512 * per_expert, lane, lo, hi, g);
+            int dot = __dp4a(hi, a.y, __dp4a(lo, a.x, 0));
+            sum[j] += (g * scale) * float(dot);
+        }
+    }
+#pragma unroll
+    for (int j = 0; j < rows; ++j) {
+#pragma unroll
+        for (int step = 16; step; step >>= 1)
+            sum[j] += __shfl_down_sync(active, sum[j], step);
+        if (!lane)
+            result[row + j] = sum[j];
+    }
+}
+
 __global__ void combine(const float *projected, const float *coefficients, int top, int count,
                         float *out, const float *cold, const int *ids, const int *map) {
     const int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -134,11 +321,11 @@ __global__ void combine(const float *projected, const float *coefficients, int t
     out[i] = v;
 }
 
-template <bool int8_mode>
+template <bool int8_mode, bool lanes>
 int run(const uint16_t *up, const uint16_t *down, const float *x, const int *ids,
         const float *factors, const int *map, float *out, float *scratch, int count, int top,
         int capacity, cudaStream_t stream, void *plan, const uint16_t *cold_up,
-        const uint16_t *cold_down, uint16_t *staging) {
+        const uint16_t *cold_down, uint16_t *staging, bool grouped, bool partial, bool wide) {
     float *cold = nullptr;
     if (plan) {
         int status = pr_cpu_begin(plan, x, ids, count, top, stream, &cold);
@@ -147,31 +334,51 @@ int run(const uint16_t *up, const uint16_t *down, const float *x, const int *ids
     }
     const int jobs = count * top;
     float *hidden = scratch;
-    float *projected = hidden + jobs * 4096;
-    float *scales = projected + jobs * 768;
+    float *projected = partial ? out : hidden + jobs * 4096;
+    float *scales = hidden + jobs * (4096 + 768);
     int8_t *q = reinterpret_cast<int8_t *>(scales + jobs * 128);
     if (int8_mode)
         quant<false><<<count * 3, 256, 0, stream>>>(x, q, scales, count * 768);
+    // The extra packet storage is beyond the largest Q8 activation buffer.
+    Packet *packets = reinterpret_cast<Packet *>(q + jobs * 4096);
+    const int capacity_groups = jobs <= 513 ? jobs : 513 + (jobs - 513) / 4;
+    if (grouped)
+        pack_jobs<<<1, 512, 0, stream>>>(ids, jobs, packets);
     if (cold_up)
         stage_cold<<<dim3(80, jobs), 256, 0, stream>>>(reinterpret_cast<const uint4 *>(cold_up),
                                                        reinterpret_cast<uint4 *>(staging), ids, map,
                                                        capacity);
-    expert_rows<768, 4096, true, int8_mode><<<jobs * 512, 256, 0, stream>>>(
-        up, x, q, scales, ids, map, hidden, top, jobs, capacity, staging);
+    if (grouped)
+        packed_rows<768, 4096, true, lanes><<<capacity_groups * 512, 256, 0, stream>>>(
+            up, q, scales, packets, hidden, top, capacity);
+    else if (wide)
+        wide_rows<768, 4096, true><<<jobs * 512, 64, 0, stream>>>(
+            up, reinterpret_cast<const int2 *>(q), scales, ids, hidden);
+    else
+        expert_rows<768, 4096, true, int8_mode, lanes><<<jobs * 512, 256, 0, stream>>>(
+            up, x, q, scales, ids, map, hidden, top, jobs, capacity, staging);
     if (int8_mode)
         quant<true><<<jobs * 16, 256, 0, stream>>>(hidden, q, scales, jobs * 4096);
     if (cold_down)
         stage_cold<<<dim3(80, jobs), 256, 0, stream>>>(reinterpret_cast<const uint4 *>(cold_down),
                                                        reinterpret_cast<uint4 *>(staging), ids, map,
                                                        capacity);
-    expert_rows<4096, 768, false, int8_mode><<<jobs * 96, 256, 0, stream>>>(
-        down, hidden, q, scales, ids, map, projected, top, jobs, capacity, staging);
+    if (grouped)
+        packed_rows<4096, 768, false, lanes><<<capacity_groups * 96, 256, 0, stream>>>(
+            down, q, scales, packets, projected, top, capacity);
+    else if (wide && count >= 4)
+        wide_rows<4096, 768, false><<<jobs * 48, 128, 0, stream>>>(
+            down, reinterpret_cast<const int2 *>(q), scales, ids, projected);
+    else
+        expert_rows<4096, 768, false, int8_mode, lanes><<<jobs * 96, 256, 0, stream>>>(
+            down, hidden, q, scales, ids, map, projected, top, jobs, capacity, staging);
     if (plan) {
         int status = pr_cpu_join(plan, stream);
         if (status)
             return status;
     }
-    combine<<<count * 3, 256, 0, stream>>>(projected, factors, top, count, out, cold, ids, map);
+    if (!partial)
+        combine<<<count * 3, 256, 0, stream>>>(projected, factors, top, count, out, cold, ids, map);
     return int(cudaGetLastError());
 }
 } // namespace
@@ -179,7 +386,7 @@ int run(const uint16_t *up, const uint16_t *down, const float *x, const int *ids
 extern "C" size_t pr_expert_scratch(int count, int top) {
     if (count <= 0 || count > 4096 || top <= 0 || top > 10)
         return 0;
-    return size_t(count) * top * (4 * (4096 + 768 + 128) + 4096);
+    return size_t(count) * top * (4 * (4096 + 768 + 128) + 4096 + sizeof(Packet)) + sizeof(Packet);
 }
 
 extern "C" int pr_expert_forward(const uint16_t *up, const uint16_t *down, const float *x,
@@ -189,15 +396,35 @@ extern "C" int pr_expert_forward(const uint16_t *up, const uint16_t *down, const
                                  const uint16_t *cold_up, const uint16_t *cold_down,
                                  uint16_t *staging) {
     const size_t n = pr_expert_scratch(count, top);
+    const bool partial = (approximate & 8) != 0;
+    const bool wide = (approximate & 16) != 0;
+    approximate &= ~(8 | 16);
     if (!up || !down || !x || !ids || !factors || !out || !scratch || !n || n > bytes ||
-        (map && !plan && !cold_up) || (bool(cold_up) != bool(cold_down)) ||
+        (map && !plan && !cold_up && !partial) ||
+        (wide && (map || !(approximate & 4) || capacity != 512 || top != 10)) ||
+        (partial && (!map || plan || cold_up || !(approximate & 1))) ||
+        (bool(cold_up) != bool(cold_down)) ||
         (bool(cold_up) != bool(staging)) || (cold_up && (!map || plan || count > 4)) ||
         (plan && (!map || !approximate)) || capacity <= 0 || capacity > 512 ||
-        (approximate != 0 && approximate != 1))
+        (approximate != 0 && approximate != 1 && approximate != 3 && approximate != 5 &&
+         approximate != 7) ||
+        ((approximate & 4) && map && !partial))
         return -1;
-    auto fn = approximate ? run<true> : run<false>;
+    auto fn =
+        (approximate & 4) ? run<true, true> : (approximate ? run<true, false> : run<false, false>);
     return fn(up, down, x, ids, factors, map, out, scratch, count, top, capacity, stream, plan,
-              cold_up, cold_down, staging);
+              cold_up, cold_down, staging, (approximate & 2) && !map && count >= 128, partial, wide);
+}
+
+// Keep the original top-k order across shards. A sum of two partial
+// reductions would change rounding, even with exactly the same expert ids.
+extern "C" int pr_expert_merge(const float *home, const float *other, const int *ids,
+                                const int *map, const float *coeff, float *out,
+                                int n, int top, cudaStream_t stream) {
+    if (!home || !other || !ids || !map || !coeff || !out || !pr_expert_scratch(n, top))
+        return -1;
+    combine<<<n * 3, 256, 0, stream>>>(home, coeff, top, n, out, other, ids, map);
+    return int(cudaGetLastError());
 }
 
 extern "C" void *pr_cuda_alias(void *host) {
@@ -207,4 +434,11 @@ extern "C" void *pr_cuda_alias(void *host) {
         return nullptr;
     }
     return dev;
+}
+extern "C" int pr_expert_lanes(const uint16_t *src, uint16_t *dst, int count, cudaStream_t stream) {
+    if (!src || !dst || src == dst || count <= 0 || count > 512)
+        return -1;
+    const int groups = count * per_expert;
+    transpose_iq2<<<groups / 8, 256, 0, stream>>>(src, dst, groups);
+    return int(cudaGetLastError());
 }

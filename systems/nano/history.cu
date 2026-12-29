@@ -70,3 +70,78 @@ extern "C" int pr_history(uint4 *primary, uint4 *recent, const int *pos, const u
                                              width, step);
     return int(cudaGetLastError());
 }
+
+// Optional associative cache for repeatedly selected, non-contiguous keys.
+// Each lookup needs a tag check: the inverse map may contain old entries.
+// All updates run after the gather, so one miss cannot evict another hit
+// before its value is copied. The host copy stays authoritative.
+namespace {
+__global__ void put_locations(int *loc, int *tags, const int *pos, int capacity, int hot,
+                              int step) {
+    int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= min(step, hot))
+        return;
+    int b = blockIdx.y;
+    int key = pos[b] + step - 1 - i;
+    if (unsigned(key) >= unsigned(capacity))
+        return;
+    int slot = key % hot;
+    loc[b * capacity + key] = slot;
+    tags[b * hot + slot] = key;
+}
+
+__global__ void read_selected(const uint4 *primary, const uint4 *cache, uint4 *out, const int *pos,
+                              const int *ids, int capacity, int hot, int width, int step,
+                              const int *loc, const int *tags) {
+    const int i = blockIdx.x, b = i / width, lane = threadIdx.x;
+    const int key = ids ? ids[i] : i % width;
+    const int end = min(capacity, pos[b] + step);
+    uint4 value = make_uint4(0, 0, 0, 0);
+    if (unsigned(key) < unsigned(end)) {
+        int slot = loc[b * capacity + key];
+        if (unsigned(slot) < unsigned(hot) && tags[b * hot + slot] == key)
+            value = cache[64 * (b * hot + slot) + lane];
+        else
+            value = primary[64 * (b * capacity + key) + lane];
+    }
+    out[64 * i + lane] = value;
+}
+
+__global__ void remember_selected(uint4 *cache, const uint4 *out, const int *pos, const int *ids,
+                                  int capacity, int hot, int width, int *loc, int *tags) {
+    int i = blockIdx.x, b = i / width, lane = threadIdx.x;
+    int key = ids[i], end = min(capacity, pos[b] + 1);
+    if (unsigned(key) >= unsigned(end))
+        return;
+    // Rotate spare slots through the cache when width is smaller than hot.
+    int slot = (i % width + end) % hot;
+    if (!lane) {
+        tags[b * hot + slot] = key;
+        atomicExch(loc + b * capacity + key, slot);
+    }
+    cache[64 * (b * hot + slot) + lane] = out[64 * i + lane];
+}
+} // namespace
+
+extern "C" int pr_remember(uint4 *primary, uint4 *recent, const int *pos, const uint4 *append,
+                           uint4 *selected, const int *ids, int b, int step, int capacity, int hot,
+                           int width, cudaStream_t s, int *loc, int *tags) {
+    if (!primary || !recent || !pos || (!append && !selected) || b < 1 || b > 256 || step < 1 ||
+        step > capacity || capacity > (1 << 20) || hot < 1 || hot > capacity || width < 0 ||
+        (selected && width == 0) || int64_t(b) * capacity > (1 << 24) ||
+        int64_t(b) * width > (1 << 24) || !loc || !tags)
+        return -1;
+    if (append) {
+        store_rows<<<b * step, 64, 0, s>>>(append, primary, recent, pos, capacity, hot, step);
+        put_locations<<<dim3(((step < hot ? step : hot) + 127) / 128, b), 128, 0, s>>>(
+            loc, tags, pos, capacity, hot, step);
+    }
+    if (selected) {
+        read_selected<<<b * width, 64, 0, s>>>(primary, recent, selected, pos, ids, capacity, hot,
+                                               width, step, loc, tags);
+        if (ids && step == 1 && width <= hot)
+            remember_selected<<<b * width, 64, 0, s>>>(recent, selected, pos, ids, capacity, hot,
+                                                       width, loc, tags);
+    }
+    return int(cudaGetLastError());
+}

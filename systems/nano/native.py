@@ -32,6 +32,7 @@ class Device:
             "pr_dense4": [P] * 5 + [S, I, I, I, P],
             "pr_dense8": [P] * 5 + [S, I, I, I, P],
             "pr_history": [P] * 6 + [I] * 5 + [P],
+            "pr_remember": [P] * 6 + [I] * 5 + [P] * 3,
             "pr_host_alloc": [S],
             "pr_host_free": [P],
         }.items():
@@ -193,6 +194,8 @@ class History:
         self.buffer = None
         self.host = None
         self.recent = None
+        self.locations = None
+        self.tags = None
         shape = (count, capacity, 512)
         if hot is None:
             self.buffer = torch.empty(shape, device=device.device, dtype=torch.float16)
@@ -205,6 +208,19 @@ class History:
                 self.host = device.lib.pr_host_alloc(count * capacity * 1024)
             if not self.host:
                 raise MemoryError("mapped history allocation failed")
+
+    def remember(self):
+        if self.parent is not None or not self.host or not self.hot or self.tags is not None:
+            raise ValueError("selection caching requires a non-empty mapped GPU window")
+        self.locations = torch.full(
+            (self.b, self.capacity), -1, device=self.dev.device, dtype=torch.int32
+        )
+        self.tags = torch.full((self.b, self.hot), -1, device=self.dev.device, dtype=torch.int32)
+
+    def invalidate(self, start, stop):
+        if self.tags is not None:
+            self.tags[start:stop].fill_(-1)
+            self.locations[start:stop].fill_(-1)
 
     def slots(self, start, count):
         if not (0 <= start < self.b and 1 <= count <= self.b - start):
@@ -219,6 +235,10 @@ class History:
         part.host = self.host + start * self.capacity * 1024 if self.host else None
         part.buffer = self.buffer[start : start + count] if self.buffer is not None else None
         part.recent = self.recent[start : start + count] if self.recent is not None else None
+        part.locations = (
+            self.locations[start : start + count] if self.locations is not None else None
+        )
+        part.tags = self.tags[start : start + count] if self.tags is not None else None
         return part
 
     def close(self):
@@ -265,7 +285,9 @@ class History:
             else None
         )
         with torch.cuda.device(self.dev.device):
-            rc = self.dev.lib.pr_history(
+            op = self.dev.lib.pr_remember if self.tags is not None else self.dev.lib.pr_history
+            extra = (ptr(self.locations), ptr(self.tags)) if self.tags is not None else ()
+            rc = op(
                 self.host or ptr(self.buffer),
                 ptr(self.recent),
                 ptr(pos),
@@ -278,6 +300,7 @@ class History:
                 self.hot,
                 width,
                 self.dev.stream,
+                *extra,
             )
         if rc:
             raise RuntimeError(f"history access failed {rc}")

@@ -2,9 +2,11 @@
 
 **Sonata is an experimental inference engine for sparse models.** It aims to shorten the time each request waits for other work. A routed expert can start while attention runs, and a consumer waits only for the data it needs. The native Mistral 5 Nano Preview text engine and the general GGUF service use different execution paths.
 
-[Measured results](systems/nano/RESULTS.md) · [Reproduce the comparison](systems/nano/README.md#matching-w4-weights-across-engines) · [中文原理与实验](systems/nano/guide.zh.md)
+[Four-stream comparison](systems/nano/COMPARISON.md) · [Matched weights](systems/nano/RESULTS.md) · [Reproduce the comparison](systems/nano/README.md#matching-w4-weights-across-engines) · [中文原理与实验](systems/nano/guide.zh.md)
 
-On two RTX 4080 SUPER cards, four simultaneous short chats with matching W4 and IQ2 weights reached 105.55–105.83 token/s per stream in their common generation window. Stock llama.cpp measured 76.95–77.26. Including prompt processing, Sonata measured 91.83–91.88 at the 256-token output limit. The long-input pilot was slower than stock end to end. The complete runtime comparison includes kernel and sampling differences.
+On two 16 GiB RTX 4080 SUPERs, the slowest of four concurrent chats reached **106.85 token/s end to end** across three trials (median). All four returned visible text. The 256-token limit included thinking, and every stream reached that limit. In the same short test, Basalt-Ada in peer mode with speculation measured 69.55. Strata serialized generation and returned no visible text before the limit. Quantization, reasoning and cache settings differ. See [raw timings and test scope](systems/nano/COMPARISON.md#service-comparison).
+
+In an earlier [matched W4 and IQ2 comparison](systems/nano/RESULTS.md) the native worker delivered 105.55–105.83 token/s in the common generation interval versus 76.95–77.26 for stock llama.cpp. Cold long inputs remain a bottleneck. [中文调度实验与复现](docs/scheduling.zh.md)
 
 The [Nano implementation](systems/nano/README.md) reads the pinned Mistral safetensors directly, fits IQ2_XXS expert weights, and schedules the attention and expert branches independently. Compare resident experts, CPU computation, host-to-GPU staging and a second GPU. [中文实验指南](systems/nano/guide.zh.md)
 
@@ -12,7 +14,20 @@ The [Nano implementation](systems/nano/README.md) reads the pinned Mistral safet
 
 The GGUF service uses [llama.cpp](https://github.com/ggml-org/llama.cpp/commit/525dba5653262812d0a607e9ef1d81a9c74a2fee) for model loading, attention, KV storage and generation. Sonata handles CPU affinity, GPU grouping, admission, slot translation and prefix routing. Stock `llama-server` works for the general service. The optional CPU decode operator and fixed-routing C++ experiments target DeepSeek V4.1 Flash 1214.
 
-## Try the planner
+## Try the asynchronous scheduler
+
+`sonata` uses a Core to describe a resource by its supported operations, available memory, locality and concurrency. A core may be a pool of physical CPU cores or a device. The scheduler only needs dependencies and costs. Each backend still has to implement the operations. See [how the scheduler works in Chinese](docs/scheduling.zh.md).
+
+~~~bash
+python -m pip install .
+sonata inspect --host-only
+sonata demo
+python -B systems/nano/check_results.py
+~~~
+
+These run on Python 3.10+ with no model download. The demo submits four inputs to two queues and checks the merged results. For real inference the [Nano adapter](systems/nano/README.md) needs PyTorch, CUDA, compiled operators and model weights. It can run a fixed plan or calibrate against several placements on the target hardware. The [GGUF service](systems/GENERAL.md) has its own launcher. A new model needs a validated graph and kernels before it can use the native path.
+
+## Plan a GGUF service
 
 On Linux or WSL2, use Python 3.10+ to inspect placement without starting a service. The planner uses visible cores and CUDA devices. On shared hardware, first restrict it to your allocation.
 

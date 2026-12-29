@@ -21,11 +21,80 @@ def choose(cumulative, indices, p, quantile):
     return int(indices[selected])
 
 
+def covered(row, top_p):
+    """Return an exact nucleus if the retained values cover it.
+
+    The buffer stores every probability >= the filter threshold. Every
+    missing value is strictly smaller. Keep boundary and internal ties on
+    the original path to preserve the seeded mapping of ranks to ids.
+    """
+    count = int(row[0])
+    capacity = (len(row) - 1) // 2
+    if not 0 < count <= capacity or top_p == 1:
+        return None
+    probabilities = row[1 : count + 1].view(np.float32)
+    indices = row[1 + capacity : 1 + capacity + count]
+    order = np.argsort(-probabilities)
+    ranked = probabilities[order]
+    cumulative = ranked.cumsum(dtype=np.float64)
+    if not np.isfinite(cumulative[-1]) or cumulative[-1] < top_p:
+        return None
+    last = int(cumulative.searchsorted(top_p))
+    check = ranked[: last + 2]
+    if (check[:-1] == check[1:]).any():
+        return None
+    return cumulative, indices[order]
+
+
+class Filter:
+    def __init__(self, library, capacity=512):
+        import ctypes as ct
+
+        self.capacity = capacity
+        self.calls = self.hits = 0
+        self.gather = library.pr_candidates
+        self.gather.argtypes = [ct.c_void_p] * 2 + [ct.c_int] * 3 + [ct.c_float, ct.c_void_p]
+        self.gather.restype = ct.c_int
+
+    def __call__(self, probs, jobs):
+        self.calls += 1
+        if (
+            probs.ndim != 2
+            or len(jobs) != probs.size(0)
+            or not probs.is_cuda
+            or probs.dtype != torch.float32
+            or not probs.is_contiguous()
+            or any(j.top_p == 1 for j in jobs)
+        ):
+            return None
+        with torch.cuda.device(probs.device):
+            buf = torch.zeros(
+                (len(jobs), 2 * self.capacity + 1), dtype=torch.int32, device=probs.device
+            )
+            rc = self.gather(
+                probs.data_ptr(),
+                buf.data_ptr(),
+                *probs.shape,
+                self.capacity,
+                2**-13,
+                torch.cuda.current_stream().cuda_stream,
+            )
+            if rc:
+                raise RuntimeError(f"candidate filter failed {rc}")
+            host = buf.cpu().numpy()
+        selected = [covered(row, j.top_p) for row, j in zip(host, jobs, strict=True)]
+        if any(item is None for item in selected):
+            return None
+        self.hits += 1
+        return selected
+
+
 class Nucleus:
-    def __init__(self, shortlist=128):
+    def __init__(self, shortlist=128, library=None):
         if type(shortlist) is not int or not 2 <= shortlist <= 4096:
             raise ValueError("invalid shortlist size")
         self.shortlist = shortlist
+        self.filter = Filter(library) if library is not None else None
         self.calls = self.rows = self.fallbacks = 0
 
     def __call__(self, logits, jobs):
@@ -57,6 +126,15 @@ class Nucleus:
         n = probs.shape[-1]
         if not 1 <= n <= 2**24:
             raise ValueError("token id exceeds exact FP32 integer range")
+        if self.filter is not None:
+            filtered = self.filter(probs, jobs)
+            if filtered is not None:
+                result = []
+                for j, (cdf, ids) in zip(jobs, filtered, strict=True):
+                    if j.generator is None:
+                        j.generator = random.Random(j.seed)
+                    result.append(choose(cdf, ids, j.top_p, j.generator.random()))
+                return result
         k = min(n, self.shortlist)
         top, ids = probs.topk(k, dim=-1, sorted=True)
         # A single transfer returns both probabilities and exact token ids.

@@ -99,6 +99,11 @@ def http(d):
                 "aggregate_e2e": rounded(sums / elapsed),
                 "visible": sum(t is not None for t in first_body),
                 "passed": passed,
+                "all_four_e2e_100": ok and all(x["e2e_tps"] >= 100 for x in streams),
+                "all_four_e2e_100_with_body_overlap": ok
+                and visible > 0
+                and all(x["e2e_tps"] >= 100 for x in streams),
+                "effective_budget": [x.get("reasoning_budget") for x in streams],
                 "prompt": [x["prompt"] for x in streams],
                 "completion": [x["completion"] for x in streams],
                 "finish": [x["finish"] for x in streams],
@@ -137,6 +142,8 @@ def http(d):
         "corpus": d.get("corpus"),
         "fixed": d["fixed"],
         "pinned": d["pin"],
+        "delays": d.get("delays"),
+        "requested_budget": d.get("requested_budget"),
         "trials": rows,
         "median": metrics,
     }
@@ -144,24 +151,28 @@ def http(d):
 
 def native(d):
     r = d["run"]
+    plan = d.get("core_plan") or {}
     rows = []
+    batch = r["steady"][0]["batch"]
+    require(1 <= batch <= 4, "unexpected batch size")
     for x in r["steady"]:
         count = x["generated"][0]
         require(
-            x["batch"] == 4
-            and x["generated"] == [count] * 4
+            x["batch"] == batch
+            and x["generated"] == [count] * batch
             and len(x["gaps_ms"]) == count - 1
-            and len(x["prompts"]) == 4,
+            and len(x["prompts"]) == batch,
             "invalid batch",
         )
         same(sum(x["gaps_ms"]) * 0.001, x["decode_s"])
         same((count - 1) / x["decode_s"], x["each_decode_tps"])
-        same(x["each_decode_tps"] * 4, x["batch_decode_tps"])
-        same(count * 4 / (x["prefill_all_s"] + x["decode_s"]), x["batch_e2e_tps"])
+        same(x["each_decode_tps"] * batch, x["batch_decode_tps"])
+        same(count * batch / (x["prefill_all_s"] + x["decode_s"]), x["batch_e2e_tps"])
         rows.append(
             {
                 "prompts": x["prompts"],
                 "generated_sha256": x.get("generated_sha256"),
+                "context_bucket": x.get("context_bucket"),
                 "steps": count,
                 **{
                     k: rounded(x[k])
@@ -193,8 +204,28 @@ def native(d):
     )
     return {
         "type": "native",
+        "batch": batch,
+        "cap": d.get("cap"),
+        "join_trace": d.get("join_trace"),
+        "layer_trace": d.get("layer_trace"),
+        "balance": plan.get("balance"),
+        "core_assignment": plan.get("assignment"),
+        "cost_source": plan.get("source"),
+        "selector_replica_bytes": plan.get("selector_replica_bytes"),
+        "conditional": plan.get("conditional"),
+        "cold_selection": plan.get("cold_selection"),
+        "phase_offload": plan.get("phase_offload", False),
+        "share_experts": plan.get("share_experts", 0),
+        "prefill_check": d.get("prefill_check"),
+        "pipeline": d.get("pipeline", False),
+        "precise_prefill": d.get("precise_prefill", False),
+        "stage_warm_ms": r.get("warm", {}).get("stage_ms"),
         **{k: d[k] for k in keys},
         "relay_router": d.get("relay_router", False),
+        "group_prefill": d.get("group_prefill", False),
+        "lanes": d.get("lanes", False),
+        "wide_rows": d.get("wide_rows", False),
+        "remember": d.get("remember", False),
         "source_tokens": d.get("source_tokens"),
         "corpus": d.get("corpus"),
         "dense_bits": d.get("dense_bits", 8),

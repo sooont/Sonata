@@ -9,7 +9,7 @@ import torch
 
 
 class Relay:
-    def __init__(self, device, peer, capacity, router=False):
+    def __init__(self, device, peer, capacity, router=False, share=0):
         self.device = device
         self.peer = peer
         self.capacity = capacity
@@ -17,9 +17,13 @@ class Relay:
             raise ValueError("expected two devices")
         self.recv = torch.cuda.Stream(device=peer.device)
         self.router = router
+        if not 0 <= share < 512 or (share and router):
+            raise ValueError("expert shards require a local router")
+        self.share = share
         cols = 3072 if router else 788
         self.input = torch.empty(capacity * cols, dtype=torch.float32, pin_memory=True)
-        self.result = torch.empty((capacity, 768), dtype=torch.float32, pin_memory=True)
+        output_shape = (capacity, 10, 768) if share else (capacity, 768)
+        self.result = torch.empty(output_shape, dtype=torch.float32, pin_memory=True)
         self.packet = torch.empty_like(self.input, device=peer.device)
         self.output = torch.empty_like(self.result, device=peer.device)
 
@@ -58,7 +62,7 @@ class Relay:
         answer.copy_(self.result[:n], non_blocking=True)
         return answer
 
-    def project(self, bank, latent, ids, coef):
+    def project(self, bank, latent, ids, coef, home=None):
         n = len(ids)
         if (
             not 1 <= n <= self.capacity
@@ -66,6 +70,7 @@ class Relay:
             or latent.shape != (n, 768)
             or coef.shape != (n, 10)
             or ids.dtype != torch.int32
+            or (home is not None) != bool(self.share)
         ):
             raise ValueError("wrong dimensions for expert relay")
         sender = torch.cuda.current_stream(self.device.device)
@@ -84,6 +89,14 @@ class Relay:
                 out=self.output[:n],
             )
             self.result[:n].copy_(result, non_blocking=True)
+        if home is not None:
+            # Only the reduction depends on both projections. Keep the
+            # original position of every job for a single ordered merge.
+            own = self.device.moe.project(home, latent, ids, coef)
+            sender.wait_stream(self.recv)
+            remote = torch.empty_like(own)
+            remote.copy_(self.result[:n], non_blocking=True)
+            return self.device.moe.merge(own, remote, ids, home.table, coef)
         sender.wait_stream(self.recv)
         answer = torch.empty_like(latent)
         answer.copy_(self.result[:n], non_blocking=True)

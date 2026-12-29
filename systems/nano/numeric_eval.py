@@ -11,9 +11,11 @@ import http.client as http
 import json
 import os
 import re
+import time
 from decimal import Decimal
 from pathlib import Path
 
+from bench_http import get
 from source import require
 
 REV = "3101c7d5072418e28b9008a6636bde82a006892c"
@@ -132,6 +134,11 @@ def evaluate(o):
     secret = key.read_text(encoding="ascii").strip()
     rows = []
     for index in sample(o.count):
+        if o.idle_only:
+            while any(
+                slot.get("is_processing") for slot in get(o.port, "Bearer " + secret, "/slots")
+            ):
+                time.sleep(2)
         question = data[index]
         body, meta = call(o, secret, question["question"], index)
         target = question["answer"].rsplit("#### ", 1)[1].strip()
@@ -163,6 +170,11 @@ if __name__ == "__main__":
     p.add_argument("--key-file", required=True, type=Path)
     p.add_argument("--port", type=int, required=True)
     p.add_argument("--slot", type=int)
+    p.add_argument(
+        "--idle-only",
+        action="store_true",
+        help="defer the next question while other requests are active",
+    )
     p.add_argument("--backend", choices=("sonata", "pocketroute", "llama.cpp"), default="sonata")
     p.add_argument("--alias", default="mistral-5-nano")
     p.add_argument("--count", type=int, default=100)

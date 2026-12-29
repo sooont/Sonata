@@ -4,6 +4,12 @@ This is an experimental single-host **text** engine for the specific [Mistral sn
 
 The native forward pass uses no llama.cpp model context or graph. It reuses the upstream IQ2_XXS grid and sign table at build time. The fitter and numerical tests use ggml as a reference. The optional GGUF exporter uses the pinned upstream converter and chat template. The weights, tokenizer and third-party code retain their own licenses. Get the weights from [Mistral](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) and read the [model license](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md). No weight files or keys are shipped here.
 
+## Current scheduler
+
+[Four-way service results and commands](COMPARISON.md) cover the early router, split pipeline, prompt graph and wide expert kernel. [中文调度原理与消融](../../docs/scheduling.zh.md) includes block timings, memory limits and measured slowdowns.
+
+Install with `python -m pip install .` from the repository root before changing directories. The `sonata` CLI defaults to W4 dense weights, fused operations and automatic placement. The historical scripts below keep their original defaults for reproduction. Use `sonata inspect` in a CUDA-enabled PyTorch environment, then `sonata plan original --devices 0,1 --batch 4 --capacity 16384 --hot 4096` after verifying the source. Calibration and CPU assistance are optional. Compare only runs with matching precision, context and slot count.
+
 ## Reproduce the input and build
 
 Run from the repository root in a private working directory on a machine with sufficient RAM, disk and GPU memory. The example uses two Ada GPUs, CUDA 12.5, a compatible host compiler, Python 3.10+ with NumPy and a CUDA-enabled PyTorch, and mistral-common 1.13.1. Choose your own device allocation. The native path needs room for the weights, workspaces, captured graphs and request state. Use a small batch initially. The optional converter needs the dependencies of its pinned source tree.

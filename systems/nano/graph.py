@@ -15,6 +15,13 @@ from native import History, Linear, relu_square, rms, unit
 from source import HEADERS, header, require, verify
 
 
+def shard_mask(layer, count):
+    """Rotate a fixed-size stripe of logical expert ids between adjacent layers."""
+    if type(layer) is not int or layer < 0 or type(count) is not int or not 1 <= count < 512:
+        raise ValueError("expected a positive, proper subset of the expert bank")
+    return (np.arange(512) * count + layer * 37) % 512 < count
+
+
 def pattern(text):
     out = []
     start = 0
@@ -84,7 +91,8 @@ class GDP:
 
     def __call__(self, x, state, pos, width):
         b, t, _ = x.shape
-        history, r = state
+        history, r = state[:2]
+        valid = state[2] if len(state) == 3 else None
         if (f := self.dev.fusion) and t == 1 and b <= 4:
             q, k, v = f.conv(history, self.qkv(x), self.conv)
             beta, decay = f.controls(x, self.controls, self.bias, self.rate)
@@ -94,13 +102,22 @@ class GDP:
         z = seq[:, :t] * self.conv[0]
         for j in (1, 2, 3):
             z = z + seq[:, j : j + t] * self.conv[j]
-        history.copy_(seq[:, t:])
+        if valid is None:
+            history.copy_(seq[:, t:])
+        else:
+            # The next window must start at the true end of each sequence.
+            history.copy_(seq.gather(1, valid[1].expand(-1, -1, seq.size(2))))
         q, k, v = F.silu(z).split((3072, 9216, 4608), dim=-1)
         q = unit(q.reshape(b, t, 24, 128)).contiguous()
         k = unit(k.reshape(b, t, 24, 3, 128)).contiguous()
         v = v.reshape(b, t, 24, 3, 64).contiguous()
         beta = self.beta(x).reshape(b, t, 24, 3).sigmoid()
         decay = (F.softplus(self.decay(x) + self.bias) * self.rate).exp()
+        if valid is not None:
+            # Invalid timesteps are exact identities for the recurrent
+            # update: multiply state by one, then add three zero deltas.
+            beta = beta.masked_fill(valid[0][..., None], 0.0)
+            decay = decay.masked_fill(valid[0], 1.0)
         y = self.dev.gdp(q, k, v, beta, decay, r)
         gated = y * F.silu(self.gate(x)).reshape(b, t, 24, 64)
         normalized = rms(gated).flatten(-2) * self.norm
@@ -169,12 +186,16 @@ class MQA:
 
 
 class Block:
-    def __init__(self, store, folder, desc, device, side=None, check=True, subset=None, relay=None):
+    def __init__(
+        self, store, folder, desc, device, side=None, check=True, subset=None, relay=None, rule=None
+    ):
         self.index, i, pattern = desc
         self.dev = device
         self.side = side
         self.relay = relay
         self.recorder = None
+        self.trace = None
+        self.flow = None
         self.routed = pattern.endswith("E")
         self.ffn = len(pattern) == 2
         self.recurrent = pattern[0] == "M"
@@ -206,33 +227,58 @@ class Block:
         if self.routed:
             self.read = get("shortcut_moe_reader.read_logit").sigmoid()
             self.pre = get("shortcut_moe_pre_norm.weight")
-            control = relay.peer if relay and relay.router else (side or device)
-            self.gate = linear("gate", False, control)
-            self.bias = (
-                raw("router_biases").to(device=control.device, dtype=torch.float32).contiguous()
-            )
-            self.reduce = linear("routed_expert_down_proj", True, control)
+            self.rule = rule
+            if rule is not None and not (relay and relay.router):
+                raise ValueError("switchable selectors need the full relay packet")
+            targets = [relay.peer if relay and relay.router else (side or device)]
+            if rule is not None:
+                targets = (
+                    [relay.peer, side]
+                    if rule.override
+                    else [relay.peer if rule.fallback == "early" else side]
+                )
+            self.controls = {}
+            for control in targets:
+                self.controls[control] = (
+                    linear("gate", False, control),
+                    raw("router_biases")
+                    .to(device=control.device, dtype=torch.float32)
+                    .contiguous(),
+                    linear("routed_expert_down_proj", True, control),
+                )
             self.expand = linear("routed_expert_up_proj", True, side)
             self.routed_norm = get("routed_expert_norm.weight")
+            self.home = None
+            if relay and relay.share:
+                if subset is not None or side is None:
+                    raise ValueError("expert shards require an independent resident branch")
+                # Deterministic striping, rotated by block, keeps both maps
+                # disjoint and balanced in bytes for arbitrary shard sizes.
+                keep = shard_mask(self.index, relay.share)
+                self.home = Bank(folder, self.index, device.device, np.flatnonzero(keep), check)
+                self.home.shard = True
+                subset = np.flatnonzero(~keep)
             self.bank = Bank(
                 folder, self.index, relay.peer.device if relay else device.device, subset, check
             )
+            self.bank.shard = self.home is not None
 
     def state(self, b, capacity, hot=None):
         return self.mixer.state(b, capacity, hot)
 
     def route(self, z, device, small, scratch=None, out=None):
+        gate, bias, reduce = self.controls[device]
         if small:
-            ids, coef = device.fusion.route(z, self.gate.weights, self.bias, scratch)
+            ids, coef = device.fusion.route(z, gate.weights, bias, scratch)
         else:
-            prob = self.gate(z).sigmoid()
-            top = (prob + self.bias).topk(10, dim=-1).indices
+            prob = gate(z).sigmoid()
+            top = (prob + bias).topk(10, dim=-1).indices
             coef = prob.gather(1, top)
             coef = coef * (3.16 / coef.sum(-1, keepdim=True).clamp_min(1e-4))
             ids = top.int()
         if self.recorder is not None:
             self.recorder(self.index, ids)
-        return self.reduce(z, out=out), ids, coef
+        return reduce(z, out=out), ids, coef
 
     def routed_branch(self, x):
         b, t = x.shape[:2]
@@ -241,16 +287,52 @@ class Block:
         small = f is not None and t == 1 and b <= 4
         read = f.read if small else read_streams
         z = read(x, self.read, self.pre).view(-1, 3072)
-        if self.relay and self.relay.router:
+        early = self.relay and self.relay.router
+        if self.rule is not None:
+            early = self.rule.choose(b if t == 1 else 0) == "early"
+        if early:
             y = self.relay.dispatch(self, z, small)
         else:
             latent, ids, coef = self.route(z, device, small)
-            y = (self.relay or device.moe).project(self.bank, latent, ids, coef)
+            if self.relay:
+                y = self.relay.project(self.bank, latent, ids, coef, self.home)
+            else:
+                y = device.moe.project(self.bank, latent, ids, coef)
         norm = f.norm if small else rms
         return self.expand(norm(y, self.routed_norm)).view(b, t, 3072)
 
+    def trunk(self, x, state, pos, width):
+        if (f := self.dev.fusion) and x.size(1) == 1 and len(x) <= 4:
+            hidden = f.read(x, self.attn.read, self.attn_norm)
+            main = f.update(x, self.mixer(hidden, state, pos, width), self.attn)
+            if not self.ffn:
+                return main, None
+            z = f.read(main, self.connection.read, self.ffn_norm)
+            return main, self.down(f.square(self.up(z)))
+        hidden = read_streams(x, self.attn.read, self.attn_norm)
+        main = self.attn.update(x, self.mixer(hidden, state, pos, width))
+        if not self.ffn:
+            return main, None
+        shared = self.down(
+            relu_square(self.up(read_streams(main, self.connection.read, self.ffn_norm)))
+        )
+        return main, shared
+
+    def merge(self, pair, side):
+        main, shared = pair
+        if shared is None:
+            return main
+        if (f := self.dev.fusion) and main.size(1) == 1 and len(main) <= 4:
+            return f.update(main, shared, self.connection, side)
+        return self.connection.update(main, shared if side is None else shared + side)
+
     def __call__(self, x, state, pos, width, parallel=None):
+        if self.flow is not None:
+            return self.flow.submit(x, state, pos, width).value
         side = None
+        timing = self.trace if x.shape[1] == 1 else None
+        if timing:
+            timing.start.record()
         if self.routed and parallel is not None:
             if self.side is None or self.side is self.dev:
                 raise ValueError("parallel route requires separate workspace")
@@ -259,30 +341,20 @@ class Block:
             parallel.wait_stream(torch.cuda.current_stream(x.device))
             with torch.cuda.stream(parallel):
                 side = self.routed_branch(x)
+                if timing:
+                    timing.ready.record()
         elif self.routed:
             side = self.routed_branch(x)
-        if (f := self.dev.fusion) and x.size(1) == 1 and len(x) <= 4:
-            hidden = f.read(x, self.attn.read, self.attn_norm)
-            main = f.update(x, self.mixer(hidden, state, pos, width), self.attn)
-            if not self.ffn:
-                return main
-            z = f.read(main, self.connection.read, self.ffn_norm)
-            shared = self.down(f.square(self.up(z)))
-            if self.routed and parallel is not None:
-                torch.cuda.current_stream(x.device).wait_stream(parallel)
-            return f.update(main, shared, self.connection, side)
-        hidden = read_streams(x, self.attn.read, self.attn_norm)
-        main = self.attn.update(x, self.mixer(hidden, state, pos, width))
-        if not self.ffn:
-            return main
-        shared = self.down(
-            relu_square(self.up(read_streams(main, self.connection.read, self.ffn_norm)))
-        )
-        if self.routed:
-            if parallel is not None:
-                torch.cuda.current_stream(x.device).wait_stream(parallel)
-            shared = shared + side
-        return self.connection.update(main, shared)
+            if timing:
+                timing.ready.record()
+        pair = self.trunk(x, state, pos, width)
+        if timing:
+            timing.main.record()
+        if self.routed and parallel is not None:
+            torch.cuda.current_stream(x.device).wait_stream(parallel)
+        if timing:
+            timing.end.record()
+        return self.merge(pair, side)
 
 
 def release(states):
