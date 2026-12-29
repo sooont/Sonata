@@ -29,4 +29,4 @@ jobs:
           sonata inspect --host-only
           sonata demo
           sonata calibrate --help
-          python -I -c "from importlib.resources import files; assert files('sonata.nano').joinpath('data', 'prompts.json').is_file()"
+          python -I -c "from importlib.resources import files; assert (files('sonata.nano') / 'data' / 'prompts.json').is_file()"
