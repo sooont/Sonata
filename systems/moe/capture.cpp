@@ -1,9 +1,14 @@
-// Capture a routed FFN or measure a teacher-forced CPU decode. No sampling.
+// Capture a routed FFN or measure teacher-forced CPU or hybrid decode. No sampling.
 #include "pair_start.hpp"
 #include <cstdio>
 #include <iomanip>
 #include <llama.h>
 #include <ggml-backend.h>
+#include <ggml-cpu.h>
+#ifdef PR_HAVE_NVTX
+#include <cuda_profiler_api.h>
+#include <nvtx3/nvToolsExt.h>
+#endif
 #include <ggml.h>
 #include <algorithm>
 #include <cmath>
@@ -167,17 +172,18 @@ struct Capture {
 };
 }
 int main(int argc,char** argv) try {
-    require(argc>=6,"usage: pr_capture output.prl|directory|output.logits layer|all|steps=N batch threads [--prefixes lines.txt] MODEL.gguf [shards...]");
+    require(argc>=6,"usage: pr_capture output.prl|directory|output.logits layer|all|steps=N|hybrid=N batch threads [--prefixes lines.txt] MODEL.gguf [shards...]");
     const std::string selection=argv[2];
     const bool all=selection=="all";
-    const bool stepping=selection.rfind("steps=",0)==0;
+    const bool hybrid=selection.rfind("hybrid=",0)==0;
+    const bool stepping=hybrid || selection.rfind("steps=",0)==0;
     auto number=[](const std::string &s) {
         int value=0;
         auto r=std::from_chars(s.data(),s.data()+s.size(),value);
         require(r.ec==std::errc() && r.ptr==s.data()+s.size(),"invalid integer");
         return value;
     };
-    const int steps=stepping?number(selection.substr(6)):1;
+    const int steps=stepping?number(selection.substr(hybrid ? 7 : 6)):1;
     require(steps>=1 && steps<=512,"expected 1..512 steps");
     const int layer=all?-1:stepping?0:number(selection),n=number(argv[3]),nth=number(argv[4]);
     require((all || (layer>=0 && layer<40)) && n>0 && n<=8 && nth>0 && nth<=192,"invalid parameters");
@@ -185,9 +191,21 @@ int main(int argc,char** argv) try {
     Capture sample(layer,n);
     llama_backend_init();
     llama_model_params mp=llama_model_default_params();
-    ggml_backend_dev_t devices[]={nullptr};
+    ggml_backend_dev_t devices[]={nullptr,nullptr};
     mp.devices=devices;mp.n_gpu_layers=0;mp.use_extra_bufts=false;
     mp.load_mode=LLAMA_LOAD_MODE_MMAP;mp.lazy_mode=LLAMA_LAZY_MODE_ON;
+    llama_model_tensor_buft_override overrides[] = {
+        {R"(blk\.([0-9]+)\.ffn_(gate|up|down)_exps\.weight)",ggml_backend_cpu_buffer_type()},
+        {nullptr,nullptr}
+    };
+    if (hybrid) {
+        devices[0]=ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_GPU);
+        require(n<=2 && devices[0],
+                "hybrid control requires a GPU and one or two input sequences");
+        mp.n_gpu_layers=41;
+        mp.split_mode=LLAMA_SPLIT_MODE_LAYER;
+        mp.tensor_buft_overrides=overrides;
+    }
     const bool prefixed=std::string(argv[5])=="--prefixes";
     require(!prefixed || argc>=8,"prefix file and weights required");
     require(!stepping || prefixed,"teacher-forced steps require --prefixes");
@@ -202,6 +220,15 @@ int main(int argc,char** argv) try {
     cp.n_ctx=1024*n;cp.n_seq_max=n;cp.n_batch=64;cp.n_ubatch=64;
     cp.n_threads=cp.n_threads_batch=nth;
     cp.offload_kqv=false;cp.op_offload=false;cp.kv_unified=true;
+    if (hybrid) {
+        cp.n_ctx=262144*n;cp.n_batch=256;cp.n_ubatch=128;
+        cp.offload_kqv=true;cp.kv_unified=false;
+        // Match llama-server. The low-level C API defaults to full-size
+        // storage even for the sliding-window part of this model.
+        cp.swa_full=false;
+        cp.flash_attn_type=LLAMA_FLASH_ATTN_TYPE_ENABLED;
+        cp.moe_cache_size=std::size_t(34700)<<20;cp.moe_cache_cpu_share=1.0f;
+    }
     if (!stepping) {
         cp.cb_eval=Capture::dispatch;cp.cb_eval_user_data=&sample;
     }
@@ -213,6 +240,16 @@ int main(int argc,char** argv) try {
     require(vocab>128,"expected a text model");
     std::vector<std::vector<llama_token>> tokens(n);
     for(int i=0;i<n;++i) tokens[i].push_back(100+(1837*i+43)%(vocab-100));
+    const auto *trace_mode=std::getenv("PR_CUDA_TRACE");
+    const bool trace=hybrid && trace_mode && !std::strcmp(trace_mode,"1");
+#ifdef PR_HAVE_NVTX
+    if (trace) {
+        require(cudaProfilerStart()==cudaSuccess,"cannot start CUDA capture");
+        nvtxRangePushA("PocketRoute.input");
+    }
+#else
+    require(!trace,"rebuild with NVTX 3 headers for PR_CUDA_TRACE");
+#endif
     if (prefixed) {
         std::ifstream file(argv[6]);
         std::string line;
@@ -246,6 +283,9 @@ int main(int argc,char** argv) try {
         sample.active=true;
     }
     using File=std::unique_ptr<std::FILE,decltype(&std::fclose)>;
+#ifdef PR_HAVE_NVTX
+    if (trace) nvtxRangePop();
+#endif
     File logits(nullptr,std::fclose);
     if (stepping) {
         logits.reset(std::fopen(argv[1],"wbx"));
@@ -261,10 +301,16 @@ int main(int argc,char** argv) try {
                     llama_batch_ext_set_output_logits(batch.get(),idx,true),"batch input");
         }
         if (stepping) pair.wait();
+#ifdef PR_HAVE_NVTX
+        if (trace) nvtxRangePushA("PocketRoute.step");
+#endif
         const auto start=pr::moe::Clock::now();
-        require(llama_process(ctx.get(),LLAMA_PROCESS_TYPE_DECODE,batch.get())==0,"CPU forward failed");
+        require(llama_process(ctx.get(),LLAMA_PROCESS_TYPE_DECODE,batch.get())==0,"forward failed");
         llama_synchronize(ctx.get());
         const auto end=pr::moe::Clock::now();
+#ifdef PR_HAVE_NVTX
+        if (trace) nvtxRangePop();
+#endif
         if (stepping) {
             // No logging or file I/O in the timer. Compare all logits outside this process.
             for (int i=0;i<n;++i) {
@@ -278,6 +324,9 @@ int main(int argc,char** argv) try {
             std::cout<<j<<','<<n<<','<<nth<<','<<ns.count()<<','<<pr::moe::micros(start,end)<<"\n";
         }
     }
+#ifdef PR_HAVE_NVTX
+    if (trace) require(cudaProfilerStop()==cudaSuccess,"cannot stop CUDA capture");
+#endif
     if (stepping) require(std::fclose(logits.release())==0,"error closing logits file");
     else sample.save(argv[1],all);
     batch.reset();ctx.reset();model.reset();llama_backend_free();

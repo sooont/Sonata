@@ -180,6 +180,54 @@
       "DS4_ACT": "1"
     }
   },
+  "native": {
+    "threads": 104,
+    "cap": 64,
+    "plan": 2,
+    "wait_ms": 0,
+    "ub": 128,
+    "mib": 34700,
+    "extra": {}
+  },
+  "upstream": {
+    "threads": 120,
+    "cap": 64,
+    "plan": 2,
+    "wait_ms": 8,
+    "ub": 128,
+    "mib": 34700,
+    "extra": {}
+  },
+  "graph-off": {
+    "threads": 120,
+    "cap": 64,
+    "plan": 2,
+    "wait_ms": 8,
+    "ub": 128,
+    "mib": 34700,
+    "extra": {
+      "DS4_FIXED": "ticket",
+      "DS4_HOST_MAX": "128",
+      "DS4_ACT": "1",
+      "PR_HOST_FLOW": "1",
+      "PR_GRAPH_LANES": "0"
+    }
+  },
+  "graph": {
+    "threads": 120,
+    "cap": 64,
+    "plan": 2,
+    "wait_ms": 8,
+    "ub": 128,
+    "mib": 34700,
+    "extra": {
+      "DS4_FIXED": "ticket",
+      "DS4_HOST_MAX": "128",
+      "DS4_ACT": "1",
+      "PR_HOST_FLOW": "1",
+      "PR_GRAPH_LANES": "2"
+    }
+  },
   "flow": {
     "threads": 120,
     "cap": 64,

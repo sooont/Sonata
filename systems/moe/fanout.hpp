@@ -1,9 +1,31 @@
 #pragma once
 #include "sample.hpp"
+#include <exception>
 #include <numeric>
 #include <map>
 
 namespace pr::moe {
+
+// Submit every owner before joining any of them. Even on failure, drain
+// every submitted job before the caller can reuse mapped inputs or outputs.
+template<class Collection, class Local>
+inline void fan_out(Collection &lanes, Local local, bool parallel = true) {
+    std::size_t sent = 0, joined = 0;
+    std::exception_ptr error;
+    try {
+        for (auto &lane : lanes) {
+            lane->send();
+            ++sent;
+            if (!parallel) lanes[joined++]->join();
+        }
+        local();
+    } catch (...) { error = std::current_exception(); }
+    while (joined < sent) {
+        try { lanes[joined++]->join(); }
+        catch (...) { if (!error) error = std::current_exception(); }
+    }
+    if (error) std::rethrow_exception(error);
+}
 
 // A repeated expert uses one owner, one copy of its weights and one local ID.
 // Shares are user-supplied relative service rates, not measured bandwidth.
@@ -14,6 +36,17 @@ struct ExpertSplit {
         std::vector<int32_t> mask;
     };
     std::vector<Part> parts;
+
+    // Same placement rule for a static capture and a changing live mask.
+    template<class Load>
+    static std::size_t owner(std::size_t count, const int *shares, int rows, Load load) {
+        auto after = [&](std::size_t p) -> std::uint64_t { return load(p) + rows; };
+        std::size_t best = 0;
+        for (std::size_t p = 1; p < count; ++p) {
+            if (after(p) * shares[best] < after(best) * shares[p]) best = p;
+        }
+        return best;
+    }
 
     ExpertSplit(const std::vector<int32_t> &ids, const std::vector<int> &shares)
         : parts(shares.size()) {
@@ -33,13 +66,8 @@ struct ExpertSplit {
         for (auto id : order) {
             // Minimize projected completion time (owned rows + new rows) / rate.
             // Compare cross-products so the tie break is independent of FP mode.
-            auto after = [&](std::size_t p) -> std::uint64_t {
-                return parts[p].rows.size() + rows.at(id).size();
-            };
-            std::size_t best = 0;
-            for (std::size_t p = 1; p < parts.size(); ++p) {
-                if (after(p) * shares[best] < after(best) * shares[p]) best = p;
-            }
+            auto best = owner(parts.size(),shares.data(),int(rows.at(id).size()),
+                              [&](std::size_t i){ return parts[i].rows.size(); });
             auto &target = parts[best];
             target.rows.insert(target.rows.end(),rows.at(id).begin(),rows.at(id).end());
             target.experts.push_back(id);

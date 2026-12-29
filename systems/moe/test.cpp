@@ -1,5 +1,9 @@
 #include "worker.hpp"
 #include "fanout.hpp"
+#include "live_plan.hpp"
+#include <memory>
+#include <functional>
+#include <random>
 #include <cstdlib>
 #include <iostream>
 #include <unistd.h>
@@ -110,6 +114,62 @@ void fanout() {
     check(p.parts[0].rows.size() == 2 && p.parts[1].rows.size() == 4,"weighted assignment");
 }
 
+void dynamic_routes() {
+    LivePlan<48,8> plan;
+    std::mt19937 gen(8372);
+    for (int rep = 0; rep < 2048; ++rep) {
+        const int groups = 1 + gen()%8;
+        std::vector<int> rates(groups);
+        for (int &rate : rates) rate = 1+gen()%9;
+        std::vector<int32_t> raw(6*(1+gen()%8)), misses;
+        for (auto &id : raw) {
+            id = gen()%3 ? int(gen()%15) : -1;
+            if (id >= 0) misses.push_back(id);
+        }
+        check(plan.assign(raw.data(),int(raw.size()),384,rates.data(),groups),"live routing");
+        check(plan.active == int(misses.size()),"incorrect mask count");
+        if (misses.empty()) { check(!plan.used,"unexpected work"); continue; }
+        ExpertSplit ref(misses,rates);
+        for (int i = 0; i < groups; ++i) {
+            auto expected = ref.ids_for(i,false);
+            int n = 0;
+            for (std::size_t r = 0; r < raw.size(); ++r) {
+                auto id = (raw[r] < 0 || expected.empty()) ? -1 : expected[n++];
+                check(plan.masks[i][r] == id,"replay and live schedules differ");
+            }
+            check(plan.load[i] == int(ref.parts[i].rows.size()),"owner load");
+        }
+    }
+    std::array<int32_t,3> ids{-1,-1,-1};
+    int rate = 1;
+    check(plan.assign(ids.data(),3,384,&rate,1) && !plan.active && !plan.used,"resident only");
+    for (int invalid : {-2,384,9999}) {
+        ids[1] = invalid;
+        check(!plan.assign(ids.data(),3,384,&rate,1),"accepted invalid route");
+    }
+    check(!plan.assign(ids.data(),49,384,&rate,1),"row overflow");
+    check(!plan.assign(ids.data(),3,384,&rate,9),"lane overflow");
+}
+
+void drain() {
+    using Job = Worker<std::function<void()>>;
+    std::vector<std::unique_ptr<Job>> lanes;
+    int first = 0, second = 0;
+    lanes.push_back(std::make_unique<Job>([&] {
+        if (!first++) throw std::runtime_error("test lane failure");
+    },1));
+    lanes.push_back(std::make_unique<Job>([&] { ++second; },1));
+    rejects([&]{ fan_out(lanes,[]{}); });
+    check(second == 1,"lane still pending");
+    rejects([&]{ fan_out(lanes,[]{ throw std::runtime_error("test producer failure"); }); });
+    check(first == 2 && second == 2,"failed to drain after producer exception");
+    for (int i = 0; i < 300; ++i) {
+        std::this_thread::sleep_for(std::chrono::microseconds(20));
+        fan_out(lanes,[]{},i%2 == 0);
+    }
+    check(first == 302 && second == 302,"parked worker lost a ticket");
+}
+
 void notifications() {
     { Worker idle([]{}); check(!idle.started_thread(),"spinning before the first job"); }
     int in = 0, out = -1;
@@ -137,6 +197,8 @@ void notifications() {
 
 int main() try {
     notifications();
+    drain();
+    dynamic_routes();
     partition();
     fanout();
     std::cout << "worker, capture, placement and row mapping passed\n";

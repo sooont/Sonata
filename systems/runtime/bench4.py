@@ -32,10 +32,11 @@ def percentile(vals,p):
     arr=sorted(vals)
     return arr[max(0,math.ceil(len(vals)*p)-1)] if arr else None
 def compact(x):return round(x,5)
-def send(port,uid,messages,limit,seed,delay,group,barrier,clock,fixed_work=False):
+def send(port,uid,messages,limit,seed,delay,group,barrier,clock,fixed_work=False,pin_slots=False):
     body=dict(model=alias,stream=True,stream_options=dict(include_usage=True),max_tokens=limit,temperature=0.45,top_p=.95,
               seed=seed,reasoning_effort='low',messages=messages,timings_per_token=True)
-    if group in ('coldcontext','arrive','varied'):body['cache_prompt']=False
+    if group in ('coldcontext','arrive','varied','review'):body['cache_prompt']=False
+    if pin_slots:body['id_slot']=uid
     if fixed_work:
         body.pop('reasoning_effort')
         body.update(cache_prompt=False, ignore_eos=True, temperature=0)
@@ -83,9 +84,10 @@ def send(port,uid,messages,limit,seed,delay,group,barrier,clock,fixed_work=False
     return result,text
 def count_at(row,t):
     data=row['events'];i=bisect.bisect_right(data,[t,10**9]);return data[i-1][1] if i else 0
-def trial(port,kind,limit,width=4,prior=None,seed=746,offset=0,tag='',fixed_work=False):
+def trial(port,kind,limit,width=4,prior=None,seed=746,offset=0,tag='',fixed_work=False,pin_slots=False):
     # An explicit port per client gives an independent direct-replica control.
     single = isinstance(port, int)
+    require(single or not pin_slots,'slot IDs require a shared endpoint')
     ports = [port] if single else list(port)
     require(width > 0 and (single or len(ports) == width), 'one endpoint per client required')
     def read_slots():
@@ -105,7 +107,7 @@ def trial(port,kind,limit,width=4,prior=None,seed=746,offset=0,tag='',fixed_work
         return [dict(role='user',content=content)]
     with ThreadPoolExecutor(max_workers=width) as pool:
         fs=[pool.submit(send,ports[i],i,chat(i),limit,seed+(i+offset)%width,delays[i%len(delays)],
-                        kind,barrier,clock,fixed_work) for i in range(width)]
+                        kind,barrier,clock,fixed_work,pin_slots) for i in range(width)]
         barrier.wait(timeout=15)
         active=[];t0=time.monotonic()
         while not all(f.done() for f in fs):
@@ -130,6 +132,7 @@ def trial(port,kind,limit,width=4,prior=None,seed=746,offset=0,tag='',fixed_work
     print(tstamp(),tag,kind,'width',width,'active',res['peak_active'],'n',[x['n'] for x in rows],
            'dec',[round(x['tps'],2) for x in rows],'overlap s',round(res['overlap'],2),'simultaneous',[round(x['overlap_tps'] or 0,2) for x in rows],
            'ttft',[round(x['ttft'],2) for x in rows],'total',round(res['aggregate_e2e'],2),flush=True)
+    if pin_slots:res["pin_slots"]=True
     return res,[r[1] for r in rs]
 
 def main():
@@ -143,6 +146,7 @@ def main():
     parser.add_argument('--output',type=Path,default=Path('clients.ndjson'))
     parser.add_argument('--width',type=int,default=4,help='concurrent requests, up to the number of slots')
     parser.add_argument('--fixed-work',action='store_true',help='no prompt cache, greedy, ignore EOS for timing')
+    parser.add_argument('--pin-slots',action='store_true',help='use client IDs as fixed global slot IDs')
     parser.add_argument('--matched',action='store_true',help='replay the original baseline sequence and seeds')
     args=parser.parse_args()
     alias=args.model
@@ -156,7 +160,7 @@ def main():
     prior=None
     with args.output.open('x',encoding='utf8') as f:
         for kind,limit,seed,width in tasks:
-            group,reply=trial(args.port,kind,limit,width,prior,seed,tag='local',fixed_work=args.fixed_work)
+            group,reply=trial(args.port,kind,limit,width,prior,seed,tag='local',fixed_work=args.fixed_work,pin_slots=args.pin_slots)
             if kind=='chat':prior=reply
             print(json.dumps(group,separators=(',',':')),file=f,flush=True)
             rates=[row['overlap_tps'] for row in group['rows']]

@@ -194,11 +194,7 @@ void measure(int argc, char **argv) {
     auto run = [&](int round, bool parallel) {
         std::fill(rows.begin(),rows.end(),std::numeric_limits<float>::quiet_NaN());
         const Time start = Clock::now();
-        for (auto &lane : lanes) {
-            lane->send();
-            if (!parallel) lane->join();
-        }
-        if (parallel) for (auto &lane : lanes) lane->join();
+        fan_out(lanes,[]{},parallel);
         const Time joined = Clock::now();
         reduce_rows(s,rows,out);
         const Time stop = Clock::now();

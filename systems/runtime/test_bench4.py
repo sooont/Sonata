@@ -43,6 +43,20 @@ class StreamingTests(unittest.TestCase):
             self.assertEqual(7,row['n'])
             self.assertEqual(4,len(row['events']))
             self.assertAlmostEqual(row['tps'],6/(row['last']-row['events'][0][0]),places=4)
+    def test_slot_control_and_review(self):
+        import graph_workload as gw
+        prompts=gw.review_requests()
+        self.assertEqual(len(set(prompts)),4)
+        self.assertTrue(all("class Worker" in p for p in prompts))
+        self.assertEqual(len(list(gw.cases(0,3))),7)
+        f=Fake()
+        with patch.object(b,'b',f),patch.object(b,'alias','dummy',create=True),contextlib.redirect_stdout(io.StringIO()):
+            r,_=b.trial(1,'chat',7,fixed_work=True,pin_slots=True)
+            with self.assertRaisesRegex(RuntimeError,'shared endpoint'):
+                b.trial([1,1,2,2],'chat',7,pin_slots=True)
+        self.assertTrue(r['pin_slots'])
+        self.assertEqual(sorted(d['id_slot'] for d in f.bodies),[0,1,2,3])
+
     def test_incomplete_stream(self):
         with patch.object(b,'b',Fake(True)),patch.object(b,'alias','dummy',create=True):
             with self.assertRaisesRegex(RuntimeError,'missing timings'):

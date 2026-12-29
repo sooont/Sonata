@@ -1,0 +1,257 @@
+{
+  "builds": {
+    "stock": {
+      "llama-server": "5874af407dfb479d5c0d606e7268f93d593a8b45f4eb9f1950d6fa9509333806",
+      "libllama.so": "23376b4b7fbdfd0cb97268a2c145b2ad9b2a482f24b5d51b7684e0337a5913d4",
+      "libggml-cpu.so": "cd063decfb8ed97a67b8d6b80850f4bac94a362373e12939f4b59cc2117a9ed1",
+      "libggml-cuda.so": "b0cff8ff4bc3f23505fb7e564f7a73aac66aae1261d5faa0a0701a77cfe3fcc4",
+      "pair_server.py": "61f9d18f53f1aeb0db0f136158539db69a9108c1baf8312f456a9b9cfb495e25",
+      "pref.rank": "17fc6fa2f71576f4c3d08a9126a0cf02598bb8dd0ee4d5a0c625d90f0f0eb5d0"
+    },
+    "joined": {
+      "llama-server": "fa22310c93f8192c842f8f6c8f30725e23c8f19fe7237485fb8156d93a1d2902",
+      "libllama.so": "49b3deb7739db885f80c9dbd43a1e5fc5eddd9c2e76d741c2459f0924029043b",
+      "libggml-cpu.so": "bc0b9b8a3a6d1673529bb10e3fdaf9c68848fd60bacec2470f1f5bfa355562b8",
+      "libggml-cuda.so": "a0246afee2dc4c679073fc197210848aafc9d9b2fd39b771beadbe235e507e2d",
+      "pair_server.py": "61f9d18f53f1aeb0db0f136158539db69a9108c1baf8312f456a9b9cfb495e25",
+      "pref.rank": "17fc6fa2f71576f4c3d08a9126a0cf02598bb8dd0ee4d5a0c625d90f0f0eb5d0"
+    },
+    "before": {
+      "llama-server": "fa22310c93f8192c842f8f6c8f30725e23c8f19fe7237485fb8156d93a1d2902",
+      "libllama.so": "f7f996aef64e069eb56573f9c306b60d90f83f99c6bf44435f9ff01a34841bfb",
+      "libggml-cpu.so": "bc0b9b8a3a6d1673529bb10e3fdaf9c68848fd60bacec2470f1f5bfa355562b8",
+      "libggml-cuda.so": "ec1ed9aa0c794f4d48ef10526f4e9739a438944e0ab564a47875345fc0a3c206",
+      "pair_server.py": "61f9d18f53f1aeb0db0f136158539db69a9108c1baf8312f456a9b9cfb495e25",
+      "pref.rank": "17fc6fa2f71576f4c3d08a9126a0cf02598bb8dd0ee4d5a0c625d90f0f0eb5d0"
+    }
+  },
+  "blocks": {
+    "0": {
+      "cores": [
+        98,
+        1,
+        113,
+        26,
+        120,
+        32,
+        128,
+        41,
+        137,
+        49,
+        145,
+        56,
+        152,
+        64,
+        160,
+        73,
+        169,
+        80,
+        176,
+        89,
+        185,
+        0,
+        101,
+        27,
+        116,
+        33,
+        121,
+        42,
+        130,
+        50,
+        139,
+        57,
+        146,
+        65,
+        153,
+        74,
+        161,
+        81,
+        171,
+        91,
+        177,
+        34,
+        186,
+        43,
+        100,
+        51,
+        118,
+        60,
+        122,
+        66,
+        131,
+        76,
+        140,
+        83,
+        148,
+        92,
+        155,
+        35,
+        162,
+        45,
+        172,
+        54,
+        178,
+        58,
+        188,
+        67,
+        119,
+        77,
+        125,
+        84,
+        132,
+        95,
+        141,
+        37,
+        149,
+        46,
+        157,
+        52,
+        163,
+        59,
+        173,
+        68,
+        179,
+        72,
+        189,
+        86,
+        126,
+        88,
+        129,
+        36,
+        142,
+        47,
+        151,
+        48,
+        158,
+        61,
+        164,
+        71,
+        174,
+        78,
+        183,
+        87,
+        190,
+        90,
+        127,
+        53,
+        133,
+        62,
+        143,
+        69,
+        144,
+        79,
+        159,
+        82,
+        165,
+        93,
+        175,
+        55,
+        180,
+        63
+      ],
+      "profiles": [
+        {
+          "tag": "before-0",
+          "placement": "before",
+          "gpu_mib": [
+            43504,
+            43504
+          ],
+          "check": false
+        },
+        {
+          "tag": "join2-1",
+          "placement": "joined",
+          "gpu_mib": [
+            43502,
+            43502
+          ],
+          "check": false
+        },
+        {
+          "tag": "off-2",
+          "placement": "joined",
+          "gpu_mib": [
+            43502,
+            43502
+          ],
+          "check": false
+        },
+        {
+          "tag": "graph2-3",
+          "placement": "joined",
+          "gpu_mib": [
+            43502,
+            43502
+          ],
+          "check": false
+        },
+        {
+          "tag": "stock-4",
+          "placement": "stock",
+          "gpu_mib": [
+            43496,
+            43496
+          ],
+          "check": false
+        }
+      ]
+    }
+  },
+  "retries": [
+    [
+      0,
+      "join2",
+      "chat",
+      852
+    ],
+    [
+      0,
+      "join2",
+      "fresh",
+      951
+    ],
+    [
+      0,
+      "join2",
+      "review",
+      1093
+    ],
+    [
+      0,
+      "stock",
+      "fresh",
+      845
+    ],
+    [
+      0,
+      "stock",
+      "fresh",
+      845
+    ],
+    [
+      0,
+      "stock",
+      "fresh",
+      845
+    ],
+    [
+      0,
+      "stock",
+      "review",
+      1093
+    ],
+    [
+      0,
+      "stock",
+      "review",
+      1093
+    ]
+  ],
+  "sha256": {
+    "graph-check.ndjson.gz": "32c5bd47bfb8335fc6de78506347902ed2892fda1e657cb165a35668a08204c2",
+    "graph-devices.ndjson.gz": "fd7730be1665512d7f9e3a76152848e68c8b73da8ae7ed456754e363d04920f9",
+    "graph-dispatch.ndjson.gz": "c5608f288f964aa0fb5e3d49da7159e01f0756711b96915b0532080a0a4afde0",
+    "graph.ndjson.gz": "72afe057ee8a3ae975dd12f88fe7383358d5ba3099cc926e6bb1a17ac7b92826"
+  }
+}

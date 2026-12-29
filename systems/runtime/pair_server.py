@@ -406,6 +406,8 @@ def worker_options(args,env,i):
     env.update(OMP_PLACES=",".join("{"+",".join(map(str,a))+"}" for a in places),
                OMP_PROC_BIND="close", OMP_DYNAMIC="FALSE",
                DS_SAMPLE_CPUS=",".join(map(str,cpus[n:n+3])),CUDA_VISIBLE_DEVICES=str(i))
+    if env.get("PR_GRAPH_LANES","0")!="0":
+        env["PR_GRAPH_CPUS"]=",".join(map(str,cpus[:n]))
     if env.get("DS4_LOCAL")=="1":
         env.update(DS4_SOCKET=str(1-i),DS4_LOCAL_CPUS=" ".join(map(str,cpus[:n])))
     for a,v in (("-t",n),("-tb",n),("-np",2),("-c",ctx//2),

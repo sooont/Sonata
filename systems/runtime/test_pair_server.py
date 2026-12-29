@@ -147,6 +147,9 @@ class Gateway(unittest.TestCase):
             self.assertEqual([arg(args,f)for f in ("-c","-t","-tb","-np","--port","--host")],
                 ["524288","60","60","2",str(8081+i),ROOT])
             self.assertEqual(local["CUDA_VISIBLE_DEVICES"],str(i))
+            self.assertNotIn("PR_GRAPH_CPUS",local)
+            _,with_graph=worker_options(flags,dict(env,PR_GRAPH_LANES="2"),i)
+            self.assertEqual(with_graph["PR_GRAPH_CPUS"],",".join(str(96*(1-i)+x) for x in range(60)))
             self.assertEqual(set(map(int,local["DS4_LOCAL_CPUS"].split())),set(range(96*(1-i),96*(1-i)+60)))
         env["DS4_PAIR_CPUS"]=ids.replace("96,0,","96,96,")
         with self.assertRaises(ValueError):

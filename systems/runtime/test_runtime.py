@@ -130,11 +130,64 @@ class Planning(unittest.TestCase):
         o.gpus = "none"
         args, env = launch.command(o, launch.make_plan(o, host)[1], 40001)
         self.assertEqual(
-            (env["CUDA_VISIBLE_DEVICES"], arg(args, "--device"), arg(args, "-ngl")), ("", "none", "0")
+            (env["CUDA_VISIBLE_DEVICES"], arg(args, "--device"), arg(args, "-ngl")),
+            ("", "none", "0"),
         )
         o.direct = True
         with self.assertRaises(ValueError):
             launch.make_plan(o, host)
+
+    def test_live_expert_graph(self):
+        host = machine(2, (1, 0, 1), 16)
+        options = launch.parser().parse_args(
+            [
+                "--gpus",
+                "0,1,2",
+                "--replicas",
+                "3",
+                "--threads",
+                "12",
+                "--slots",
+                "6",
+                "--graph-lanes",
+                "2",
+                "--expert-cache-mib",
+                "24000",
+                "--graph-check",
+                "--model",
+                "deep.gguf",
+                "--ple",
+                "table.gguf",
+                "--server",
+                "bin/llama-server",
+                "--key-file",
+                "key",
+            ]
+        )
+        workers = launch.make_plan(options, host)
+        for worker in workers:
+            args, env = launch.command(options, worker, 8081)
+            self.assertEqual(env["PR_GRAPH_CPUS"], ",".join(map(str, worker.cpus)))
+            self.assertEqual((env["PR_GRAPH_LANES"], env["PR_GRAPH_CHECK"]), ("2", "1"))
+            self.assertEqual((env["DS4_FIXED"], env["PR_HOST_FLOW"]), ("ticket", "1"))
+            self.assertEqual((arg(args, "-ngl"), arg(args, "--moe-cache-mib")), ("41", "24000"))
+            self.assertEqual(arg(args, "--moe-cache-cpu-share"), "1")
+        for key, value in (
+            ("graph_lanes", 0),
+            ("graph_lanes", 5),
+            ("ple", None),
+            ("expert_cache_mib", 0),
+            ("replicas", "1"),
+        ):
+            with (
+                self.subTest(key=key, value=value),
+                patch.object(options, key, value),
+                self.assertRaises(ValueError),
+            ):
+                launch.make_plan(options, host)
+        with patch.dict(os.environ, {"PR_GRAPH_CPUS": "99", "PR_COPY_CPUS": "99"}):
+            self.assertNotIn("PR_GRAPH_CPUS", launch.base_environment())
+            self.assertNotIn("PR_COPY_CPUS", launch.base_environment())
 
     def test_inventory_matrix(self):
         for sockets in (1, 2, 3, 4, 8):
@@ -195,7 +248,9 @@ class Planning(unittest.TestCase):
 class Routing(unittest.TestCase):
     def test_measurement_checks(self):
         spec, groups = compare.read_report(Path(__file__).parent / "data/compare-pool4.ndjson.gz")
-        self.assertAlmostEqual(compare.summarize(groups, spec)["pool"]["e2e_total"], 879.30, places=2)
+        self.assertAlmostEqual(
+            compare.summarize(groups, spec)["pool"]["e2e_total"], 879.30, places=2
+        )
         with self.assertRaises(ValueError):
             compare.summarize(groups[:-1], spec)
         item = groups[0]["rows"][0]
@@ -284,10 +339,13 @@ class IrregularService(unittest.TestCase):
             self.assertEqual(self.request(chat("slot", id_slot=5))[:2], [2, 1])
             self.assertEqual(self.request(chat("slot", id_slot=6)), 400)
             self.assertEqual(
-                self.request(chat("slot"), "/slots/3?action=erase"), [1, None, "/slots/0?action=erase"]
+                self.request(chat("slot"), "/slots/3?action=erase"),
+                [1, None, "/slots/0?action=erase"],
             )
             with ThreadPoolExecutor(6) as pool:
-                owners = list(pool.map(lambda j: self.request(chat(str(j), block=True))[0], range(6)))
+                owners = list(
+                    pool.map(lambda j: self.request(chat(str(j), block=True))[0], range(6))
+                )
             self.assertEqual(sorted(owners), [0, 0, 0, 1, 2, 2])
             s.capacity = 3
             self.assertEqual(self.request(None, "/slots"), 503)

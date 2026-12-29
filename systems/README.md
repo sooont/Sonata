@@ -1,6 +1,6 @@
 # PocketRoute on a two-socket host
 
-For a CPU-only host, a different number of GPUs, or a generic GGUF, start with the [general launcher](GENERAL.md). This page documents the original two-socket DeepSeek kernel experiment and its hardware-specific Docker profile. The [new comparison](MULTI_RESULTS.md) uses the upstream server as a control.
+For a CPU-only host, a different number of GPUs, or a generic GGUF, start with the [general launcher](GENERAL.md). This page documents the original two-socket DeepSeek kernel experiment and its hardware-specific Docker profile. See [end-to-end DeepSeek](GRAPH_RESULTS.md) for streaming tests and [replica placement](MULTI_RESULTS.md) for the general GGUF controls.
 
 Run all commands from the repository root. Use an isolated machine or an idle reservation. The server and the two-device measurements both use the GPUs. Run them at different times.
 
@@ -11,7 +11,7 @@ Run all commands from the repository root. Use an isolated machine or an idle re
 | Four-stream service | Worker placement, request grouping, static expert residency, backend patches, optional decode fusion | llama.cpp model graph, tokenizer, attention, KV cache and HTTP implementation |
 | Portable reference | Small C++17 model loader, W4, request slots and optional CUDA experts | Bundled PR01 / PRC1 checkpoints |
 
-The serving path enables the selected CPU operator inside a real model graph. The five transfer variants in the standalone FFN executor remain experiments. The server retains its own reduction path.
+The serving path can use the original CPU operator or a persistent worker pool with per-step assignment of live CPU expert rows. The five transfer variants in the standalone FFN executor remain experiments. The server uses its own reduction by default. The optional `--graph-join` path fuses the mapped reply, weight application and ordered sum on CUDA.
 
 ## Build
 
@@ -42,6 +42,8 @@ python3 -B systems/runtime/test_bench4.py
 ~~~
 
 Use a fresh destination for each backend build. [Source verification](kernels/verify_source.py) checks the archive revision, file names, executable bits, sizes and SHA-256 digests. The [manifest](kernels/manifest.json) records the two original archive hashes and the base patch. The build verifies all nine patched source files before installing [the CPU extension](kernels/install_flow.py). Set `PR_PREPARE_ONLY=1` to stop at the verified source tree. `PR_BASE_ONLY=1` omits the new CPU operator. The `flow` service profile requires the extension.
+
+For the streaming comparison set `PR_UPSTREAM=1` for a pristine build, or `PR_LIVE_BUILD=1` for the live executor. Use a separate new directory for each. These flags and `PR_BASE_ONLY=1` are mutually exclusive. The [experiment instructions](GRAPH_RESULTS.md) include a reproduction sequence.
 
 ### Weights
 
@@ -76,6 +78,7 @@ python3 systems/runtime/launch_pair.py "${args[@]}" --profile flow --run
 * `release` uses the previously benchmarked service configuration.
 * `flow` adds `PR_HOST_FLOW=1` on eligible one- and two-token CPU subgraphs. It retains the normal path for unsupported shapes and visible intermediate outputs. To observe each fusion on an isolated server, use `PR_HOST_FLOW=trace` and `--verbosity 4`. The default server log filter can hide `PocketRoute: CPU flow` even when the operator runs.
 * Both use two local model workers with two slots each, 60 compute threads per worker, 34,700 MiB of expert cache per card, continuous batching, and a 262,144-token configured context budget per slot. Reasoning is disabled. These limits do not guarantee constant performance at all context lengths.
+* For a matched four-stream comparison, use `--threads 104` and the [documented profiles](GRAPH_RESULTS.md). `native` starts an upstream process spanning both GPUs. `upstream` uses two pristine workers. `graph-off` and `graph` run the same executable with the new CPU queues disabled or enabled.
 
 The host binds the API on loopback. In a second shell, set the key only for the test process. The endpoint is `http://127.0.0.1:18767/v1`, the model alias is `ds41`, and the local service accepts a bearer key. The workload generator needs the server's per-token timing fields and slot API.
 

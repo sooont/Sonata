@@ -2,6 +2,18 @@
 
 Use Linux or WSL2, Python 3.10+, util-linux `taskset` and a local `llama-server`. The service supports CPU-only and NVIDIA CUDA execution. The [tested upstream revision](https://github.com/ggml-org/llama.cpp/commit/525dba5653262812d0a607e9ef1d81a9c74a2fee) needs no PocketRoute patches for this path. The planner and gateway use the Python standard library.
 
+## DeepSeek live expert queues
+
+The general planner can launch the [pinned DeepSeek extension](GRAPH_RESULTS.md) on one or more disjoint CPU groups, each paired with one GPU. The specialized kernel checks the 5120 × 2304, 384-expert, top-6 graph and supported IQ weight types. Larger prefill batches use the existing backend. The underlying CPU and CUDA kernels have hardware requirements listed in the [build notes](README.md).
+
+~~~bash
+python3 -B systems/runtime/launch.py --server "$SERVER" --model "$MODEL" \
+  --ple "$ENGRAM" --key-file "$KEY_FILE" --gpus 0,1 --replicas 2 --slots 4 \
+  --threads 104 --ctx-per-slot 262144 --graph-lanes 2 --expert-cache-mib 34700
+~~~
+
+Use a `PR_LIVE_BUILD=1` server and matching `pref.rank`. Set the expert cache budget in MiB **per replica** for the available memory. Add `--run` to start. `--graph-check` adds untimed reference work and `--graph-join` enables a separate experimental CUDA reduction. Omit both for the basic queue test. The general launcher uses its detected CPU allocation. The two-L40 [experiment launcher](runtime/launch_pair.py) also reserves separate helper cores and pins the large embedding table.
+
 ## Start here
 
 Run from the repository root. A preview reads the host inventory without opening ports, loading weights or executing the server. On a shared host restrict CPUs and GPUs to your allocation first. Discovery does not reserve devices or check whether they are idle.

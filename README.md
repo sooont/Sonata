@@ -1,8 +1,8 @@
 # PocketRoute
 
-**CPU and CUDA inference on a single host.** Serve GGUF models with a topology-aware pool of llama.cpp workers. Split the work of one routed DeepSeek layer across CPU teams and GPUs in a separate C++ executor.
+**CPU and CUDA inference on a single host.** Serve GGUF models with a topology-aware pool of llama.cpp workers. On DeepSeek V4.1 Flash 1214, dispatch live expert misses to persistent C++ workers inside the model graph and join them with GPU-resident rows.
 
-[Run a GGUF](systems/GENERAL.md) · [llama.cpp comparison](systems/MULTI_RESULTS.md) · [C++ expert placement](systems/moe/fanout.hpp) · [DeepSeek kernels](systems/README.md) · [中文导读](systems/guide.zh.md)
+[DeepSeek four-stream results](systems/GRAPH_RESULTS.md) · [Run a GGUF](systems/GENERAL.md) · [Replica comparison](systems/MULTI_RESULTS.md) · [Live C++ executor](systems/kernels/pr_live.hpp) · [中文导读](systems/guide.zh.md)
 
 PocketRoute uses [llama.cpp](https://github.com/ggml-org/llama.cpp/commit/525dba5653262812d0a607e9ef1d81a9c74a2fee) for model loading, attention, KV storage and generation. PocketRoute handles CPU affinity, GPU grouping, admission, slot translation and prefix routing. Stock `llama-server` works for the general service. The optional CPU decode operator and fixed-routing C++ experiments target DeepSeek V4.1 Flash 1214.
 
@@ -41,12 +41,16 @@ On two L40s with six reserved CPU cores, two replicas of SmolLM2-135M Q4_K_M ser
 
 Both GPUs attach to socket 1 on the measured machine. Worker 1 reaches its CPU team across sockets. Within a worker, CPU and GPU branches can overlap. Within the CPU branch, the last producer of each 256-element block quantizes it. After all nine blocks of one expert are ready, workers can start its output projection while the remaining experts finish their input projections.
 
+The [live path](systems/GRAPH_RESULTS.md) shares the placement rule and worker protocol with the C++ replay. Each GPU handles two independent requests. The [CPU plan](systems/moe/live_plan.hpp) changes on every layer and step. An optional CUDA experiment combines the returned rows and the six router weights. Both extensions are opt-in. The upstream build, the previous service, the same binary with the queues disabled and both experimental paths are measured separately.
+
 ## Run the evidence checks
 
 Python 3.10+ is enough to audit the recorded experiments without model weights or a GPU.
 
 ```bash
 python3 -B systems/check.py
+python3 -B systems/runtime/graph_report.py
+python3 -B systems/runtime/graph_util.py
 python3 -B systems/moe/report.py --strict systems/moe/data/ffn-v2-0.csv.gz
 python3 -B systems/transport/summary.py systems/transport/data/dual-9654-l40.csv
 ```
@@ -70,6 +74,7 @@ The [full CPU graph control](systems/RESULTS.md#full-cpu-graph-control) includes
 | Goal | Start here |
 |---|---|
 | Serve a local model across CPU and GPU counts | [General launcher](systems/GENERAL.md) |
+| Reproduce streaming DeepSeek and audit the four clients | [Full graph](systems/GRAPH_RESULTS.md) |
 | Reproduce the original DeepSeek deployment | [Two workers, two slots each](systems/README.md#serve) |
 | Test a new CPU kernel on real weights | [Capture, replay and mask testing](systems/README.md#replay) |
 | Inspect NUMA, DMA and peer copies | [Transport measurements](systems/transport/README.md) |

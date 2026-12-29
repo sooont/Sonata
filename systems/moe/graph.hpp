@@ -114,6 +114,8 @@ public:
         check(v.size() * sizeof(int32_t) == ggml_nbytes(ids), "route dimension");
         ggml_backend_tensor_set(ids,v.data(),0,ggml_nbytes(ids));
     }
+    ggml_cgraph *handle() const { return graph; }
+    ggml_backend_t executor() const { return backend.get(); }
     void run() {
         check(ggml_backend_graph_compute(backend.get(),graph) == GGML_STATUS_SUCCESS, "graph compute");
     }

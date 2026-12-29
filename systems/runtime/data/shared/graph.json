@@ -1,0 +1,350 @@
+{
+  "builds": {
+    "stock": {
+      "llama-server": "5874af407dfb479d5c0d606e7268f93d593a8b45f4eb9f1950d6fa9509333806",
+      "libllama.so": "23376b4b7fbdfd0cb97268a2c145b2ad9b2a482f24b5d51b7684e0337a5913d4",
+      "libggml-cpu.so": "cd063decfb8ed97a67b8d6b80850f4bac94a362373e12939f4b59cc2117a9ed1",
+      "libggml-cuda.so": "b0cff8ff4bc3f23505fb7e564f7a73aac66aae1261d5faa0a0701a77cfe3fcc4",
+      "pair_server.py": "61f9d18f53f1aeb0db0f136158539db69a9108c1baf8312f456a9b9cfb495e25",
+      "pref.rank": "17fc6fa2f71576f4c3d08a9126a0cf02598bb8dd0ee4d5a0c625d90f0f0eb5d0"
+    },
+    "joined": {
+      "llama-server": "fa22310c93f8192c842f8f6c8f30725e23c8f19fe7237485fb8156d93a1d2902",
+      "libllama.so": "49b3deb7739db885f80c9dbd43a1e5fc5eddd9c2e76d741c2459f0924029043b",
+      "libggml-cpu.so": "bc0b9b8a3a6d1673529bb10e3fdaf9c68848fd60bacec2470f1f5bfa355562b8",
+      "libggml-cuda.so": "a0246afee2dc4c679073fc197210848aafc9d9b2fd39b771beadbe235e507e2d",
+      "pair_server.py": "61f9d18f53f1aeb0db0f136158539db69a9108c1baf8312f456a9b9cfb495e25",
+      "pref.rank": "17fc6fa2f71576f4c3d08a9126a0cf02598bb8dd0ee4d5a0c625d90f0f0eb5d0"
+    },
+    "before": {
+      "llama-server": "fa22310c93f8192c842f8f6c8f30725e23c8f19fe7237485fb8156d93a1d2902",
+      "libllama.so": "f7f996aef64e069eb56573f9c306b60d90f83f99c6bf44435f9ff01a34841bfb",
+      "libggml-cpu.so": "bc0b9b8a3a6d1673529bb10e3fdaf9c68848fd60bacec2470f1f5bfa355562b8",
+      "libggml-cuda.so": "ec1ed9aa0c794f4d48ef10526f4e9739a438944e0ab564a47875345fc0a3c206",
+      "pair_server.py": "61f9d18f53f1aeb0db0f136158539db69a9108c1baf8312f456a9b9cfb495e25",
+      "pref.rank": "17fc6fa2f71576f4c3d08a9126a0cf02598bb8dd0ee4d5a0c625d90f0f0eb5d0"
+    }
+  },
+  "blocks": {
+    "1": {
+      "cores": [
+        98,
+        0,
+        116,
+        34,
+        120,
+        41,
+        129,
+        48,
+        137,
+        56,
+        144,
+        64,
+        152,
+        72,
+        160,
+        80,
+        168,
+        88,
+        178,
+        1,
+        184,
+        35,
+        118,
+        42,
+        122,
+        49,
+        130,
+        57,
+        138,
+        65,
+        145,
+        73,
+        153,
+        81,
+        161,
+        89,
+        169,
+        36,
+        179,
+        43,
+        185,
+        50,
+        119,
+        58,
+        123,
+        66,
+        131,
+        74,
+        139,
+        82,
+        146,
+        90,
+        154,
+        37,
+        162,
+        45,
+        170,
+        51,
+        180,
+        59,
+        186,
+        67,
+        124,
+        76,
+        133,
+        83,
+        140,
+        91,
+        147,
+        46,
+        155,
+        52,
+        163,
+        60,
+        171,
+        68,
+        182,
+        77,
+        188,
+        84,
+        125,
+        92,
+        134,
+        47,
+        141,
+        53,
+        148,
+        61,
+        156,
+        69,
+        165,
+        78,
+        172,
+        85,
+        183,
+        93,
+        189,
+        54,
+        126,
+        62,
+        135,
+        70,
+        142,
+        79,
+        150,
+        86,
+        157,
+        94,
+        166,
+        55,
+        173,
+        63
+      ],
+      "profiles": [
+        {
+          "tag": "native-0",
+          "placement": "stock",
+          "gpu_mib": [
+            42552,
+            42158
+          ],
+          "check": false
+        },
+        {
+          "tag": "graph2-1",
+          "placement": "joined",
+          "gpu_mib": [
+            43502,
+            43502
+          ],
+          "check": false
+        }
+      ]
+    }
+  },
+  "retries": [],
+  "sha256": {
+    "graph-devices.ndjson.gz": "a5f497728aa2a3998d2a2102314ba32a6342c93e37555be76c845738d8e1f549",
+    "graph-dispatch.ndjson.gz": "32a83a00d19fea088a2a950d26258ee68121b24792f7a481286eec764a187a3c",
+    "graph.ndjson.gz": "75caaf6c2b70a4100593b6642c97099cb7dca579129b25293f24b76526d3a0b3"
+  },
+  "after_requests_mib": [
+    {
+      "tag": "native-0",
+      "other_mib": [
+        440,
+        446
+      ],
+      "own_mib": [
+        42608,
+        42216
+      ]
+    },
+    {
+      "tag": "native-0",
+      "other_mib": [
+        440,
+        446
+      ],
+      "own_mib": [
+        42608,
+        42216
+      ]
+    },
+    {
+      "tag": "native-0",
+      "other_mib": [
+        440,
+        446
+      ],
+      "own_mib": [
+        42622,
+        42228
+      ]
+    },
+    {
+      "tag": "native-0",
+      "other_mib": [
+        440,
+        446
+      ],
+      "own_mib": [
+        42622,
+        42228
+      ]
+    },
+    {
+      "tag": "native-0",
+      "other_mib": [
+        440,
+        446
+      ],
+      "own_mib": [
+        42624,
+        42230
+      ]
+    },
+    {
+      "tag": "native-0",
+      "other_mib": [
+        440,
+        446
+      ],
+      "own_mib": [
+        42624,
+        42230
+      ]
+    },
+    {
+      "tag": "native-0",
+      "other_mib": [
+        440,
+        446
+      ],
+      "own_mib": [
+        42624,
+        42230
+      ]
+    },
+    {
+      "tag": "native-0",
+      "other_mib": [
+        440,
+        446
+      ],
+      "own_mib": [
+        42624,
+        42230
+      ]
+    },
+    {
+      "tag": "graph2-1",
+      "other_mib": [
+        440,
+        446
+      ],
+      "own_mib": [
+        43546,
+        43552
+      ]
+    },
+    {
+      "tag": "graph2-1",
+      "other_mib": [
+        440,
+        446
+      ],
+      "own_mib": [
+        43550,
+        43552
+      ]
+    },
+    {
+      "tag": "graph2-1",
+      "other_mib": [
+        440,
+        446
+      ],
+      "own_mib": [
+        43550,
+        43552
+      ]
+    },
+    {
+      "tag": "graph2-1",
+      "other_mib": [
+        440,
+        446
+      ],
+      "own_mib": [
+        43550,
+        43552
+      ]
+    },
+    {
+      "tag": "graph2-1",
+      "other_mib": [
+        440,
+        446
+      ],
+      "own_mib": [
+        43550,
+        43552
+      ]
+    },
+    {
+      "tag": "graph2-1",
+      "other_mib": [
+        440,
+        446
+      ],
+      "own_mib": [
+        43550,
+        43552
+      ]
+    },
+    {
+      "tag": "graph2-1",
+      "other_mib": [
+        440,
+        446
+      ],
+      "own_mib": [
+        43550,
+        43552
+      ]
+    },
+    {
+      "tag": "graph2-1",
+      "other_mib": [
+        440,
+        446
+      ],
+      "own_mib": [
+        43550,
+        43552
+      ]
+    }
+  ]
+}

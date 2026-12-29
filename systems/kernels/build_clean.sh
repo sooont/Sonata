@@ -7,12 +7,20 @@ archive=$(realpath "$1")
 dest=$(realpath -m "$2")
 patch=$(realpath "$3")
 manifest=$(realpath "$4")
+stock=${PR_UPSTREAM:-0}
+live=${PR_LIVE_BUILD:-0}
+base=${PR_BASE_ONLY:-0}
+if [[ ! "$stock$live$base" =~ ^(000|100|010|001)$ ]]; then
+    echo 'Set at most one of PR_UPSTREAM=1, PR_LIVE_BUILD=1 and PR_BASE_ONLY=1.' >&2
+    exit 2
+fi
 test ! -e "$dest" && test ! -L "$dest" || { echo 'A new output directory is required.' >&2; exit 2; }
 tree=$(cd "$(dirname "$0")" && pwd)
 python3 -B "$tree/verify_source.py" "$archive" "$patch" "$manifest"
 mkdir "$dest"
 mkdir "$dest/src"
 tar -xzf "$archive" --strip-components=1 --no-same-owner -C "$dest/src"
+if [[ "$stock" == 0 ]]; then
 (
     cd "$dest/src"
     git apply --check "$patch"
@@ -27,8 +35,12 @@ for unit,pair in m['units'].items():
 print('Verified',len(m['units']),'modified translation units')
 PY
 )
-if [[ ${PR_BASE_ONLY:-0} != 1 ]]; then
+if [[ "$base" == 0 ]]; then
     python3 -B "$tree/install_flow.py" "$dest/src"
+    if [[ "$live" == 1 ]]; then
+        python3 -B "$tree/install_live.py" "$dest/src"
+    fi
+fi
 fi
 if [[ ${PR_PREPARE_ONLY:-0} == 1 ]]; then
     echo "Sources ready in $dest/src"
@@ -43,7 +55,11 @@ cmake -S "$dest/src" -B "$dest/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
 cmake --build "$dest/build" --target llama-server --parallel "${JOBS:-4}"
 test -x "$dest/build/bin/llama-server"
 cp "$tree/../runtime/pair_server.py" "$tree/../placement/pref.rank" "$dest/build/bin/"
-if [[ ${PR_BASE_ONLY:-0} != 1 ]]; then
+if [[ "$stock$base" == 00 ]]; then
     nm -D "$dest/build/bin/libggml-cpu.so" | grep ' T pr_decode_begin$' >/dev/null
+fi
+if [[ "$live" == 1 ]]; then
+    grep -a 'PR_GRAPH_LANES' "$dest/build/bin/libllama.so" >/dev/null
+    grep -a 'ggml_internal_pr_join' "$dest/build/bin/libggml-cuda.so" >/dev/null
 fi
 echo "Ready in $dest/build/bin"
