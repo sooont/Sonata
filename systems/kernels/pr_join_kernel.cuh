@@ -1,7 +1,8 @@
 #pragma once
 // Keep one lane per output element. The two projections use complementary
-// masks, and only the mapped rows with nonnegative IDs may be read. Explicit
-// round-to-nearest multiply and add preserve the unfused graph's association.
+// masks, and only the mapped rows with nonnegative IDs may be read. The pinned
+// CUDA backend fuses the router multiply into the accumulator after row zero
+// (moe-weighted-reduction.cu). Rounding each product separately changes logits.
 static __global__ void pr_join_kernel(const float *resident, const int32_t *ticket,
                                       const int32_t *ids, const float *reply,
                                       const float *scores, float *output) {
@@ -20,10 +21,10 @@ static __global__ void pr_join_kernel(const float *resident, const int32_t *tick
         const int p = dim*r+j;
         float v = resident[p];
         if (*ticket && ids[r] >= 0) v = __fadd_rn(v,reply[p]);
-        value[k] = __fmul_rn(v,scores[r]);
+        value[k] = v;
     }
-    float sum = value[0];
+    float sum = __fmul_rn(value[0],scores[base]);
 #pragma unroll
-    for (int i = 1; i < 6; ++i) sum = __fadd_rn(sum,value[i]);
+    for (int i = 1; i < 6; ++i) sum = __fmaf_rn(value[i],scores[base+i],sum);
     output[blockIdx.y*dim+j] = sum;
 }

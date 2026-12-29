@@ -21,7 +21,12 @@ def require(ok, message):
 def service():
     total = requests = tokens = 0
     print("experiment,pairs,control_e2e,pool_e2e,change_percent,pairs_faster")
-    for path in sorted((ROOT / "data").glob("*.ndjson.gz")):
+    # Full-model traces use a separate schema and are checked by graph_report.
+    paths = [
+        p for p in (ROOT / "data").glob("*.ndjson.gz")
+        if p.name.startswith(("compare-", "direct_", "manual-"))
+    ]
+    for path in sorted(paths):
         spec, groups = compare.read_report(path)
         require(spec["first_shard_sha256"] == MODEL, "wrong GGUF")
         require(path.name.startswith("manual-") == (spec.get("control") == "replicas"), "wrong control")

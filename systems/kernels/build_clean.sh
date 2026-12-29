@@ -9,6 +9,11 @@ patch=$(realpath "$3")
 manifest=$(realpath "$4")
 stock=${PR_UPSTREAM:-0}
 live=${PR_LIVE_BUILD:-0}
+poll=${PR_POLL_BUILD:-0}
+if [[ "$poll" != 0 && ("$poll" != 1 || "$live" != 1) ]]; then
+    echo 'PR_POLL_BUILD=1 requires PR_LIVE_BUILD=1.' >&2
+    exit 2
+fi
 base=${PR_BASE_ONLY:-0}
 if [[ ! "$stock$live$base" =~ ^(000|100|010|001)$ ]]; then
     echo 'Set at most one of PR_UPSTREAM=1, PR_LIVE_BUILD=1 and PR_BASE_ONLY=1.' >&2
@@ -39,6 +44,9 @@ if [[ "$base" == 0 ]]; then
     python3 -B "$tree/install_flow.py" "$dest/src"
     if [[ "$live" == 1 ]]; then
         python3 -B "$tree/install_live.py" "$dest/src"
+        if [[ "$poll" == 1 ]]; then
+            python3 -B "$tree/install_poll.py" "$dest/src"
+        fi
     fi
 fi
 fi
@@ -61,5 +69,8 @@ fi
 if [[ "$live" == 1 ]]; then
     grep -a 'PR_GRAPH_LANES' "$dest/build/bin/libllama.so" >/dev/null
     grep -a 'ggml_internal_pr_join' "$dest/build/bin/libggml-cuda.so" >/dev/null
+    if [[ "$poll" == 1 ]]; then
+        grep -a 'PR_GRAPH_POLL' "$dest/build/bin/libggml-cuda.so" >/dev/null
+    fi
 fi
 echo "Ready in $dest/build/bin"

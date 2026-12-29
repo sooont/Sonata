@@ -1,6 +1,7 @@
 // Independent arithmetic check of the actual server kernel. No model needed.
 #include <cuda_runtime.h>
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <iostream>
@@ -30,7 +31,7 @@ int main() try {
     checked(cudaMalloc(&device_count,sizeof(int32_t)));
     std::vector<float> x(n), weights(max_rows), expected(n/6), observed(n/6);
     std::vector<int32_t> ids(max_rows);
-    int runs = 0, values = 0;
+    int runs = 0, values = 0, sensitive = 0;
     for (int batch : {1,2,3,4,5,6,7,8}) for (int turn = 0; turn < 32; ++turn) {
         const int rows = batch*6;
         int32_t count = 0;
@@ -46,7 +47,13 @@ int main() try {
                 const float v = miss ? x[p]+host[p] : x[p];
                 volatile float product = v*weights[r];
                 auto &acc = expected[r/6*width+j];
-                acc = (r%6) ? acc+product : product;
+                if (r%6) {
+                    const float fused = std::fma(v,weights[r],acc);
+                    sensitive += fused != acc+product;
+                    acc = fused;
+                } else {
+                    acc = product;
+                }
             }
         }
         // A zero count must also ignore stale positive IDs.
@@ -63,7 +70,9 @@ int main() try {
         values += width*batch;
         ++runs;
     }
-    std::cout << "CUDA join graphs=" << runs << " compared=" << values << " bitwise_equal=yes\n";
+    if (!sensitive) throw std::runtime_error("no case detects double rounding");
+    std::cout << "CUDA join graphs=" << runs << " compared=" << values
+              << " bitwise_equal=yes sensitive_terms=" << sensitive << "\n";
     checked(cudaFree(device_count));
     checked(cudaFree(device_ids));
     checked(cudaFree(result));

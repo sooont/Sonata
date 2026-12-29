@@ -211,18 +211,22 @@ def verify_archive(root):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("files", type=Path, nargs="*")
-    p.add_argument(
+    selection = p.add_mutually_exclusive_group()
+    selection.add_argument(
         "--shared", action="store_true", help="separate, shared-host comparison"
+    )
+    selection.add_argument(
+        "--corrected", action="store_true", help="repeat with fused multiply-add"
     )
     p.add_argument("--minimum", type=int, default=64)
     args = p.parse_args()
     if args.minimum < 1:
         p.error("need a positive shared token count")
     root = HERE / "data"
-    if args.shared:
+    if args.shared or args.corrected:
         if args.files:
-            p.error("choose the bundled shared run or your own files")
-        root = root / "shared"
+            p.error("choose a bundled run or your own files")
+        root = root / ("shared" if args.shared else "corrected")
     paths = args.files or [root / "graph.ndjson.gz"]
     trials = [g for path in paths for g in read(path)]
     summary = summarize(trials, args.minimum)

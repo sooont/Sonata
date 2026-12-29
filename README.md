@@ -43,6 +43,8 @@ Both GPUs attach to socket 1 on the measured machine. Worker 1 reaches its CPU t
 
 The [live path](systems/GRAPH_RESULTS.md) shares the placement rule and worker protocol with the C++ replay. Each GPU handles two independent requests. The [CPU plan](systems/moe/live_plan.hpp) changes on every layer and step. An optional CUDA experiment combines the returned rows and the six router weights. Both extensions are opt-in. The upstream build, the previous service, the same binary with the queues disabled and both experimental paths are measured separately.
 
+On the 104-core comparison, the four simultaneous chat streams reached **39.50, 33.07, 33.07 and 39.60 token/s** with the live queues. Median combined throughput rose from 82.45 on two upstream replicas to 143.38. The same optimized build with queues disabled reached 145.54. Most of the improvement was already present before enabling the new scheduler. A separate [96-core rerun](systems/GRAPH_RESULTS.md#corrected-cuda-reduction) checked the corrected CUDA sum. The [timing study](systems/GRAPH_DIAGNOSTICS.md) separates CPU handoff, execution and profiler overhead.
+
 ## Run the evidence checks
 
 Python 3.10+ is enough to audit the recorded experiments without model weights or a GPU.
@@ -50,7 +52,11 @@ Python 3.10+ is enough to audit the recorded experiments without model weights o
 ```bash
 python3 -B systems/check.py
 python3 -B systems/runtime/graph_report.py
+python3 -B systems/runtime/graph_report.py --shared
+python3 -B systems/runtime/graph_report.py --corrected
 python3 -B systems/runtime/graph_util.py
+python3 -B systems/moe/check_logits.py
+python3 -B systems/moe/host_report.py
 python3 -B systems/moe/report.py --strict systems/moe/data/ffn-v2-0.csv.gz
 python3 -B systems/transport/summary.py systems/transport/data/dual-9654-l40.csv
 ```

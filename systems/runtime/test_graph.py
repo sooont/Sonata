@@ -88,6 +88,29 @@ class Command(unittest.TestCase):
 
 
 class Traces(unittest.TestCase):
+    def test_corrected(self):
+        folder = report.HERE / "data/corrected"
+        self.assertEqual(report.verify_archive(folder), (0, 0, 0))
+        trials = list(report.read(folder / "graph.ndjson.gz"))
+        summaries = report.summarize(trials)
+        self.assertEqual(
+            set(summaries),
+            {
+                (case, engine)
+                for case in ("fresh", "chat")
+                for engine in ("off", "graph2", "join2")
+            },
+        )
+        self.assertTrue(
+            all(s["rounds"] == 3 and s["min_shared"] >= 222 for s in summaries.values())
+        )
+        self.assertTrue(all(g["limit"] == 256 for g in trials))
+        counters = report.audit_dispatch(
+            report.read(folder / "graph-dispatch.ndjson.gz")
+        )
+        self.assertEqual(set(counters), {(g["block"], g["tag"]) for g in trials})
+        self.assertEqual(round(summaries["fresh", "join2"]["total"], 2), 138.87)
+
     def test_shared_direct(self):
         folder = report.HERE / "data/shared"
         report.verify_archive(folder)

@@ -48,7 +48,10 @@ jobs:
       - run: python -B systems/runtime/test_graph.py
       - run: python -B systems/runtime/graph_report.py
       - run: python -B systems/runtime/graph_report.py --shared
+      - run: python -B systems/runtime/graph_report.py --corrected
       - run: python -B systems/runtime/graph_util.py
+      - run: python -B systems/moe/check_logits.py
+      - run: python -B systems/moe/host_report.py
       - run: python -B systems/moe/test_trace.py
       - run: python -B systems/runtime/launch.py --gpus none --threads 1
       - run: python -B systems/runtime/evidence.py

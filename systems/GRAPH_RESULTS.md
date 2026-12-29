@@ -2,6 +2,8 @@
 
 Four independent, streaming OpenAI-compatible chat requests traversed the complete DeepSeek V4.1 Flash 1214 graph. These are client measurements. The [fixed-route replay](MULTI_RESULTS.md#one-routed-layer) is a separate experiment.
 
+**Reading the controls.** Switching from stock to the complete optimized stack produced a large gain. The queue alone had a small effect and changed sign across runs. The first experimental CUDA reduction changed one top choice in a teacher-forced check. The tables in the first section retain that historical run for inspection only. See the [corrected rerun](#corrected-cuda-reduction) and [per-layer traces](GRAPH_DIAGNOSTICS.md) for the current code.
+
 ## Four clients on the same CPU allocation
 
 Five configurations ran seven sets each. All 35 accepted sets had four active slots. All 140 requests generated 384 tokens each, with at least 283 token increments per client in the common interval. There were eight retries due to traffic on the standby CPU service. Median rates are in token/s. Each column is computed from the original runs before rounding.
@@ -12,7 +14,7 @@ Five configurations ran seven sets each. All 35 accepted sets had four active sl
 | Previous optimized profile | 36.65 | 36.71 | 36.46 | 36.71 | **146.99** | **36.46** | **139.23** | 0.54 |
 | Same binary, queues off | 36.59 | 36.59 | 36.05 | 36.05 | 145.54 | 36.05 | 136.55 | 0.58 |
 | Two live queues | 39.50 | 33.07 | 33.07 | 39.60 | 143.38 | 33.07 | 123.70 | 0.60 |
-| Two queues + experimental CUDA sum | 36.33 | 36.43 | 36.33 | 36.33 | 145.42 | 36.33 | 137.70 | 0.54 |
+| Old CUDA sum, rejected | 36.33 | 36.43 | 36.33 | 36.33 | 145.42 | 36.33 | 137.70 | 0.54 |
 
 The two-queue build increased the median simultaneous total by 73.90% over upstream. Disabling the queues in the same build was already slightly faster. **Enabling the queues changed the total by −1.48% on chat and −0.66% with fixed slot assignment.** The slow tail matters. Ordinary chat ended at 123.70 token/s wall-clock throughput on the queue path even though two clients decoded at nearly 40 each. The previous optimized configuration remains the preferred service on this host. No client sustained 100 token/s.
 
@@ -22,7 +24,7 @@ The two-queue build increased the median simultaneous total by 73.90% over upstr
 | Previous optimized profile | 143.36 | 35.39 | 134.28 | 136.55 | 63.52 | 11.53 |
 | Same binary, queues off | 138.97 | 34.02 | 129.66 | 133.63 | 63.13 | 11.41 |
 | Two live queues | 138.05 | 33.84 | 126.17 | 130.11 | 60.77 | 11.50 |
-| Two queues + experimental CUDA sum | 140.55 | 34.22 | 128.45 | 131.68 | 64.18 | 11.68 |
+| Old CUDA sum, rejected | 140.55 | 34.22 | 128.45 | 131.68 | 64.18 | 11.68 |
 
 Fixed-slot results use three repetitions. The review case has only one set, with 1,045, 1,040, 1,048 and 1,044 prompt tokens respectively. For ordinary chat, one upstream set (seed 845) and one CUDA sum set (seed 951) reused 37–42 cached tokens after retries. Other ordinary sets reused one token. This affects input latency, so the fixed and review sets disable prefix caching.
 
@@ -32,8 +34,8 @@ Fixed-slot results use three repetitions. The review case has only one set, with
 |---|---:|---:|---:|
 | Two queues, long input to first visible content | 19% | 19% | 104.5 |
 | Two queues, ordinary simultaneous generation | 71% | 57% | 100.0 |
-| With CUDA sum, long input to first visible content | 20% | 19% | 104.1 |
-| With CUDA sum, ordinary simultaneous generation | 63% | 66% | 100.1 |
+| Old CUDA sum, long input to first visible content | 20% | 19% | 104.1 |
+| Old CUDA sum, ordinary simultaneous generation | 63% | 66% | 100.1 |
 | Upstream replicas, ordinary simultaneous generation | 40% | 38% | 100.4 |
 
 The two-queue configuration used 43,502 MiB per GPU process at readiness. The resident weights stay allocated while the host prepares its share, waits for work or services a long prompt. The large prefill path still runs the existing backend. Within small batches, the per-process counters show 223,111 calls to the live CPU executor, including 219,228 at batch size two. Across these counters 915,075 expert rows were assigned to CPU and 1,851,393 to GPU. That is 33.08% of counted rows on CPU. A row count gives neither the fraction of arithmetic nor its duration. Both workers reached all 40 layers without a recorded unsupported live graph.
@@ -42,7 +44,7 @@ The two-queue configuration used 43,502 MiB per GPU process at readiness. The re
 
 In a separate diagnostic pass, [360 live comparisons](runtime/data/graph-check.ndjson.gz) recomputed CPU outputs from the same inputs. All 160 layer checks for batches 1 and 2 agreed exactly by value. Batch 8 reached a maximum relative L2 error of 8.854 × 10⁻⁸. A second [mask test](moe/live_test.cpp) checked 320 executions across 40 layers, with 8,857,600 active floats matching and 10,803,200 masked floats left untouched. The [standalone CUDA join test](moe/join_test.cu) matched its ordered reference on 5,898,240 values per GPU in 256 cases on each card.
 
-The single-client 64-token greedy check produced matching response hashes for `before`, `off` and `graph2`. The experimental CUDA sum produced a different hash. Even the previous profile can change its output across longer concurrent trials. Operator checks alone do not establish identical end-to-end generation.
+The single-client 64-token greedy check produced matching response hashes for `before`, `off` and `graph2`. The original experimental CUDA sum produced a different hash. Even the previous profile can change its output across longer concurrent trials. Operator checks alone do not establish identical end-to-end generation.
 
 ## Separate direct llama.cpp comparison
 
@@ -56,6 +58,25 @@ When another workload began using GPU memory during warmup of the single-process
 | Fixed, two live queues per replica | 32.13 | 32.26 | 31.85 | 31.98 | 128.27 | 114.30 | 0.87 |
 
 The upstream control used a single `llama-server` process spanning both GPUs with layer splitting, four slots and a 69,400 MiB expert cache. Clients connected directly to it. With caches on multiple devices, [upstream init_host_part](https://github.com/ggml-org/llama.cpp/blob/525dba5653262812d0a607e9ef1d81a9c74a2fee/src/llama-moe-cache.cpp#L1771-L1780) declines the single-device host callback path. The two replicas each own a separate device cache, run their own attention and KV state and receive two requests. The 2.21× gain on ordinary traffic describes this entire change of deployment. The two-replica upstream and on/off controls above are essential for interpretation.
+
+## Corrected CUDA reduction
+
+The corrected kernel uses the pinned backend's sequence of one multiply followed by five fused multiply-adds. [All 6,205,440 logits](GRAPH_DIAGNOSTICS.md) agreed by value with the same-build control for two fixed prefixes over 24 steps. The 64-token single-client check now also agreed for the three paths.
+
+This was a fresh series of 18 groups and 72 streams, with three repetitions per workload, 96 compute cores, 16 helpers, two L40s and 256 tokens per client. Other processes used 440 and 446 MiB on the cards at the end of each request set. All four clients overlapped for at least 222 token increments each. The profiles ran in order `graph2`, `join2`, `off`. There were no excluded attempts.
+
+| Corrected build | C1 | C2 | C3 | C4 | Total | End to end | TTFT (s) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Ordinary, queues off | 34.10 | 32.91 | 34.24 | 32.91 | 134.11 | 120.84 | 0.63 |
+| Ordinary, two queues | 35.85 | 32.53 | 32.67 | 35.99 | 135.26 | 119.77 | 0.61 |
+| Ordinary, queues and fused sum | 35.79 | 33.55 | 33.55 | 35.79 | 138.87 | 123.39 | 0.61 |
+| Fixed, queues off | 31.94 | 32.07 | 33.00 | 32.87 | 129.87 | 114.89 | 0.83 |
+| Fixed, two queues | 32.40 | 32.40 | 33.75 | 33.75 | 132.32 | 116.22 | 0.85 |
+| Fixed, queues and fused sum | 32.66 | 32.66 | 33.46 | 33.60 | 132.38 | 116.95 | 0.84 |
+
+Ordinary totals increased 0.86% with the queues and 3.55% with both changes, relative to the disabled control. Replica assignment differed across ordinary requests. With slot IDs fixed, enabling the CUDA sum on top of two queues changed the total by only 0.05%. The observed ranges overlap. This small sample does not justify switching the default. The [three matched controls](runtime/data/corrected/graph.ndjson.gz) stand alone. Comparing them directly to a different run would mix hardware occupancy, start order and build changes.
+
+For this rerun, median GPU activity in the common ordinary decode interval was 73% / 69% with queues off, 73% / 73% with queues on, and 71.5% / 72.5% with both changes. It fell to 5–7% during loading and teardown. [Sampled GPU activity](runtime/data/corrected/graph-devices.ndjson.gz) includes all processes on each card.
 
 ## What runs in the graph
 
@@ -107,6 +128,9 @@ python3 -B systems/runtime/graph_report.py
 python3 -B systems/runtime/graph_report.py --shared
 python3 -B systems/runtime/graph_util.py
 python3 -B systems/runtime/graph_util.py --data systems/runtime/data/shared
+python3 -B systems/runtime/graph_report.py --corrected
+python3 -B systems/runtime/graph_util.py --data systems/runtime/data/corrected
+python3 -B systems/moe/check_logits.py
 python3 -B systems/runtime/test_graph.py
 python3 -B systems/moe/test_trace.py
 ~~~
@@ -163,3 +187,5 @@ python3 -B systems/runtime/graph_report.py working/graph2.ndjson
 Pass all matching client files to the report to check for missing pairs and changes in workload. The client refuses busy slots at the start. Other background work on the machine should be monitored independently. `--graph-check` recomputes the CPU reference on the first miss of each observed batch size and layer. Use it only in a separate diagnostic run.
 
 To repeat the direct control, use 112 IDs from `cores.py` and `--threads 96` for **both** `native` and `graph2`. Change the workload flags to `--block 1 --repeats 3 --limit 256 --control --skip-review`. See the [separate client events](runtime/data/shared/graph.ndjson.gz) and [worker allocations](runtime/data/shared/graph.json).
+
+To repeat the corrected comparison, use those 96-core settings for `graph2`, `join2` and `off` on the current live build. The original reduction is preserved in commit `86f2c5f` for historical inspection. The current `--graph-join` selects the corrected kernel.

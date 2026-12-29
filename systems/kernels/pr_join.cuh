@@ -27,7 +27,7 @@ static void pr_join_forward(ggml_backend_cuda_context &ctx, ggml_tensor *dst) {
     GGML_ASSERT(reply != nullptr);
     static thread_local bool announced = false;
     if (!announced) {
-        GGML_LOG_INFO("PR_JOIN CUDA ordered top-6 active, first batch %d\n",int(dst->ne[1]));
+        GGML_LOG_INFO("PR_JOIN CUDA ordered top-6 active, accumulation=fma, first batch %d\n",int(dst->ne[1]));
         announced = true;
     }
     const dim3 grid(5120/128,dst->ne[1]);

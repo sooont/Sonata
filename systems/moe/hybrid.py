@@ -45,7 +45,7 @@ def compare(old, new, steps):
     return metrics
 
 
-def run(args, dest, mode, temp, ids):
+def run(args, dest, mode, temp, ids, *, clock=False, poll=False):
     count = len(ids) - 4
     places = [ids[:1] + ids[-4:]] + [[i] for i in ids[1:count]]
     selected = mode.removesuffix("-trace")
@@ -78,6 +78,8 @@ def run(args, dest, mode, temp, ids):
         PR_GRAPH_LANES="0" if selected == "off" else "2",
         PR_GRAPH_JOIN=str(int(selected == "join")),
         PR_CUDA_TRACE=str(int(trace)),
+        PR_HOST_CLOCK=str(int(clock)),
+        PR_GRAPH_POLL=str(int(poll)),
     )
     logits = temp / (mode + ".logits")
     cmd = [
@@ -125,8 +127,8 @@ def run(args, dest, mode, temp, ids):
     return logits, durations
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
+def parse(description):
+    p = argparse.ArgumentParser(description=description)
     p.add_argument("--capture", type=Path, required=True)
     p.add_argument("--rank", type=Path, required=True)
     p.add_argument("--device", required=True, help="one CUDA ordinal or GPU UUID")
@@ -140,7 +142,9 @@ def main():
         "--lock-engram", action="store_true", help="requires sufficient memlock"
     )
     p.add_argument(
-        "--trace", action="store_true", help="add a separate Nsight Systems pass"
+        "--trace",
+        action="store_true",
+        help="trace each mode in a separate Nsight Systems pass",
     )
     p.add_argument(
         "weights", nargs=6, type=Path, help="five GGUF splits, then the Engram shard"
@@ -163,12 +167,17 @@ def main():
             p.error(f"missing file {file}")
     os.umask(0o077)
     args.out.mkdir(mode=0o700)
+    return args, ids
+
+
+def main():
+    args, ids = parse(__doc__)
     with tempfile.TemporaryDirectory(dir=args.out) as tmp:
         temp = Path(tmp)
         baseline = None
         modes = ["off", "graph", "join"]
         if args.trace:
-            modes.append("join-trace")
+            modes.extend(["off-trace", "graph-trace", "join-trace"])
         with (args.out / "summary.ndjson").open("x", encoding="utf8") as output:
             for mode in modes:
                 logits, us = run(args, args.out, mode, temp, ids)
