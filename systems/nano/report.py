@@ -1,0 +1,221 @@
+"""Audit and aggregate numeric records from bench_native.py and bench_http.py.
+
+One trial is a single four-request workload. Per-client medians never pool
+tokens across streams. No prompt, response, path or authentication data
+is included in the reduced records. Use local, trusted benchmark output.
+"""
+
+import argparse
+import itertools
+import json
+import math
+import statistics
+from pathlib import Path
+
+from bench_http import rate
+from source import require
+
+
+def same(a, b):
+    if a is None or b is None:
+        require(a is b, "unexpected missing value")
+    else:
+        require(math.isclose(a, b, rel_tol=1e-7, abs_tol=1e-8), "inconsistent timing")
+
+
+def rounded(x):
+    if x is None:
+        return None
+    require(math.isfinite(x), "bad value")
+    return round(x, 5)
+
+
+def median(xs):
+    xs = list(xs)
+    return rounded(statistics.median(xs)) if xs and None not in xs else None
+
+
+def http(d):
+    rows = []
+    for run in d["runs"]:
+        streams = run["rows"]
+        require(
+            len(streams) == 4 and [x["client"] for x in streams] == list(range(4)),
+            "expected four clients",
+        )
+        start = max(x["first"] for x in streams)
+        stop = min(x["last"] for x in streams)
+        first_body = [x["first_content_s"] for x in streams]
+        visible_start = max(
+            x["sent"] + t if t is not None else math.inf
+            for x, t in zip(streams, first_body, strict=True)
+        )
+        common = max(0, stop - start)
+        visible = max(0, stop - visible_start)
+        same(common, run["overlap_s"])
+        if "visible_overlap_s" in run:
+            same(visible, run["visible_overlap_s"])
+        elapsed = max(x["end"] for x in streams) - min(x["sent"] for x in streams)
+        same(elapsed, run["elapsed_s"])
+        sums = sum(x["completion"] for x in streams)
+        same(sums / elapsed, run["aggregate_e2e"])
+        ok = run["peak"] == 4 and common > 0
+        require(ok == run["overlap_valid"], "wrong concurrency flag")
+        overlap = []
+        body = []
+        for x in streams:
+            events = x["events"]
+            require(
+                x["finish"] in ("stop", "length") and 1 < x["completion"] <= d["limit"],
+                "invalid termination",
+            )
+            require(
+                events[-1][1] == x["completion"]
+                and x["sent"] <= x["first"] < x["last"] <= x["end"],
+                "invalid count or clock",
+            )
+            require(
+                all(a[0] < b[0] and a[1] < b[1] for a, b in itertools.pairwise(events)),
+                "non-increasing events",
+            )
+            same(events[0][0], x["first"])
+            same(events[-1][0], x["last"])
+            same(x["first"] - x["sent"], x["ttft_s"])
+            same(rate(events, start, stop), x["overlap_tps"])
+            same(rate(events, x["first"], x["last"]), x["decode_tps"])
+            same(x["completion"] / (x["end"] - x["sent"]), x["e2e_tps"])
+            overlap.append(x["overlap_tps"])
+            v = rate(events, visible_start, stop)
+            if "visible_overlap_tps" in x:
+                same(v, x["visible_overlap_tps"])
+            body.append(v)
+        passed = ok and min(overlap) >= 100
+        require(passed == run["all_four_100"], "invalid speed claim")
+        rows.append(
+            {
+                "peak": run["peak"],
+                "overlap_s": rounded(common),
+                "after_all_bodies_s": rounded(visible),
+                "aggregate_e2e": rounded(sums / elapsed),
+                "visible": sum(t is not None for t in first_body),
+                "passed": passed,
+                "prompt": [x["prompt"] for x in streams],
+                "completion": [x["completion"] for x in streams],
+                "finish": [x["finish"] for x in streams],
+                "forced_close": [x.get("forced_close") for x in streams],
+                "after_all_bodies_tps": [rounded(v) for v in body],
+                **{
+                    k: [rounded(x[k]) for x in streams]
+                    for k in (
+                        "overlap_tps",
+                        "decode_tps",
+                        "e2e_tps",
+                        "ttft_s",
+                        "p95_gap_ms",
+                        "first_content_s",
+                    )
+                },
+            }
+        )
+    require(rows and d["kind"] in ("chat", "fresh", "stagger", "code"), "missing trials")
+    metrics = {
+        k: [median(r[k][i] for r in rows) for i in range(4)]
+        for k in (
+            "overlap_tps",
+            "after_all_bodies_tps",
+            "decode_tps",
+            "e2e_tps",
+            "ttft_s",
+            "first_content_s",
+        )
+    }
+    return {
+        "type": "http",
+        "set": d["kind"],
+        "limit": d["limit"],
+        "source_tokens": d.get("source_tokens"),
+        "corpus": d.get("corpus"),
+        "fixed": d["fixed"],
+        "pinned": d["pin"],
+        "trials": rows,
+        "median": metrics,
+    }
+
+
+def native(d):
+    r = d["run"]
+    rows = []
+    for x in r["steady"]:
+        count = x["generated"][0]
+        require(
+            x["batch"] == 4
+            and x["generated"] == [count] * 4
+            and len(x["gaps_ms"]) == count - 1
+            and len(x["prompts"]) == 4,
+            "invalid batch",
+        )
+        same(sum(x["gaps_ms"]) * 0.001, x["decode_s"])
+        same((count - 1) / x["decode_s"], x["each_decode_tps"])
+        same(x["each_decode_tps"] * 4, x["batch_decode_tps"])
+        same(count * 4 / (x["prefill_all_s"] + x["decode_s"]), x["batch_e2e_tps"])
+        rows.append(
+            {
+                "prompts": x["prompts"],
+                "generated_sha256": x.get("generated_sha256"),
+                "steps": count,
+                **{
+                    k: rounded(x[k])
+                    for k in (
+                        "each_decode_tps",
+                        "batch_decode_tps",
+                        "batch_e2e_tps",
+                        "prefill_all_s",
+                        "decode_s",
+                        "gap_p95_ms",
+                    )
+                },
+            }
+        )
+    require(rows and d["kind"] in ("chat", "fresh", "stagger", "code"), "missing trials")
+    require(not any(x.get("bind_errors") for x in r["cpu_including_warmup"]), "bad affinity")
+    keys = (
+        "kind",
+        "capacity",
+        "hot",
+        "keep",
+        "asynchronous",
+        "graphs",
+        "stages",
+        "cpu_threads",
+        "relay",
+        "mapped",
+        "profile_collection",
+    )
+    return {
+        "type": "native",
+        **{k: d[k] for k in keys},
+        "relay_router": d.get("relay_router", False),
+        "source_tokens": d.get("source_tokens"),
+        "corpus": d.get("corpus"),
+        "dense_bits": d.get("dense_bits", 8),
+        "head_bits": d.get("head_bits", 8),
+        "fused": d.get("fused", False),
+        "cold_counts": d.get("cold_counts"),
+        "cold_by_block": d.get("cold_by_block"),
+        "trials": rows,
+        "live_mib": [v["live_mib"] for v in r["devices"]],
+        "cpu_including_warmup": r["cpu_including_warmup"],
+        "median_each_decode_tps": median(x["each_decode_tps"] for x in rows),
+    }
+
+
+def read(p):
+    d = json.loads(p.read_text(encoding="utf-8"))
+    return http(d) if "runs" in d else native(d)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("records", nargs="+", type=Path)
+    args = parser.parse_args()
+    print(json.dumps([read(p) for p in args.records], indent=2, allow_nan=False))

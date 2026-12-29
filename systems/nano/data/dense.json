@@ -1,0 +1,125 @@
+{
+  "revision": "001e8a39c5a0559a4da5683056bcc5547f0a2a18",
+  "parameters": 4136632320,
+  "tensors": 329,
+  "groups": {
+    "attention.wk": {
+      "tensors": 40,
+      "parameters": 912261120,
+      "reference_sq": 503608.49460373307,
+      "initial_w4_sq": 3763.0041104524616,
+      "fitted_w4_sq": 3483.291565836431,
+      "w8_sq": 14.607899779325779
+    },
+    "attention.wo": {
+      "tensors": 40,
+      "parameters": 251658240,
+      "reference_sq": 130986.28026440335,
+      "initial_w4_sq": 1005.3462880722111,
+      "fitted_w4_sq": 931.5077163448261,
+      "w8_sq": 3.9123117981947733
+    },
+    "attention.wo_gate": {
+      "tensors": 32,
+      "parameters": 150994944,
+      "reference_sq": 52573.83146518501,
+      "initial_w4_sq": 389.9010113378639,
+      "fitted_w4_sq": 360.900618006094,
+      "w8_sq": 1.513404697259292
+    },
+    "attention.wq": {
+      "tensors": 40,
+      "parameters": 402653184,
+      "reference_sq": 212819.36610918562,
+      "initial_w4_sq": 1602.7252815620575,
+      "fitted_w4_sq": 1483.844123800101,
+      "w8_sq": 6.223496198072845
+    },
+    "attention.wv": {
+      "tensors": 40,
+      "parameters": 459276288,
+      "reference_sq": 252264.0506787689,
+      "initial_w4_sq": 1911.6599002840398,
+      "fitted_w4_sq": 1770.19218303299,
+      "w8_sq": 7.424597621355613
+    },
+    "ffn.ffn.w1": {
+      "tensors": 4,
+      "parameters": 150994944,
+      "reference_sq": 62016.71280124737,
+      "initial_w4_sq": 468.9918644050178,
+      "fitted_w4_sq": 434.322317358716,
+      "w8_sq": 1.825033238386622
+    },
+    "ffn.ffn.w2": {
+      "tensors": 4,
+      "parameters": 150994944,
+      "reference_sq": 76226.69026096992,
+      "initial_w4_sq": 675.971903384782,
+      "fitted_w4_sq": 628.4669075266107,
+      "w8_sq": 2.6688595839874187
+    },
+    "attention.indexer.wk": {
+      "tensors": 8,
+      "parameters": 3145728,
+      "reference_sq": 225.05196469703574,
+      "initial_w4_sq": 1.8356878959899894,
+      "fitted_w4_sq": 1.703011702675807,
+      "w8_sq": 0.007156953115779842
+    },
+    "attention.indexer.wq_b": {
+      "tensors": 8,
+      "parameters": 12582912,
+      "reference_sq": 4167.549036747645,
+      "initial_w4_sq": 31.109586474879293,
+      "fitted_w4_sq": 28.82284928393416,
+      "w8_sq": 0.12089114862328464
+    },
+    "routed_expert_down_proj": {
+      "tensors": 28,
+      "parameters": 66060288,
+      "reference_sq": 38672.79490107425,
+      "initial_w4_sq": 295.71288945000407,
+      "fitted_w4_sq": 273.8875340717553,
+      "w8_sq": 1.1535625707147412
+    },
+    "routed_expert_up_proj": {
+      "tensors": 28,
+      "parameters": 66060288,
+      "reference_sq": 29563.876693445593,
+      "initial_w4_sq": 219.1525378544759,
+      "fitted_w4_sq": 202.86047857961992,
+      "w8_sq": 0.850232405649958
+    },
+    "shared_experts.w1": {
+      "tensors": 28,
+      "parameters": 352321536,
+      "reference_sq": 146810.9857729534,
+      "initial_w4_sq": 1109.4504387293043,
+      "fitted_w4_sq": 1027.2358903060742,
+      "w8_sq": 4.309246095385116
+    },
+    "shared_experts.w2": {
+      "tensors": 28,
+      "parameters": 352321536,
+      "reference_sq": 145012.88760156723,
+      "initial_w4_sq": 1125.4207175482986,
+      "fitted_w4_sq": 1042.2198457595398,
+      "w8_sq": 4.383109151873516
+    },
+    "output": {
+      "tensors": 1,
+      "parameters": 805306368,
+      "reference_sq": 229396.68364795292,
+      "initial_w4_sq": 1797.1105143986488,
+      "fitted_w4_sq": 1665.6795615221176,
+      "w8_sq": 6.990798374432896
+    }
+  },
+  "sums": {
+    "reference_sq": 1884345.2558019315,
+    "initial_w4_sq": 14397.392731850035,
+    "fitted_w4_sq": 13334.934603131485,
+    "w8_sq": 55.99059961637764
+  }
+}

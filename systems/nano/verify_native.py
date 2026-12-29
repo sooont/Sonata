@@ -3,12 +3,88 @@
 import argparse
 
 import torch
-from native import Device, History, Linear, unit
+from native import Device, History, Linear, relu_square, rms, unit
+
+
+def verify_fusion(dev):
+    from types import SimpleNamespace
+
+    import torch.nn.functional as F
+
+    f = dev.fusion
+
+    def rnd(*shape):
+        return torch.randn(*shape, device=dev.device)
+
+    def close(a, b):
+        torch.testing.assert_close(a, b, rtol=3e-5, atol=4e-6)
+
+    for b in (1, 2, 3, 4):
+        x = rnd(b, 1, 3, 3072)
+        c = SimpleNamespace(keep=rnd(3).sigmoid(), write=2 * rnd(3).sigmoid())
+        read, w = rnd(3).sigmoid(), rnd(3072)
+        z = f.read(x, read, w)
+        close(z, rms((x * read[:, None]).sum(-2), w))
+        side = rnd(b, 1, 3072)
+        for other in (None, side):
+            ref = z if other is None else z + other
+            close(
+                f.update(x, z, c, other), x * c.keep[:, None] + ref.unsqueeze(-2) * c.write[:, None]
+            )
+        g = rnd(b, 1, 1536)
+        value = rnd(b, 1, 24, 64)
+        weight = rnd(1536)
+        close(
+            f.normalize_gate(value, g, weight),
+            rms(value * F.silu(g).view(b, 1, 24, 64)).flatten(-2) * weight,
+        )
+        h, w = rnd(b, 768), rnd(768)
+        close(f.norm(h, w), rms(h, w))
+        close(f.square(h), relu_square(h))
+        history = rnd(b, 3, 16896)
+        conv = rnd(4, 16896)
+        for _ in range(5):
+            cur = rnd(b, 1, 16896)
+            combined = torch.cat([history, cur], 1)
+            q, k, v = F.silu((combined * conv).sum(dim=1, keepdim=True)).split(
+                (3072, 9216, 4608), dim=-1
+            )
+            got = f.conv(history, cur, conv)
+            torch.testing.assert_close(history, combined[:, 1:], rtol=0, atol=0)
+            close(got[0], unit(q.reshape(b, 1, 24, 128)))
+            close(got[1], unit(k.reshape(b, 1, 24, 3, 128)))
+            close(got[2], v.reshape(b, 1, 24, 3, 64))
+        ctrl = rnd(96, 3072) / 55
+        bias = rnd(24)
+        rate = -rnd(24).exp()
+        beta, decay = f.controls(z, ctrl, bias, rate)
+        w1, w2 = F.linear(z, ctrl).split((72, 24), -1)
+        close(beta, w1.reshape(b, 1, 24, 3).sigmoid())
+        close(decay, (F.softplus(w2 + bias) * rate).exp())
+        gate = rnd(512, 3072) / 55
+        offset = rnd(512) * 0.1
+        prob = F.linear(z[:, 0], gate).sigmoid()
+        top = (prob + offset).topk(10, dim=-1).indices
+        coef = prob.gather(1, top)
+        ids, p = f.route(z, gate, offset)
+        torch.testing.assert_close(ids.long(), top)
+        close(p, coef * (3.16 / coef.sum(1, keepdim=True)))
+        ids, p = f.route(z, torch.zeros_like(gate), torch.zeros_like(offset))
+        torch.testing.assert_close(ids.long(), torch.arange(10, device=dev.device).expand(b, -1))
+        close(p, torch.full_like(p, 0.316))
+        print("fused", b)
+
+    try:
+        f.read(x.half(), read, rnd(3072))
+    except ValueError:
+        pass
+    else:
+        raise ValueError("accepted a non-FP32 input")
 
 
 @torch.inference_mode()
 def run(lib, idx):
-    dev = Device(lib, idx)
+    dev = Device(lib, idx, fused=True)
     device = dev.device
     torch.cuda.set_device(device)
     torch.backends.cuda.matmul.allow_tf32 = False
@@ -82,6 +158,44 @@ def run(lib, idx):
             print("history", hot, start)
         finally:
             h.close()
+    for k, n in [(768, 1024), (3072, 256), (4096, 128), (12288, 64)]:
+        source = rand(n, k).bfloat16()
+        source[0].zero_()
+        source[1, :32] = torch.arange(-16, 16, device=device)
+        source[2, :32] = 1
+        source[3, :32] = -1
+        layer = Linear(dev, source, bits=4)
+        octets = layer.weights.reshape(-1, 4)
+        q = torch.cat([octets & 15, octets >> 4], 1).float().view(n, -1, 32) - 8
+        reconstructed = q * layer.scale[..., None]
+        expanded = layer.restore(0, n)
+        torch.testing.assert_close(expanded, reconstructed.half().view(n, k), rtol=0, atol=0)
+        w = source.float().view(n, -1, 32)
+        hi = w.amax(-1, keepdim=True)
+        lo = w.amin(-1, keepdim=True)
+        d = (-torch.where(lo.abs() > hi.abs(), lo, hi) / 8).half().float()
+        simple = (w / torch.where(d == 0, 1, d)).round().clamp_(-8, 7) * d
+        loss = (reconstructed - w).square().sum(-1)
+        initial = (simple - w).square().sum(-1)
+        if (loss > initial * (1 + 1e-5) + 1e-8).any():
+            raise ValueError("W4 scale fit regressed")
+        for b in (1, 2, 3, 4, 7):
+            x = rand(b, k)
+            x[0, :32].zero_()
+            actual = layer(x)
+            if b <= 4:
+                gx = x.view(b, -1, 32)
+                scale = gx.abs().amax(-1) * (1 / 127)
+                a = (gx / scale.clamp_min(1e-30)[..., None]).round()
+                ref = torch.einsum("btk,ntk->bnt", a, q)
+                ref = (ref * (scale[:, None, :] * layer.scale[None, :, :].float())).sum(-1)
+            else:
+                ref = torch.nn.functional.linear(x.half(), expanded).float()
+            e = error(actual, ref)
+            if e > 0.0001 or not torch.isfinite(actual).all():
+                raise ValueError(("w4", b, k, e))
+        print("w4", k, n, round(loss.sum().item() / initial.sum().item(), 6))
+    verify_fusion(dev)
     print("verified")
 
 

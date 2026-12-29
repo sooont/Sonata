@@ -3,9 +3,11 @@
 The pinned llama.cpp converter handles metadata, non-experts and the Tekken
 vocabulary. The routed projections are already quantized by fit.cu. They are
 copied byte for byte. Passing --native-mx keeps all routed MXFP4 codes.
+Optionally fit the same W4 weights used by the native small-batch graph.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -66,7 +68,9 @@ def export(o):
     for k, v in PIN.items():
         require(digest(root / k) == v, "use the pinned upstream tree")
     sys.path[:0] = [str(root / "gguf-py"), str(root)]
-    os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", CUDA_VISIBLE_DEVICES="")
+    os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1")
+    if o.w4_library is None:
+        os.environ["CUDA_VISIBLE_DEVICES"] = ""
     import gguf
     import torch
     from conversion.nemochonk import NemoChonkModel
@@ -75,10 +79,44 @@ def export(o):
     mx = gguf.GGMLQuantizationType.MXFP4
     iq = gguf.GGMLQuantizationType.IQ2_XXS
     seen = set()
+    dense = {}
+    if o.w4_library:
+        from conversion.base import LazyTorchTensor
+        from dense_gguf import convert
+        from dense_study import eligible
+        from native import Device
+
+        torch.cuda.set_device(o.device)
+        device = Device(o.w4_library, o.device, dense_bits=4)
+        print("W4 dense mode", o.device, flush=True)
 
     class Text(NemoChonkModel):
         model_arch = NemoChonkModel.model_arch
         no_mtp = True
+
+        def modify_tensors(self, data_torch, name, bid):
+            for key, tensor in super().modify_tensors(data_torch, name, bid):
+                if o.w4_library and eligible(name):
+                    matrix = LazyTorchTensor.to_eager(tensor)
+                    require(key not in dense and matrix.ndim == 2, "unexpected matrix")
+                    codes = convert(matrix, device, gguf)
+                    dense[key] = (tuple(reversed(matrix.shape)), hashlib.sha256(codes).hexdigest())
+                    self.gguf_writer.add_tensor(
+                        key, codes, raw_dtype=gguf.GGMLQuantizationType.Q4_0
+                    )
+                    if len(dense) % 25 == 0:
+                        print("W4 projections", len(dense), flush=True)
+                else:
+                    yield key, tensor
+
+        def tensor_force_quant(self, name, new_name, bid, n_dims):
+            if o.w4_library:
+                return (
+                    gguf.GGMLQuantizationType.BF16
+                    if name == "tok_embeddings.weight"
+                    else gguf.GGMLQuantizationType.F32
+                )
+            return super().tensor_force_quant(name, new_name, bid, n_dims)
 
         def prepare_tensors(self):
             add = self.gguf_writer.add_tensor
@@ -136,9 +174,20 @@ def export(o):
         "invalid metadata",
     )
     actual = {}
-    import hashlib
 
+    dense_read = 0
+    n_params = 0
     for t in reader.tensors:
+        if t.name in dense:
+            shape, h = dense[t.name]
+            require(
+                t.tensor_type == gguf.GGMLQuantizationType.Q4_0
+                and tuple(t.shape) == shape
+                and hashlib.sha256(t.data).hexdigest() == h,
+                "changed W4 projection",
+            )
+            dense_read += 1
+            n_params += int(np.prod(shape))
         if not PAT.fullmatch(t.name):
             continue
         key = routed_key(t.name)
@@ -153,6 +202,19 @@ def export(o):
             require(hashlib.sha256(t.data).hexdigest() == rec[key]["sha256"], "changed IQ2 bytes")
         actual[key] = int(t.n_bytes)
     require(set(actual) == seen, "exported expert set changed")
+    if o.w4_library:
+        require(
+            dense_read == len(dense) == 329 and n_params == 4136632320,
+            "wrong dense tensor coverage",
+        )
+        require(
+            any(
+                t.name == "token_embd.weight" and t.tensor_type == gguf.GGMLQuantizationType.BF16
+                for t in reader.tensors
+            ),
+            "expected BF16 input lookup",
+        )
+        print("checked W4", dense_read, n_params, flush=True)
     print("checked", len(actual), "matrices", sum(actual.values()), "bytes", flush=True)
     sha = digest(tmp)
     os.link(tmp, o.output)
@@ -169,5 +231,9 @@ if __name__ == "__main__":
     g.add_argument("--archive", type=Path)
     g.add_argument("--native-mx", action="store_true")
     p.add_argument("--threads", type=int, default=6)
+    p.add_argument(
+        "--w4-library", type=Path, help="native CUDA library for matching Q4_0 dense projections"
+    )
+    p.add_argument("--device", type=int, default=0)
     os.umask(0o077)
     export(p.parse_args())

@@ -16,4 +16,4 @@ trap 'rm -f -- "$tmp/host.o"; rmdir -- "$tmp"' EXIT
     -I"$CUDA_HOME/include" -I"$1/ggml/src" -c "$here/cpu_experts.cpp" -o "$tmp/host.o"
 "${NVCC}" -O3 -std=c++17 "-arch=sm_${CUDA_ARCH}" "-ccbin=$CUDAHOSTCXX" \
     -Xcompiler=-fPIC,-pthread --shared -I"$1/ggml/src" "$here/experts.cu" \
-    "$here/trunk.cu" "$here/history.cu" "$tmp/host.o" -o "$2"
+    "$here/trunk.cu" "$here/history.cu" "$here/fusion.cu" "$tmp/host.o" -o "$2"

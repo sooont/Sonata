@@ -1,10 +1,12 @@
 """Run fixed-work decode on a batch of different chat prompts, without an HTTP server.
 
 Generate all steps even after EOS. This is an engine benchmark, not a score
-of answer quality. Save only timings, prompt lengths and optional routing counts.
+of answer quality. Save timing, lengths and a digest of deterministic generated ids for comparison.
+Routing counts are optional.
 """
 
 import argparse
+import hashlib
 import itertools
 import json
 import os
@@ -13,7 +15,7 @@ import time
 from pathlib import Path
 
 import torch
-from engine import Model, Profile, memory, placement
+from engine import Model, Profile, memory, plan_profile
 from source import require
 
 
@@ -57,12 +59,14 @@ def timed(ctx, prompts, count, width, graphs, details=False):
             emit("logits", i, round(out.float().std().item(), 4), round(out.max().item(), 4))
         first.append(out.argmax(-1).cpu())
     x = torch.stack(first)
+    generated = [x]
     ready = time.perf_counter()
     stamps = [ready]
     for step in range(1, count):
         out = ctx.run(x, capture=graphs, width=width)
         x = out.argmax(-1, keepdim=True).cpu()
         stamps.append(time.perf_counter())
+        generated.append(x)
     if not torch.isfinite(out).all():
         raise ValueError("invalid final logits")
     for part in ctx.parts:
@@ -71,6 +75,9 @@ def timed(ctx, prompts, count, width, graphs, details=False):
     gaps = [1000 * (b - a) for a, b in itertools.pairwise(stamps)]
     record = {
         "prompts": lengths,
+        "generated_sha256": hashlib.sha256(
+            torch.stack(generated).numpy().astype("<i8", copy=False).tobytes()
+        ).hexdigest(),
         "generated": [count] * n,
         "batch": n,
         "context_bucket": width,
@@ -147,11 +154,14 @@ def configure(o):
     if not 8 <= o.steps <= 65536 or not 1 <= o.trials <= 50 or not 1 <= o.batch <= 4:
         raise ValueError("expected 1..4 clients, 8..65536 tokens and 1..50 repeats")
     cores = {} if not o.cores else dict(zip(o.devices, o.cores, strict=True))
+    if o.profile is None and (o.cold_counts is not None or o.keep is not None or o.mapped):
+        raise ValueError("offload policy requires --profile")
     if o.profile:
         record = json.loads(o.profile.read_text(encoding="utf-8"))
         require(record["kind"] != o.kind, "use held-out requests")
-        place = placement(record["counts"], o.keep)
-        require(len(place) == 28, "expected 28 calibrated blocks")
+        place = plan_profile(
+            o.snapshot, record["counts"], o.keep, o.devices, o.cuts, o.cold_counts, o.relay
+        )
     else:
         place = {}
     return place, cores
@@ -162,7 +172,15 @@ def main(o):
     os.umask(0o077)
     torch.backends.cuda.matmul.allow_tf32 = False
     place, cores = configure(o)
-    prompt = encode(o.snapshot, o.questions, o.kind, o.batch)
+    fingerprint = None
+    if o.kind == "code":
+        from corpus import make_prompts
+        from mistral_common.tokens.tokenizers.mistral import MistralTokenizer
+
+        tokenizer = MistralTokenizer.from_file(str(o.snapshot / "tekken.json"))
+        prompt, fingerprint = make_prompts(tokenizer, o.source_tokens, o.batch)
+    else:
+        prompt = encode(o.snapshot, o.questions, o.kind, o.batch)
     profile = Profile() if o.collect else None
     emit("begin", o.kind, list(map(len, prompt)), memory(o.devices))
     model = Model(
@@ -179,6 +197,10 @@ def main(o):
         progress=emit,
         mapped=o.mapped,
         relay=o.relay,
+        fused=o.fused,
+        dense_bits=o.dense_bits,
+        head_bits=o.head_bits,
+        relay_router=o.relay_router,
     )
     try:
         data = run_group(model, prompt, o, profile)
@@ -189,14 +211,24 @@ def main(o):
             "capacity": o.capacity,
             "hot": o.hot,
             "cap": o.cap,
-            "keep": o.keep if place else 512,
+            "keep": (o.keep or 496)
+            if place and o.cold_counts is None
+            else (None if place else 512),
+            "cold_counts": o.cold_counts,
+            "cold_by_block": {str(k): 512 - len(v) for k, v in place.items()},
             "asynchronous": not o.serial,
             "graphs": not o.eager,
             "stages": [len(s.blocks) for s in model.stages],
             "cpu_threads": [len(cores.get(i, [])) for i in o.devices],
             "relay": o.relay,
+            "relay_router": o.relay_router,
+            "fused": o.fused,
+            "dense_bits": o.dense_bits,
+            "head_bits": o.head_bits or o.dense_bits,
             "mapped": o.mapped,
             "profile_collection": bool(profile),
+            "corpus": fingerprint,
+            "source_tokens": o.source_tokens if fingerprint else None,
             "run": data,
         }
         write(o.result, record)
@@ -225,11 +257,31 @@ if __name__ == "__main__":
     p.add_argument("--cuts", type=groups)
     p.add_argument("--cap", type=int, default=128)
     p.add_argument("--batch", type=int, default=4)
-    p.add_argument("--kind", choices=["fresh", "chat", "stagger"], default="chat")
+    p.add_argument("--kind", choices=["fresh", "chat", "stagger", "code"], default="chat")
+    p.add_argument(
+        "--source-tokens",
+        type=int,
+        default=4096,
+        help="actual source tokens before chat framing for --kind code",
+    )
     p.add_argument("--steps", type=int, default=128)
     p.add_argument("--trials", type=int, default=3)
     p.add_argument("--capacity", type=int, default=4096)
     p.add_argument("--hot", type=int)
+    p.add_argument(
+        "--relay-router",
+        action="store_true",
+        help="dispatch the normalized input and select experts on the peer GPU",
+    )
+    p.add_argument(
+        "--dense-bits", type=int, choices=(4, 8), default=8, help="dense matrix weight precision"
+    )
+    p.add_argument(
+        "--head-bits", type=int, choices=(4, 8), help="override dense bits for output vocabulary"
+    )
+    p.add_argument(
+        "--fused", action="store_true", help="use fused CUDA operations during small-batch decode"
+    )
     p.add_argument("--serial", action="store_true")
     p.add_argument("--eager", action="store_true")
     p.add_argument(
@@ -247,7 +299,13 @@ if __name__ == "__main__":
         action="store_true",
         help="stage cold weights over PCIe instead of using the CPU pool",
     )
-    p.add_argument("--keep", type=int, default=496)
+    subset = p.add_mutually_exclusive_group()
+    subset.add_argument(
+        "--keep", type=int, help="GPU experts per block, default 496 with a profile"
+    )
+    subset.add_argument(
+        "--cold-counts", type=groups, help="cold expert count per GPU across all its blocks"
+    )
     p.add_argument(
         "--cores", type=groups, action="append", help="one core list per device, for host routing"
     )

@@ -6,6 +6,7 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 from cuda_exec import CUDAExperts
+from fusion import Fusion
 
 P = ct.c_void_p
 I = ct.c_int
@@ -17,12 +18,18 @@ def ptr(t):
 
 
 class Device:
-    def __init__(self, library, index, max_tokens=128, q8=True):
+    def __init__(self, library, index, max_tokens=128, q8=True, fused=False, dense_bits=8):
+        if dense_bits not in (4, 8):
+            raise ValueError("unsupported weight precision")
+        self.dense_bits = dense_bits
         self.device = torch.device("cuda", index)
         self.moe = CUDAExperts(library, self.device, max_tokens, q8)
         self.lib = ct.CDLL(str(Path(library).resolve()))
         for k, args in {
             "pr_gdp": [P] * 7 + [I, I, P],
+            "pr_fit4": [P, P, P, I, P],
+            "pr_restore4": [P, P, P, I, P],
+            "pr_dense4": [P] * 5 + [S, I, I, I, P],
             "pr_dense8": [P] * 5 + [S, I, I, I, P],
             "pr_history": [P] * 6 + [I] * 5 + [P],
             "pr_host_alloc": [S],
@@ -31,6 +38,7 @@ class Device:
             f = getattr(self.lib, k)
             f.argtypes = args
             f.restype = P if k == "pr_host_alloc" else I
+        self.fusion = Fusion(self.device, self.lib) if fused else None
         self.temp = torch.empty(4 * 16384 * 36 // 32, dtype=torch.uint8, device=self.device)
 
     @property
@@ -65,9 +73,12 @@ class Device:
 
 
 class Linear:
-    """Independent 32-value symmetric signed-byte groups. Small batches use DP4A."""
+    """Signed W4 or W8 codes per 32 weights. Small batches use DP4A."""
 
-    def __init__(self, device, raw, quant=True):
+    def __init__(self, device, raw, quant=True, bits=None):
+        self.bits = device.dense_bits if bits is None else bits
+        if self.bits not in (4, 8):
+            raise ValueError("expected 4 or 8 weight bits")
         self.dev = device
         self.n, self.k = raw.shape
         self.quant = quant
@@ -75,10 +86,23 @@ class Linear:
             self.weights = raw.to(device=self.dev.device, dtype=torch.float32).contiguous()
             return
         if self.k % 256 or self.k > 16384 or self.n > 262144 or self.n * self.k > 2**31 - 1:
-            raise ValueError("unsupported Q8 matrix")
+            raise ValueError("unsupported weight dimensions")
         dev = self.dev.device
-        self.weights = torch.empty((self.n, self.k), device=dev, dtype=torch.int8)
         self.scale = torch.empty((self.n, self.k // 32), device=dev, dtype=torch.float16)
+        if self.bits == 4:
+            if self.n * self.k % 512:
+                raise ValueError("W4 needs complete 512-weight tiles")
+            self.weights = torch.empty((self.n, self.k // 2), device=dev, dtype=torch.uint8)
+            with torch.cuda.device(dev):
+                for i in range(0, self.n, 2048):
+                    w = raw[i : i + 2048].to(device=dev, dtype=torch.float32).contiguous()
+                    rc = device.lib.pr_fit4(
+                        ptr(w), ptr(self.weights[i]), ptr(self.scale[i]), w.numel(), device.stream
+                    )
+                    if rc:
+                        raise RuntimeError(f"W4 fit failed {rc}")
+            return
+        self.weights = torch.empty((self.n, self.k), device=dev, dtype=torch.int8)
         for i in range(0, self.n, 2048):
             x = raw[i : i + 2048].to(device=dev, dtype=torch.float32).reshape(-1, self.k // 32, 32)
             s = x.abs().amax(-1).mul_(1 / 127).clamp_min_(2**-24).to(torch.float16)
@@ -87,7 +111,39 @@ class Linear:
                 (x / s[..., None]).round_().clamp_(-127, 127).reshape(-1, self.k)
             )
 
-    def __call__(self, x):
+    def restore(self, first, stop):
+        if not self.quant or not 0 <= first < stop <= self.n:
+            raise ValueError("invalid dense rows")
+        if self.bits == 8:
+            return (
+                self.weights[first:stop].view(-1, self.k // 32, 32)
+                * self.scale[first:stop, :, None]
+            ).view(-1, self.k)
+        if (stop - first) * self.k % 512:
+            raise ValueError("incomplete W4 tile")
+        out = self.scale.new_empty((stop - first, self.k))
+        with torch.cuda.device(self.dev.device):
+            rc = self.dev.lib.pr_restore4(
+                ptr(self.weights[first]),
+                ptr(self.scale[first]),
+                ptr(out),
+                out.numel(),
+                self.dev.stream,
+            )
+        if rc:
+            raise RuntimeError(f"W4 expansion failed {rc}")
+        return out
+
+    def __call__(self, x, out=None):
+        if out is not None and (
+            not self.quant
+            or x.numel() // self.k > 4
+            or out.shape != (*x.shape[:-1], self.n)
+            or not out.is_contiguous()
+            or out.device != self.dev.device
+            or out.dtype != torch.float32
+        ):
+            raise ValueError("expected a private small-batch output buffer")
         if not self.quant:
             return F.linear(x, self.weights)
         if x.shape[-1] != self.k or x.device != self.dev.device or x.dtype != torch.float32:
@@ -96,16 +152,15 @@ class Linear:
         if b > 4:
             parts = []
             for i in range(0, self.n, 16384):
-                w = (
-                    self.weights[i : i + 16384].reshape(-1, self.k // 32, 32)
-                    * self.scale[i : i + 16384, :, None]
-                )
-                parts.append(F.linear(x.half(), w.reshape(-1, self.k)).float())
+                w = self.restore(i, min(self.n, i + 16384))
+                parts.append(F.linear(x.half(), w).float())
             return torch.cat(parts, -1)
         x = x.contiguous()
-        out = torch.empty((*x.shape[:-1], self.n), device=x.device, dtype=x.dtype)
+        if out is None:
+            out = torch.empty((*x.shape[:-1], self.n), device=x.device, dtype=x.dtype)
         with torch.cuda.device(self.dev.device):
-            rc = self.dev.lib.pr_dense8(
+            op = self.dev.lib.pr_dense8 if self.bits == 8 else self.dev.lib.pr_dense4
+            rc = op(
                 ptr(self.weights),
                 ptr(self.scale),
                 ptr(x),

@@ -133,6 +133,16 @@ class Request:
             1,
             left,
         )
+        self.reasoning_budget = -1
+        self.thinking = False
+        self.reasoning_tokens = 0
+        self.forced_at = None
+        if self.chat:
+            if "reasoning_budget" in payload:
+                self.reasoning_budget = integer(payload["reasoning_budget"], -1, 2**20)
+            elif (payload.get("reasoning_effort") or "low") == "low" and app.reasoning_budget >= 0:
+                # Keep space for the closing marker and the visible answer.
+                self.reasoning_budget = min(app.reasoning_budget, max(0, self.limit // 2 - 2))
         self.identifier = ("chatcmpl-" if self.chat else "cmpl-") + secrets.token_hex(10)
         self.created = int(time.time())
         self.start = time.perf_counter()
@@ -152,6 +162,21 @@ class Request:
 
     def accept(self, token, now):
         self.generated += 1
+        if self.chat:
+            if (
+                self.thinking
+                and token != self.vocab.leave
+                and self.reasoning_budget >= 0
+                and self.reasoning_tokens >= self.reasoning_budget
+            ):
+                token = self.vocab.leave
+                self.forced_at = self.generated
+            if token == self.vocab.enter:
+                self.thinking = True
+            elif token == self.vocab.leave:
+                self.thinking = False
+            elif self.thinking:
+                self.reasoning_tokens += 1
         self.prev = token
         if self.first is None:
             self.first = now
@@ -195,6 +220,8 @@ def response(job, alias):
             "predicted_n": n,
             "predicted_ms": gen * 1000,
             "predicted_per_second": (n - 1) / gen,
+            "reasoning_budget": job.reasoning_budget,
+            "forced_close": job.forced_at is not None and n >= job.forced_at,
         }
         if job.stream or finish:
             choice = {"index": 0, "finish_reason": finish}
@@ -230,7 +257,10 @@ def response(job, alias):
 
 
 class Scheduler:
-    def __init__(self, slots, capacity, vocab, alias):
+    def __init__(self, slots, capacity, vocab, alias, reasoning_budget=-1, sampler=None, join_ms=0):
+        self.sampler = sampler
+        self.join_s = number(join_ms, 0, 50) / 1000
+        self.reasoning_budget = integer(reasoning_budget, -1, 2**20)
         self.slots = slots
         self.capacity = capacity
         self.vocab = vocab
@@ -259,6 +289,17 @@ class Scheduler:
     def batch(self):
         with self.cond:
             self.cond.wait_for(lambda: not self.online or any(self.jobs))
+            if (
+                self.join_s
+                and self.online
+                and None in self.jobs
+                and all(j is None or (j.prev is None and j.prompt_cursor == 0) for j in self.jobs)
+            ):
+                # Bound the delay to one initial batch. Never wait for new requests
+                # while an existing slot has either prefill or decode work in flight.
+                self.cond.wait_for(
+                    lambda: not self.online or None not in self.jobs, timeout=self.join_s
+                )
             return [job for job in self.jobs if job] if self.online else []
 
     def status(self):

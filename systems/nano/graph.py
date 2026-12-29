@@ -66,6 +66,9 @@ class GDP:
         self.gate = linear("attention.wo_gate")
         self.beta = linear("attention.w_beta", False)
         self.decay = linear("attention.w_decay", False)
+        if self.dev.fusion:
+            self.controls = torch.cat((self.beta.weights, self.decay.weights))
+            self.beta.weights, self.decay.weights = self.controls.split((72, 24))
         self.bias = get("attention.decay.dt_bias")
         self.rate = -get("attention.decay.A_log").exp()
         self.conv = torch.cat(
@@ -82,6 +85,11 @@ class GDP:
     def __call__(self, x, state, pos, width):
         b, t, _ = x.shape
         history, r = state
+        if (f := self.dev.fusion) and t == 1 and b <= 4:
+            q, k, v = f.conv(history, self.qkv(x), self.conv)
+            beta, decay = f.controls(x, self.controls, self.bias, self.rate)
+            y = self.dev.gdp(q, k, v, beta, decay, r)
+            return self.output(f.normalize_gate(y, self.gate(x), self.norm))
         seq = torch.cat((history, self.qkv(x)), 1)
         z = seq[:, :t] * self.conv[0]
         for j in (1, 2, 3):
@@ -198,9 +206,12 @@ class Block:
         if self.routed:
             self.read = get("shortcut_moe_reader.read_logit").sigmoid()
             self.pre = get("shortcut_moe_pre_norm.weight")
-            self.gate = linear("gate", False, side)
-            self.bias = get("router_biases")
-            self.reduce = linear("routed_expert_down_proj", True, side)
+            control = relay.peer if relay and relay.router else (side or device)
+            self.gate = linear("gate", False, control)
+            self.bias = (
+                raw("router_biases").to(device=control.device, dtype=torch.float32).contiguous()
+            )
+            self.reduce = linear("routed_expert_down_proj", True, control)
             self.expand = linear("routed_expert_up_proj", True, side)
             self.routed_norm = get("routed_expert_norm.weight")
             self.bank = Bank(
@@ -210,19 +221,33 @@ class Block:
     def state(self, b, capacity, hot=None):
         return self.mixer.state(b, capacity, hot)
 
-    def routed_branch(self, x):
-        b, t = x.shape[:2]
-        z = read_streams(x, self.read, self.pre).view(-1, 3072)
-        prob = self.gate(z).sigmoid()
-        ids = (prob + self.bias).topk(10, dim=-1).indices
+    def route(self, z, device, small, scratch=None, out=None):
+        if small:
+            ids, coef = device.fusion.route(z, self.gate.weights, self.bias, scratch)
+        else:
+            prob = self.gate(z).sigmoid()
+            top = (prob + self.bias).topk(10, dim=-1).indices
+            coef = prob.gather(1, top)
+            coef = coef * (3.16 / coef.sum(-1, keepdim=True).clamp_min(1e-4))
+            ids = top.int()
         if self.recorder is not None:
             self.recorder(self.index, ids)
-        coef = torch.gather(prob, 1, ids)
-        coef = coef * (3.16 / coef.sum(-1, keepdim=True).clamp_min(1e-4))
-        latent = self.reduce(z)
+        return self.reduce(z, out=out), ids, coef
+
+    def routed_branch(self, x):
+        b, t = x.shape[:2]
         device = self.side or self.dev
-        y = (self.relay or device.moe).project(self.bank, latent, ids.int(), coef)
-        return self.expand(rms(y, self.routed_norm)).view(b, t, 3072)
+        f = device.fusion
+        small = f is not None and t == 1 and b <= 4
+        read = f.read if small else read_streams
+        z = read(x, self.read, self.pre).view(-1, 3072)
+        if self.relay and self.relay.router:
+            y = self.relay.dispatch(self, z, small)
+        else:
+            latent, ids, coef = self.route(z, device, small)
+            y = (self.relay or device.moe).project(self.bank, latent, ids, coef)
+        norm = f.norm if small else rms
+        return self.expand(norm(y, self.routed_norm)).view(b, t, 3072)
 
     def __call__(self, x, state, pos, width, parallel=None):
         side = None
@@ -236,6 +261,16 @@ class Block:
                 side = self.routed_branch(x)
         elif self.routed:
             side = self.routed_branch(x)
+        if (f := self.dev.fusion) and x.size(1) == 1 and len(x) <= 4:
+            hidden = f.read(x, self.attn.read, self.attn_norm)
+            main = f.update(x, self.mixer(hidden, state, pos, width), self.attn)
+            if not self.ffn:
+                return main
+            z = f.read(main, self.connection.read, self.ffn_norm)
+            shared = self.down(f.square(self.up(z)))
+            if self.routed and parallel is not None:
+                torch.cuda.current_stream(x.device).wait_stream(parallel)
+            return f.update(main, shared, self.connection, side)
         hidden = read_streams(x, self.attn.read, self.attn_norm)
         main = self.attn.update(x, self.mixer(hidden, state, pos, width))
         if not self.ffn:

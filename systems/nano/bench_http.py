@@ -65,6 +65,8 @@ def stream(port, auth, barrier, start, ordinal, prompt, o, seed, delay):
     body = json.dumps(data).encode("utf-8")
     events = []
     first_text = None
+    forced_close = None
+    budget = None
     finish = None
     done = False
     usage = {}
@@ -98,6 +100,8 @@ def stream(port, auth, barrier, start, ordinal, prompt, o, seed, delay):
                 require("error" not in obj, "stream failed")
                 usage = obj.get("usage") or usage
                 t = obj.get("timings") or {}
+                forced_close = t.get("forced_close", forced_close)
+                budget = t.get("reasoning_budget", budget)
                 n = t.get("predicted_n")
                 if n is not None and n > 0 and (not events or n > events[-1][1]):
                     events.append([now, n])
@@ -133,6 +137,10 @@ def stream(port, auth, barrier, start, ordinal, prompt, o, seed, delay):
         "ttft_s": t0 - sent,
         "first_piece_s": first_piece - sent,
         "first_content_s": None if first_text is None else first_text - sent,
+        "first_content": first_text,
+        "after_content_tps": rate(events, first_text, last) if first_text is not None else None,
+        "forced_close": forced_close,
+        "reasoning_budget": budget,
         "decode_tps": (n - n0) / (last - t0),
         "e2e_tps": n / (end - sent),
         "p95_gap_ms": percentile(gaps, 0.95),
@@ -164,6 +172,9 @@ def trial(o, auth, prompts, seed):
     elapsed = max(x["end"] for x in rows) - min(x["sent"] for x in rows)
     for x in rows:
         x["overlap_tps"] = rate(x["events"], a, b)
+    visible_start = max(x["first_content"] or math.inf for x in rows)
+    for row in rows:
+        row["visible_overlap_tps"] = rate(row["events"], visible_start, b)
     valid = b > a and peak == jobs
     passed = valid and all(x["overlap_tps"] >= 100 for x in rows)
     print(
@@ -185,6 +196,7 @@ def trial(o, auth, prompts, seed):
         "rows": rows,
         "elapsed_s": elapsed,
         "overlap_s": max(0, b - a),
+        "visible_overlap_s": max(0, b - visible_start),
         "peak": peak,
         "aggregate_e2e": sum(x["completion"] for x in rows) / elapsed,
         "overlap_valid": valid,
@@ -208,7 +220,8 @@ def main(o):
             "expected an owner-only key",
         )
     auth = "Bearer " + key.read_text(encoding="ascii").strip()
-    questions = json.loads(o.questions.read_text(encoding="utf-8"))[o.kind][: o.clients]
+    workload = json.loads(o.questions.read_text(encoding="utf-8"))
+    questions = workload[o.kind][: o.clients]
     require(len(questions) == o.clients, "wrong prompt count")
     require(o.alias in [m["id"] for m in get(o.port, auth, "/v1/models")["data"]], "wrong model")
     rows = [trial(o, auth, questions, 770 + i * 4) for i in range(o.runs)]
@@ -221,6 +234,8 @@ def main(o):
         "runs": rows,
         "mean_e2e_tps": statistics.mean(r["aggregate_e2e"] for r in rows),
     }
+    if o.kind == "code":
+        meta.update(corpus=workload["corpus"], source_tokens=workload["source_tokens"])
     with o.result.open("x", encoding="ascii", newline="\n") as f:
         print(json.dumps(meta, allow_nan=False), file=f)
 
@@ -236,7 +251,7 @@ if __name__ == "__main__":
     p.add_argument("--port", type=int, required=True)
     p.add_argument("--key-file", type=Path, required=True)
     p.add_argument("--alias", default="mistral-5-nano")
-    p.add_argument("--kind", choices=["chat", "fresh", "stagger"], default="chat")
+    p.add_argument("--kind", choices=["chat", "fresh", "stagger", "code"], default="chat")
     p.add_argument("--limit", type=int, default=128)
     p.add_argument("--clients", type=int, default=4, choices=range(1, 5))
     p.add_argument("--runs", type=int, default=3)

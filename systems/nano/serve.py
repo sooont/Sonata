@@ -10,7 +10,8 @@ from pathlib import Path
 
 import torch
 from bench_native import groups
-from engine import Model, memory, placement
+from engine import Model, memory, plan_profile
+from sampling import Nucleus
 from worker import Scheduler, Vocabulary, listen
 
 
@@ -56,7 +57,7 @@ def bucket(length, capacity):
 
 
 def deliver(scheduler, jobs, logits):
-    tokens = pick(logits, jobs)
+    tokens = (scheduler.sampler or pick)(logits, jobs)
     now = time.perf_counter()
     for job, token in zip(jobs, tokens, strict=True):
         done = job.accept(token, now)
@@ -122,10 +123,18 @@ def serve(o):
         raise ValueError("unsupported capacity")
     cores = {} if not o.cores else dict(zip(o.devices, o.cores, strict=True))
     profiles = {}
+    if o.profile is None and (o.cold_counts is not None or o.keep is not None or o.mapped):
+        raise ValueError("offload policy requires --profile")
     if o.profile:
-        profiles = placement(json.loads(o.profile.read_text(encoding="utf-8"))["counts"], o.keep)
-        if len(profiles) != 28:
-            raise ValueError("incomplete profile")
+        profiles = plan_profile(
+            o.snapshot,
+            json.loads(o.profile.read_text(encoding="utf-8"))["counts"],
+            o.keep,
+            o.devices,
+            o.cuts,
+            o.cold_counts,
+            o.relay,
+        )
     vocabulary = Vocabulary(o.snapshot / "tekken.json")
     model = Model(
         o.snapshot,
@@ -140,8 +149,15 @@ def serve(o):
         progress=print,
         mapped=o.mapped,
         relay=o.relay,
+        fused=o.fused,
+        dense_bits=o.dense_bits,
+        head_bits=o.head_bits,
+        relay_router=o.relay_router,
     )
-    app = Scheduler(o.slots, o.capacity, vocabulary, o.alias)
+    sampler = Nucleus(o.shortlist) if o.shortlist else None
+    app = Scheduler(
+        o.slots, o.capacity, vocabulary, o.alias, o.reasoning_budget, sampler, o.join_ms
+    )
 
     def stop(*args):
         # Do not take a scheduler lock from the signal handler.
@@ -157,6 +173,8 @@ def serve(o):
                 print("ready", o.slots, o.capacity, memory(o.devices), flush=True)
                 while jobs := app.batch():
                     tick(app, ctx, jobs, o.chunk)
+                if sampler:
+                    print("nucleus", sampler.rows, "full sorts", sampler.fallbacks, flush=True)
     finally:
         model.close()
 
@@ -173,7 +191,36 @@ if __name__ == "__main__":
     p.add_argument("--cuts", type=groups)
     p.add_argument("--capacity", type=int, default=4096)
     p.add_argument("--slots", type=int, default=4)
+    p.add_argument(
+        "--join-ms", type=float, default=0, help="initial coalescing window in milliseconds"
+    )
+    p.add_argument(
+        "--shortlist",
+        type=int,
+        default=0,
+        help="batched top-p prefix, 0 for original multinomial path",
+    )
+    p.add_argument(
+        "--reasoning-budget",
+        type=int,
+        default=-1,
+        help="optional cap on low-effort reasoning, -1 preserves model behavior",
+    )
     p.add_argument("--hot", type=int)
+    p.add_argument(
+        "--relay-router",
+        action="store_true",
+        help="dispatch the normalized input and select experts on the peer GPU",
+    )
+    p.add_argument(
+        "--dense-bits", type=int, choices=(4, 8), default=8, help="dense matrix weight precision"
+    )
+    p.add_argument(
+        "--head-bits", type=int, choices=(4, 8), help="override dense bits for output vocabulary"
+    )
+    p.add_argument(
+        "--fused", action="store_true", help="use fused CUDA operations during small-batch decode"
+    )
     p.add_argument("--cap", type=int, default=128)
     p.add_argument("--chunk", type=int, default=128)
     p.add_argument(
@@ -182,7 +229,13 @@ if __name__ == "__main__":
         help="only for an immutable previously authenticated snapshot and archive",
     )
     p.add_argument("--profile", type=Path)
-    p.add_argument("--keep", type=int, default=496)
+    subset = p.add_mutually_exclusive_group()
+    subset.add_argument(
+        "--keep", type=int, help="GPU experts per block, default 496 with a profile"
+    )
+    subset.add_argument(
+        "--cold-counts", type=groups, help="cold expert count per GPU across all its blocks"
+    )
     p.add_argument("--mapped", action="store_true")
     p.add_argument("--relay", action="store_true")
     p.add_argument("--cores", type=groups, action="append")

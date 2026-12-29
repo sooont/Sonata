@@ -10,12 +10,17 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from bench_http import rate
 from codec import LEVELS, repack, unpack
-from engine import layout, placement
+from dense_gguf import ggml_rows, native_rows
+from engine import budget_placement, layout, placement
 from export import routed_key
 from graph import pattern
 from native import History
+from numeric_eval import sample, score
 from pack import dimensions
+from report import median, same
+from sampling import Nucleus, choose
 from serve import bucket, pick, tick
 from source import blocks
 from worker import CHAT, Request, Scheduler, Server, response
@@ -96,6 +101,51 @@ class TestNano(unittest.TestCase):
             with self.assertRaises(ValueError):
                 f(packed[:, ::2], scale)
 
+    def test_q4_0(self):
+        # Reference implements the two public layouts one scalar at a time.
+        codes = np.arange(256, dtype=np.uint8).reshape(8, 32)
+        scales = (np.arange(-8, 8, dtype=np.float16) / 4).reshape(8, 2)
+        scales[1, 0] = -0.0
+        packed = ggml_rows(codes, scales)
+        self.assertEqual(packed.shape, (8, 36))
+        for i in range(8):
+            for g in range(2):
+                blk = packed[i, 18 * g : 18 * (g + 1)]
+                self.assertEqual(blk[:2].tobytes(), scales[i, g].tobytes())
+                for j in range(32):
+                    raw = codes[i, g * 16 + (j // 8) * 4 + j % 4]
+                    actual = blk[2 + j % 16] >> (4 * (j // 16)) & 15
+                    self.assertEqual(actual, raw >> (4 * (j // 4 % 2)) & 15)
+        back, values = native_rows(packed[::-1])
+        self.assertTrue(np.array_equal(back, codes[::-1]))
+        self.assertEqual(values.tobytes(), scales[::-1].tobytes())
+        with self.assertRaises(ValueError):
+            native_rows(packed[:, :-1])
+        with self.assertRaises(ValueError):
+            ggml_rows(codes, scales.astype(np.float32))
+
+    def test_numeric_score(self):
+        self.assertTrue(score("  1,024.0\n", "1024", True)["exact"])
+        self.assertTrue(score("-19", "-19.00", True)["exact"])
+        for text in ("", "19", "-19 dollars", "answer -19", "-1,9"):
+            self.assertFalse(score(text, "-19", True)["exact"])
+        self.assertFalse(score("12", "12", False)["exact"])
+        self.assertTrue(score("answer: 12", "12", True)["last_number_match"])
+        self.assertEqual(len(set(sample(1319))), 1319)
+        self.assertEqual(sample(10), sample(100)[:10])
+
+    def test_rates(self):
+        events = [[0.25, 1], [0.5, 2], [1.0, 5]]
+        self.assertEqual(rate(events, 0.25, 1.0), 4 / 0.75)
+        self.assertEqual(rate(events, 0.5, 0.75), 0)
+        self.assertIsNone(rate(events, 1.0, 0.5))
+        self.assertIsNone(median([2.5, None, 3.5]))
+        self.assertEqual(median([1, 2, 60, 4]), 3)
+        with self.assertRaises(ValueError):
+            same(0.0, None)
+        with self.assertRaises(ValueError):
+            same(100, 99)
+
     def test_architecture(self):
         text = "M-M-M*EMEMEM*EMEMEMEM*EMEMEMEM*EMEMEMEM*EMEMEMEM*EMEMEMEM*EMEMEM*EMEM-M-"
         self.assertEqual({i: j for j, i, m in pattern(text) if m.endswith("E")}, blocks(text))
@@ -114,6 +164,28 @@ class TestNano(unittest.TestCase):
         self.assertEqual(routed_key("blk.23.ffn_down_exps.weight"), (23, "w2"))
         for key in ("w1", "w2"):
             self.assertEqual(np.prod(dimensions(key)), 415236096)
+
+    def test_stage_budget(self):
+        counts = {
+            "4": [2] * 512,
+            "7": [4] * 256 + [0] * 256,
+            "25": [2] * 512,
+            "29": [0] * 128 + [4] * 128 + [2] * 256,
+        }
+        a = budget_placement(counts, [1, 3], [20], [100, 250], relay=True)
+        self.assertEqual(sorted(a), [7, 29])
+        self.assertEqual(a[7].tolist(), list(range(262)))
+        self.assertEqual(a[29].tolist(), list(range(28)) + list(range(128, 512)))
+        self.assertEqual(budget_placement(counts, [0, 1], None, [0, 0]), {})
+        rem = budget_placement(counts, [0, 1], None, [1022, 769])
+        self.assertEqual([len(rem[k]) for k in [4, 7]], [1, 1])
+        self.assertEqual(sum(512 - len(v) for v in rem.values()), 1022 + 769)
+        for lim in [[-2, 0], [1], [0, 1023], [0, 0, 0]]:
+            with self.assertRaises(ValueError):
+                budget_placement(counts, [0, 1], None, lim)
+        counts["29"][50] = 1
+        with self.assertRaises(ValueError):
+            budget_placement(counts, [0, 1], None, [1, 1])
 
     def test_placement_and_kv_view(self):
         counts = [0] * 512
@@ -178,6 +250,21 @@ class TestNano(unittest.TestCase):
         self.assertEqual(packets[-3]["choices"][0]["delta"], {"content": "中"})
         self.assertEqual(packets[-2]["choices"][0]["finish_reason"], "stop")
 
+    def test_reasoning_cap(self):
+        app = Scheduler(4, 1024, Vocab(), "demo", reasoning_budget=2)
+        a = make(app, 0, limit=32)
+        for token in (10, 65, 65, 65, 66, 2):
+            a.accept(token, a.start + 0.1 * a.generated)
+        record = next(response(a, app.alias))
+        self.assertTrue(record["timings"]["forced_close"])
+        self.assertEqual(a.reasoning_tokens, 2)
+        self.assertEqual(record["choices"][0]["message"]["content"], "B")
+        for params in ({"reasoning_effort": "high"}, {"reasoning_budget": -1}):
+            b = Request(app, CHAT, {"messages": [{"role": "user", "content": "a"}], **params})
+            self.assertEqual(b.reasoning_budget, -1)
+        short = make(app, 1, limit=6)
+        self.assertEqual(short.reasoning_budget, 1)
+
     def test_sampler(self):
         app = Scheduler(4, 1024, Vocab(), "demo")
         a, b = make(app, 0), make(app, 1)
@@ -187,6 +274,45 @@ class TestNano(unittest.TestCase):
         for _ in range(8):
             u, v = pick(x, [a, b])
             self.assertEqual(u, v)
+
+    def test_nucleus(self):
+        c = np.array([0.5, 0.7, 0.85, 1.0])
+        self.assertEqual(choose(c, [8, 7, 6, 5], 0.5, 0.99), 8)
+        self.assertEqual(choose(c, [8, 7, 6, 5], 0.51, 0.99), 7)
+        self.assertEqual(choose(c, [8, 7, 6, 5], 1, 0.99), 5)
+        app = Scheduler(4, 1024, Vocab(), "demo", sampler=Nucleus(8), join_ms=2)
+        jobs = [make(app, i) for i in range(4)]
+        logits = torch.arange(128, dtype=torch.float32).repeat(4, 1)
+        for i, j in enumerate(jobs):
+            j.seed = 414
+            j.temperature = [0, 0.4, 0.4, 1][i]
+            j.top_p = [0.95, 0.95, 0.95, 1][i]
+        fast = app.sampler
+        for _ in range(8):
+            a, b, c, d = fast(logits, jobs)
+            self.assertEqual(a, 127)
+            self.assertEqual(b, c)
+            self.assertIn(b, {126, 127})
+            self.assertTrue(0 <= d < 128)
+        self.assertEqual(fast.fallbacks, 8)
+        j = make(app, 0)
+        j.seed = 13
+        j.top_p = 0.7
+        j.temperature = 1
+        probs = torch.tensor([[0.4, 0.25, 0.15, 0.11, 0.09]], dtype=torch.float32)
+        j2 = make(app, 1)
+        j2.seed, j2.temperature, j2.top_p = j.seed, 1, j.top_p
+        short, wide = Nucleus(2), Nucleus(5)
+        for _ in range(25):
+            self.assertEqual(short.sample(probs, [j]), wide.sample(probs, [j2]))
+        self.assertEqual(short.fallbacks, 25)
+        self.assertEqual(wide.fallbacks, 0)
+        j.temperature = 1e-40
+        self.assertEqual(fast(logits[:1], [j]), [127])
+        with self.assertRaises(ValueError):
+            Nucleus(1)
+        with self.assertRaises(ValueError):
+            Scheduler(2, 1024, Vocab(), "demo", join_ms=500)
 
     def test_http(self):
         app = Scheduler(4, 1024, Vocab(), "demo")

@@ -59,10 +59,14 @@ class Stage:
         head=False,
         mapped=False,
         peer=None,
+        fused=False,
+        dense_bits=8,
+        head_bits=None,
+        relay_router=False,
     ):
         self.index = index
-        self.dev = Device(library, index, cap)
-        self.side = Device(library, index, cap)
+        self.dev = Device(library, index, cap, fused=fused, dense_bits=dense_bits)
+        self.side = Device(library, index, cap, fused=fused, dense_bits=dense_bits)
         self.compute = torch.cuda.Stream(device=index)
         self.branch = torch.cuda.Stream(device=index) if asynchronous else None
         self.blocks = []
@@ -73,8 +77,8 @@ class Stage:
             if not asynchronous:
                 raise ValueError("relay requires asynchronous execution")
             with torch.cuda.device(peer):
-                remote = Device(library, peer, cap)
-            self.relay = Relay(self.side, remote, cap)
+                remote = Device(library, peer, cap, fused=relay_router, dense_bits=dense_bits)
+            self.relay = Relay(self.side, remote, cap, relay_router)
         for desc in blocks:
             subset = placement.get(desc[0])
             if subset is not None and self.team is None and not mapped:
@@ -108,7 +112,7 @@ class Stage:
                 .sigmoid()
             )
             self.norm = raw.tensor("norm.weight").to(self.dev.device, torch.float32)
-            self.head = Linear(self.dev, raw.tensor("output.weight"))
+            self.head = Linear(self.dev, raw.tensor("output.weight"), bits=head_bits)
         if self.relay:
             torch.cuda.synchronize(peer)
         torch.cuda.synchronize(index)
@@ -231,8 +235,14 @@ class Model:
         progress=None,
         mapped=False,
         relay=False,
+        fused=False,
+        dense_bits=8,
+        head_bits=None,
+        relay_router=False,
     ):
         started = time.perf_counter()
+        if relay_router and (not fused or not relay):
+            raise ValueError("the remote router requires --fused and --relay")
         self.devices = devices
         self.cap = cap
         self.stages = []
@@ -269,6 +279,10 @@ class Model:
                             b == len(specs),
                             mapped,
                             peer,
+                            fused,
+                            dense_bits,
+                            head_bits,
+                            relay_router,
                         )
                     )
                     if progress:
@@ -304,6 +318,8 @@ class Context:
         if not 1 <= b <= min(model.cap, 256) or not 1 <= capacity <= 2**20 or b * capacity > 2**24:
             raise ValueError("bad request dimensions")
         self.model = model
+        if b > 4 and any(s.relay and s.relay.router for s in model.stages):
+            raise ValueError("remote router decode workspace supports at most four requests")
         self.b = b
         self.capacity = capacity
         self.lengths = [0] * b
@@ -383,21 +399,28 @@ class Profile:
 
     def __init__(self):
         self.counts = {}
+        self.scratch = {}
 
     def __call__(self, block, ids):
         key = block
         if key not in self.counts:
             self.counts[key] = torch.zeros(512, dtype=torch.long, device=ids.device)
-        flat = ids.flatten()
-        self.counts[key].scatter_add_(0, flat, torch.ones_like(flat))
+        n = ids.numel()
+        if key not in self.scratch or self.scratch[key][0].numel() < n:
+            size = max(n, 40)
+            self.scratch[key] = (
+                torch.empty(size, dtype=torch.long, device=ids.device),
+                torch.ones(size, dtype=torch.long, device=ids.device),
+            )
+        flat, one = self.scratch[key]
+        flat[:n].copy_(ids.flatten())
+        self.counts[key].scatter_add_(0, flat[:n], one[:n])
 
     def result(self):
         return {str(k): v.tolist() for k, v in self.counts.items()}
 
 
-def placement(profile, keep):
-    if not 1 <= keep < 512:
-        raise ValueError("expected 1..511 GPU experts")
+def counts_by_block(profile):
     out = {}
     for k, counts in profile.items():
         a = np.asarray(counts)
@@ -407,7 +430,71 @@ def placement(profile, keep):
             or a.min() < 0
             or a.max() > 10**12
             or a.sum() == 0
+            or int(k) in out
         ):
             raise ValueError("bad counts")
-        out[int(k)] = np.sort(np.argsort(-a.astype(np.int64), kind="stable")[:keep])
+        out[int(k)] = a.astype(np.int64)
     return out
+
+
+def placement(profile, keep):
+    if not 1 <= keep < 512:
+        raise ValueError("expected 1..511 GPU experts")
+    return {
+        k: np.sort(np.argsort(-a, kind="stable")[:keep])
+        for k, a in counts_by_block(profile).items()
+    }
+
+
+def budget_placement(profile, devices, cuts, budgets, relay=False):
+    """Minimize total observed misses for fixed counts of equal-sized cold experts.
+
+    The budget order is the physical device order. In relay mode the first
+    stage stores its experts on device 1. Keep at least one expert per bank.
+    Break equal-frequency ties by filling the fewest partially placed banks
+    for that frequency, to avoid paying for extra host dispatches.
+    """
+    spans = layout(40, devices, cuts)
+    require(len(budgets) == len(spans), "provide one cold count per device")
+    counts = counts_by_block(profile)
+    require(all(0 <= k < 40 for k in counts), "bad block id")
+    require(len({int(a.sum()) for a in counts.values()}) == 1, "inconsistent calibration lengths")
+    out = {}
+    for i, (_, start, stop) in enumerate(spans):
+        limit = budgets[(i + int(relay)) % len(spans)]
+        layers = sorted(k for k in counts if start <= k < stop)
+        if type(limit) is not int or not 0 <= limit <= 511 * len(layers):
+            raise ValueError("impossible per-device cold count")
+        if not limit:
+            continue
+        order = {k: np.argsort(-counts[k], kind="stable")[::-1][:-1] for k in layers}
+        by_freq = {}
+        for k, ids in order.items():
+            for j in ids:
+                by_freq.setdefault(int(counts[k][j]), {}).setdefault(k, []).append(j)
+        cold = {}
+        for _, buckets in sorted(by_freq.items()):
+            keys = sorted(buckets, key=lambda k: (k not in cold, -len(buckets[k]), k))
+            for k in keys:
+                ids = buckets[k][:limit]
+                cold.setdefault(k, []).extend(ids)
+                limit -= len(ids)
+                if not limit:
+                    break
+            if not limit:
+                break
+        for k, ids in cold.items():
+            keep = np.ones(512, dtype=bool)
+            keep[ids] = False
+            out[k] = np.flatnonzero(keep)
+    require(sum(512 - len(v) for v in out.values()) == sum(budgets), "budget mismatch")
+    return out
+
+
+def plan_profile(snapshot, counts, keep, devices, cuts, budgets, relay):
+    p = json.loads((Path(snapshot) / "params.json").read_text(encoding="utf-8"))
+    expected = {i for i, _, name in pattern(p["hybrid_layer_pattern"]) if name.endswith("E")}
+    require(len(counts) == 28 and {int(k) for k in counts} == expected, "incomplete profile")
+    if budgets is None:
+        return placement(counts, keep if keep is not None else 496)
+    return budget_placement(counts, devices, cuts, budgets, relay)
