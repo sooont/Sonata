@@ -1,0 +1,256 @@
+"""A direct text graph over native safetensors and PocketRoute's expert archive.
+
+No GGUF reader, llama context or serving engine participates in this path.
+Blocks are grouped by Mistral's hybrid pattern. State is owned by the caller.
+"""
+
+import re
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+from cuda_exec import Bank
+from native import History, Linear, relu_square, rms, unit
+from source import HEADERS, header, require, verify
+
+
+def pattern(text):
+    out = []
+    start = 0
+    for i, m in enumerate(re.finditer(r"[M*][-E]?", text)):
+        require(m.start() == start, "non-contiguous architecture")
+        out.append((i, start, m.group(0)))
+        start = m.end()
+    require(start == len(text) and len(out) == 40, "wrong layer pattern")
+    return out
+
+
+class Store:
+    def __init__(self, path, names=None, check=True):
+        self.path = Path(path)
+        if names is None:
+            names = list(HEADERS)
+        if check:
+            verify(self.path, names)
+        self.table = {t.name: t for name in names for t in header(self.path / name, name)}
+        self.maps = {name: np.memmap(self.path / name, mode="c", dtype=np.uint8) for name in names}
+
+    def tensor(self, key):
+        desc = self.table[key]
+        dtype = {"BF16": torch.bfloat16, "F32": torch.float32}[desc.dtype]
+        source = self.maps[desc.file]
+        y = torch.frombuffer(source, dtype=dtype, offset=desc.start, count=int(np.prod(desc.shape)))
+        return y.reshape(desc.shape)
+
+
+class Connector:
+    def __init__(self, get, prefix):
+        self.read = get(prefix + ".reader.read_logit").sigmoid()
+        self.write = 2 * get(prefix + ".writer.write_logit").sigmoid()
+        self.keep = 1 - 0.1 * (-get(prefix + ".writer.discount.retention_logit")).sigmoid()
+
+    def update(self, x, y):
+        return x * self.keep[:, None] + y.unsqueeze(-2) * self.write[:, None]
+
+
+def read_streams(x, logits, w):
+    return rms((x * logits[:, None]).sum(-2), w)
+
+
+class GDP:
+    def __init__(self, get, linear, dev):
+        self.dev = dev
+        self.qkv = linear(["attention.wq", "attention.wk", "attention.wv"])
+        self.output = linear("attention.wo")
+        self.gate = linear("attention.wo_gate")
+        self.beta = linear("attention.w_beta", False)
+        self.decay = linear("attention.w_decay", False)
+        self.bias = get("attention.decay.dt_bias")
+        self.rate = -get("attention.decay.A_log").exp()
+        self.conv = torch.cat(
+            [get("attention." + name + "_conv1d.weight") for name in "qkv"]
+        ).T.contiguous()
+        self.norm = get("attention.o_norm.weight")
+
+    def state(self, b, capacity, hot):
+        return (
+            torch.zeros(b, 3, 16896, device=self.dev.device),
+            torch.zeros(b, 24, 64, 128, device=self.dev.device),
+        )
+
+    def __call__(self, x, state, pos, width):
+        b, t, _ = x.shape
+        history, r = state
+        seq = torch.cat((history, self.qkv(x)), 1)
+        z = seq[:, :t] * self.conv[0]
+        for j in (1, 2, 3):
+            z = z + seq[:, j : j + t] * self.conv[j]
+        history.copy_(seq[:, t:])
+        q, k, v = F.silu(z).split((3072, 9216, 4608), dim=-1)
+        q = unit(q.reshape(b, t, 24, 128)).contiguous()
+        k = unit(k.reshape(b, t, 24, 3, 128)).contiguous()
+        v = v.reshape(b, t, 24, 3, 64).contiguous()
+        beta = self.beta(x).reshape(b, t, 24, 3).sigmoid()
+        decay = (F.softplus(self.decay(x) + self.bias) * self.rate).exp()
+        y = self.dev.gdp(q, k, v, beta, decay, r)
+        gated = y * F.silu(self.gate(x)).reshape(b, t, 24, 64)
+        normalized = rms(gated).flatten(-2) * self.norm
+        return self.output(normalized)
+
+
+class MQA:
+    def __init__(self, get, linear, dev):
+        self.dev = dev
+        self.qkv = linear(["attention.wq", "attention.wk", "attention.wv"])
+        self.output = linear("attention.wo")
+        self.q_index = linear("attention.indexer.wq_b")
+        self.k_index = linear("attention.indexer.wk")
+        self.weight = linear("attention.indexer.weights_proj", False)
+
+        def ln(prefix):
+            return [get("attention.indexer." + prefix + suffix) for suffix in (".weight", ".bias")]
+
+        self.q_norm = ln("q_input_norm")
+        self.k_norm = ln("k_norm")
+
+    def state(self, b, capacity, hot):
+        return (
+            History(self.dev, b, capacity, hot),
+            torch.zeros((b, capacity, 128), dtype=torch.float16, device=self.dev.device),
+        )
+
+    def __call__(self, x, state, pos, width):
+        b, t, _ = x.shape
+        cache, index = state
+        q, k, v = self.qkv(x).split((4096, 256, 256), dim=-1)
+        q = q.reshape(b, t, 16, 256)
+        pair = torch.cat((k, v), dim=-1).half().contiguous()
+        cells = pos[:, None] + torch.arange(t, dtype=torch.int32, device=x.device)
+        loc = cells + cache.capacity * torch.arange(b, dtype=torch.int32, device=x.device)[:, None]
+        future = torch.arange(width, device=x.device)[None, None, :] > cells[:, :, None]
+        if cache.capacity > 2048:
+            key = F.layer_norm(self.k_index(x), (128,), *self.k_norm, 1e-6)
+            index.view(-1, 128).index_copy_(0, loc.long().flatten(), key.half().view(-1, 128))
+        hot = None
+        if width > 2048:
+            query = self.q_index(F.layer_norm(x, (3072,), *self.q_norm, 1e-6))
+            coef = self.weight(x) * (512**-0.5)
+            scores = torch.bmm(query.view(b, t * 4, 128), index[:, :width].float().transpose(1, 2))
+            score = (scores.view(b, t, 4, width).relu() * coef.unsqueeze(-1)).sum(2)
+            hot = score.masked_fill_(future, -torch.inf).topk(2048, dim=-1, sorted=False).indices
+            hot = hot.sort(dim=-1).values
+        if hot is not None and t * 2048 < width:
+            selected = cache.run(pos, t, pair, ids=hot.int()).reshape(b, t, 2048, 512)
+            allowed = hot <= cells.unsqueeze(-1)
+            K, V = selected.float().chunk(2, dim=-1)
+            logits = (q @ K.transpose(-1, -2)) * (1 / 16)
+            z = logits.masked_fill_(~allowed[:, :, None, :], -torch.inf).softmax(-1) @ V
+        else:
+            rows = cache.run(pos, t, pair, width=width)
+            allowed = ~future
+            if hot is not None:
+                allowed = allowed & torch.zeros_like(allowed).scatter_(-1, hot, True)
+            K, V = rows.float().chunk(2, dim=-1)
+            logits = torch.bmm(q.reshape(b, t * 16, 256), K.transpose(1, 2)).view(
+                b, t, 16, width
+            ) * (1 / 16)
+            prob = logits.masked_fill_(~allowed[:, :, None, :], -torch.inf).softmax(-1)
+            z = torch.bmm(prob.view(b, t * 16, width), V)
+        return self.output(z.reshape(b, t, 4096))
+
+
+class Block:
+    def __init__(self, store, folder, desc, device, side=None, check=True, subset=None, relay=None):
+        self.index, i, pattern = desc
+        self.dev = device
+        self.side = side
+        self.relay = relay
+        self.recorder = None
+        self.routed = pattern.endswith("E")
+        self.ffn = len(pattern) == 2
+        self.recurrent = pattern[0] == "M"
+
+        def raw(name):
+            j = i + (pattern.endswith("-") and name.startswith("ffn"))
+            return store.tensor(f"layers.{j}." + name)
+
+        def get(name):
+            return raw(name).to(device=device.device, dtype=torch.float32).contiguous()
+
+        def linear(name, quant=True, target=None):
+            weight = (
+                torch.cat([raw(s + ".weight") for s in name])
+                if isinstance(name, list)
+                else raw(name + ".weight")
+            )
+            return Linear(target or device, weight, quant)
+
+        self.attn_norm = get("attention_norm.weight")
+        self.attn = Connector(get, "attention_connection")
+        self.mixer = (GDP if self.recurrent else MQA)(get, linear, device)
+        if self.ffn:
+            self.ffn_norm = get("ffn_norm.weight")
+            self.connection = Connector(get, "ffn_connection")
+            prefix = "shared_experts" if self.routed else "ffn.ffn"
+            self.up = linear(prefix + ".w1")
+            self.down = linear(prefix + ".w2")
+        if self.routed:
+            self.read = get("shortcut_moe_reader.read_logit").sigmoid()
+            self.pre = get("shortcut_moe_pre_norm.weight")
+            self.gate = linear("gate", False, side)
+            self.bias = get("router_biases")
+            self.reduce = linear("routed_expert_down_proj", True, side)
+            self.expand = linear("routed_expert_up_proj", True, side)
+            self.routed_norm = get("routed_expert_norm.weight")
+            self.bank = Bank(
+                folder, self.index, relay.peer.device if relay else device.device, subset, check
+            )
+
+    def state(self, b, capacity, hot=None):
+        return self.mixer.state(b, capacity, hot)
+
+    def routed_branch(self, x):
+        b, t = x.shape[:2]
+        z = read_streams(x, self.read, self.pre).view(-1, 3072)
+        prob = self.gate(z).sigmoid()
+        ids = (prob + self.bias).topk(10, dim=-1).indices
+        if self.recorder is not None:
+            self.recorder(self.index, ids)
+        coef = torch.gather(prob, 1, ids)
+        coef = coef * (3.16 / coef.sum(-1, keepdim=True).clamp_min(1e-4))
+        latent = self.reduce(z)
+        device = self.side or self.dev
+        y = (self.relay or device.moe).project(self.bank, latent, ids.int(), coef)
+        return self.expand(rms(y, self.routed_norm)).view(b, t, 3072)
+
+    def __call__(self, x, state, pos, width, parallel=None):
+        side = None
+        if self.routed and parallel is not None:
+            if self.side is None or self.side is self.dev:
+                raise ValueError("parallel route requires separate workspace")
+            # The shortcut reads the streams before attention. Only the final
+            # merge waits for both this branch and the shared expert.
+            parallel.wait_stream(torch.cuda.current_stream(x.device))
+            with torch.cuda.stream(parallel):
+                side = self.routed_branch(x)
+        elif self.routed:
+            side = self.routed_branch(x)
+        hidden = read_streams(x, self.attn.read, self.attn_norm)
+        main = self.attn.update(x, self.mixer(hidden, state, pos, width))
+        if not self.ffn:
+            return main
+        shared = self.down(
+            relu_square(self.up(read_streams(main, self.connection.read, self.ffn_norm)))
+        )
+        if self.routed:
+            if parallel is not None:
+                torch.cuda.current_stream(x.device).wait_stream(parallel)
+            shared = shared + side
+        return self.connection.update(main, shared)
+
+
+def release(states):
+    for cache, _ in states:
+        if isinstance(cache, History):
+            cache.close()

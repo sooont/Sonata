@@ -1,0 +1,80 @@
+{
+  "repo": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+  "revision": "001e8a39c5a0559a4da5683056bcc5547f0a2a18",
+  "snapshot_bytes": 63329304222,
+  "safetensors_bytes": 63290582542,
+  "payload_bytes": 63283851710,
+  "tensor_count": 60861,
+  "matrices": 28672,
+  "routed_parameters": 90194313216,
+  "routed_bits_per_weight": 4.25,
+  "groups": {
+    "mtp/BF16": {
+      "bytes": 158148608,
+      "tensors": 24
+    },
+    "mtp/F32": {
+      "bytes": 9046016,
+      "tensors": 9
+    },
+    "mtp/packed_e2m1": {
+      "bytes": 1610612736,
+      "tensors": 1024
+    },
+    "mtp/scale_u8": {
+      "bytes": 100663296,
+      "tensors": 1024
+    },
+    "text/BF16": {
+      "bytes": 9996222910,
+      "tensors": 1028
+    },
+    "text/F32": {
+      "bytes": 154198016,
+      "tensors": 132
+    },
+    "text/packed_e2m1": {
+      "bytes": 45097156608,
+      "tensors": 28672
+    },
+    "text/scale_u8": {
+      "bytes": 2818572288,
+      "tensors": 28672
+    },
+    "vision/BF16": {
+      "bytes": 3339231232,
+      "tensors": 276
+    }
+  },
+  "expert_sublayer_to_block": {
+    "5": 3,
+    "7": 4,
+    "9": 5,
+    "12": 7,
+    "14": 8,
+    "16": 9,
+    "18": 10,
+    "21": 12,
+    "23": 13,
+    "25": 14,
+    "27": 15,
+    "30": 17,
+    "32": 18,
+    "34": 19,
+    "36": 20,
+    "39": 22,
+    "41": 23,
+    "43": 24,
+    "45": 25,
+    "48": 27,
+    "50": 28,
+    "52": 29,
+    "54": 30,
+    "57": 32,
+    "59": 33,
+    "61": 34,
+    "64": 36,
+    "66": 37
+  },
+  "verification": "headers"
+}

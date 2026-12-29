@@ -1,0 +1,242 @@
+"""Native CUDA bindings for PocketRoute Nano. A device owns its scratch buffers."""
+
+import ctypes as ct
+from pathlib import Path
+
+import torch
+import torch.nn.functional as F
+from cuda_exec import CUDAExperts
+
+P = ct.c_void_p
+I = ct.c_int
+S = ct.c_size_t
+
+
+def ptr(t):
+    return t.data_ptr() if t is not None else None
+
+
+class Device:
+    def __init__(self, library, index, max_tokens=128, q8=True):
+        self.device = torch.device("cuda", index)
+        self.moe = CUDAExperts(library, self.device, max_tokens, q8)
+        self.lib = ct.CDLL(str(Path(library).resolve()))
+        for k, args in {
+            "pr_gdp": [P] * 7 + [I, I, P],
+            "pr_dense8": [P] * 5 + [S, I, I, I, P],
+            "pr_history": [P] * 6 + [I] * 5 + [P],
+            "pr_host_alloc": [S],
+            "pr_host_free": [P],
+        }.items():
+            f = getattr(self.lib, k)
+            f.argtypes = args
+            f.restype = P if k == "pr_host_alloc" else I
+        self.temp = torch.empty(4 * 16384 * 36 // 32, dtype=torch.uint8, device=self.device)
+
+    @property
+    def stream(self):
+        return torch.cuda.current_stream(self.device).cuda_stream
+
+    def gdp(self, q, k, v, beta, decay, state):
+        b, t = q.shape[:2]
+        args = [q, k, v, beta, decay, state]
+        shapes = [
+            (b, t, 24, 128),
+            (b, t, 24, 3, 128),
+            (b, t, 24, 3, 64),
+            (b, t, 24, 3),
+            (b, t, 24),
+            (b, 24, 64, 128),
+        ]
+        if any(
+            x.shape != s
+            or x.dtype != torch.float32
+            or x.device != self.device
+            or not x.is_contiguous()
+            for x, s in zip(args, shapes, strict=True)
+        ):
+            raise ValueError("expected contiguous per-head recurrence inputs")
+        result = torch.empty((b, t, 24, 64), device=self.device, dtype=torch.float32)
+        with torch.cuda.device(self.device):
+            rc = self.lib.pr_gdp(*(ptr(x) for x in args), ptr(result), b, t, self.stream)
+        if rc:
+            raise RuntimeError(f"recurrence failed {rc}")
+        return result
+
+
+class Linear:
+    """Independent 32-value symmetric signed-byte groups. Small batches use DP4A."""
+
+    def __init__(self, device, raw, quant=True):
+        self.dev = device
+        self.n, self.k = raw.shape
+        self.quant = quant
+        if not quant:
+            self.weights = raw.to(device=self.dev.device, dtype=torch.float32).contiguous()
+            return
+        if self.k % 256 or self.k > 16384 or self.n > 262144 or self.n * self.k > 2**31 - 1:
+            raise ValueError("unsupported Q8 matrix")
+        dev = self.dev.device
+        self.weights = torch.empty((self.n, self.k), device=dev, dtype=torch.int8)
+        self.scale = torch.empty((self.n, self.k // 32), device=dev, dtype=torch.float16)
+        for i in range(0, self.n, 2048):
+            x = raw[i : i + 2048].to(device=dev, dtype=torch.float32).reshape(-1, self.k // 32, 32)
+            s = x.abs().amax(-1).mul_(1 / 127).clamp_min_(2**-24).to(torch.float16)
+            self.scale[i : i + 2048].copy_(s)
+            self.weights[i : i + 2048].copy_(
+                (x / s[..., None]).round_().clamp_(-127, 127).reshape(-1, self.k)
+            )
+
+    def __call__(self, x):
+        if not self.quant:
+            return F.linear(x, self.weights)
+        if x.shape[-1] != self.k or x.device != self.dev.device or x.dtype != torch.float32:
+            raise ValueError("dense input shape or dtype mismatch")
+        b = x.numel() // self.k
+        if b > 4:
+            parts = []
+            for i in range(0, self.n, 16384):
+                w = (
+                    self.weights[i : i + 16384].reshape(-1, self.k // 32, 32)
+                    * self.scale[i : i + 16384, :, None]
+                )
+                parts.append(F.linear(x.half(), w.reshape(-1, self.k)).float())
+            return torch.cat(parts, -1)
+        x = x.contiguous()
+        out = torch.empty((*x.shape[:-1], self.n), device=x.device, dtype=x.dtype)
+        with torch.cuda.device(self.dev.device):
+            rc = self.dev.lib.pr_dense8(
+                ptr(self.weights),
+                ptr(self.scale),
+                ptr(x),
+                ptr(out),
+                ptr(self.dev.temp),
+                self.dev.temp.numel(),
+                b,
+                self.k,
+                self.n,
+                self.dev.stream,
+            )
+        if rc:
+            raise RuntimeError(f"dense projection failed {rc}")
+        return out
+
+
+class History:
+    """One layer. Positions start at zero and advance identically for K, V and index."""
+
+    def __init__(self, device, count, capacity, hot=None):
+        if not 1 <= capacity <= 2**20 or not 1 <= count <= 256 or count * capacity > 2**24:
+            raise ValueError("invalid KV dimensions")
+        self.dev = device
+        self.parent = None
+        self.b = count
+        self.capacity = capacity
+        self.hot = 0 if hot is None else hot
+        if not 0 <= self.hot <= capacity:
+            raise ValueError("invalid recent history length")
+        self.buffer = None
+        self.host = None
+        self.recent = None
+        shape = (count, capacity, 512)
+        if hot is None:
+            self.buffer = torch.empty(shape, device=device.device, dtype=torch.float16)
+        else:
+            if hot:
+                self.recent = torch.empty(
+                    (count, hot, 512), device=device.device, dtype=torch.float16
+                )
+            with torch.cuda.device(device.device):
+                self.host = device.lib.pr_host_alloc(count * capacity * 1024)
+            if not self.host:
+                raise MemoryError("mapped history allocation failed")
+
+    def slots(self, start, count):
+        if not (0 <= start < self.b and 1 <= count <= self.b - start):
+            raise ValueError("bad history slice")
+        # Borrow the contiguous rows of a slot interval without copying any K/V.
+        part = object.__new__(History)
+        part.parent = self
+        part.dev = self.dev
+        part.b = count
+        part.capacity = self.capacity
+        part.hot = self.hot
+        part.host = self.host + start * self.capacity * 1024 if self.host else None
+        part.buffer = self.buffer[start : start + count] if self.buffer is not None else None
+        part.recent = self.recent[start : start + count] if self.recent is not None else None
+        return part
+
+    def close(self):
+        if self.parent is not None:
+            raise ValueError("only the owner may release mapped rows")
+        if self.host:
+            with torch.cuda.device(self.dev.device):
+                torch.cuda.synchronize(self.dev.device)
+                if self.dev.lib.pr_host_free(self.host):
+                    raise RuntimeError("history free failed")
+            self.host = None
+
+    def run(self, pos, t, src=None, width=0, ids=None):
+        if (
+            not 1 <= t <= self.capacity
+            or pos.shape != (self.b,)
+            or pos.dtype != torch.int32
+            or pos.device != self.dev.device
+            or not pos.is_contiguous()
+            or not 0 <= width <= self.capacity
+        ):
+            raise ValueError("invalid history request")
+        if src is not None and (
+            src.shape != (self.b, t, 512)
+            or src.device != self.dev.device
+            or src.dtype != torch.float16
+            or not src.is_contiguous()
+        ):
+            raise ValueError("invalid K/V row")
+        if ids is not None:
+            if (
+                ids.shape[0] != self.b
+                or ids.numel() == 0
+                or ids.device != self.dev.device
+                or ids.dtype != torch.int32
+                or not ids.is_contiguous()
+                or ids.numel() > 2**24
+            ):
+                raise ValueError("expected packed per-stream row indices")
+            width = ids.numel() // self.b
+        result = (
+            torch.empty((self.b, width, 512), device=self.dev.device, dtype=torch.float16)
+            if width
+            else None
+        )
+        with torch.cuda.device(self.dev.device):
+            rc = self.dev.lib.pr_history(
+                self.host or ptr(self.buffer),
+                ptr(self.recent),
+                ptr(pos),
+                ptr(src),
+                ptr(result),
+                ptr(ids),
+                self.b,
+                t,
+                self.capacity,
+                self.hot,
+                width,
+                self.dev.stream,
+            )
+        if rc:
+            raise RuntimeError(f"history access failed {rc}")
+        return result
+
+
+def rms(x, w=None, epsilon=1e-5):
+    y = x * torch.rsqrt(x.square().mean(-1, keepdim=True) + epsilon)
+    return y if w is None else y * w
+
+
+def unit(x):
+    return x * torch.rsqrt(x.square().sum(-1, keepdim=True) + 1e-6)
+
+
+def relu_square(x):
+    return (16 * torch.tanh(x / 16)).relu().square()

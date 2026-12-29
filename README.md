@@ -1,10 +1,12 @@
 # PocketRoute
 
-**CPU and CUDA inference on a single host.** Serve GGUF models with a topology-aware pool of llama.cpp workers. On DeepSeek V4.1 Flash 1214, dispatch live expert misses to persistent C++ workers inside the model graph and join them with GPU-resident rows.
+**CPU and CUDA inference on a single host.** PocketRoute includes a native experimental text runner for Mistral 5 Nano Preview and a general GGUF service built on llama.cpp.
+
+The [Nano implementation](systems/nano/README.md) reads the pinned Mistral safetensors directly, fits IQ2_XXS expert weights, and schedules the attention and expert branches independently. Compare resident experts, CPU computation, host-to-GPU staging and a second GPU. [中文实验指南](systems/nano/guide.zh.md)
 
 [DeepSeek four-stream results](systems/GRAPH_RESULTS.md) · [Run a GGUF](systems/GENERAL.md) · [Replica comparison](systems/MULTI_RESULTS.md) · [Live C++ executor](systems/kernels/pr_live.hpp) · [中文导读](systems/guide.zh.md)
 
-PocketRoute uses [llama.cpp](https://github.com/ggml-org/llama.cpp/commit/525dba5653262812d0a607e9ef1d81a9c74a2fee) for model loading, attention, KV storage and generation. PocketRoute handles CPU affinity, GPU grouping, admission, slot translation and prefix routing. Stock `llama-server` works for the general service. The optional CPU decode operator and fixed-routing C++ experiments target DeepSeek V4.1 Flash 1214.
+The GGUF service uses [llama.cpp](https://github.com/ggml-org/llama.cpp/commit/525dba5653262812d0a607e9ef1d81a9c74a2fee) for model loading, attention, KV storage and generation. PocketRoute handles CPU affinity, GPU grouping, admission, slot translation and prefix routing. Stock `llama-server` works for the general service. The optional CPU decode operator and fixed-routing C++ experiments target DeepSeek V4.1 Flash 1214.
 
 ## Try the planner
 

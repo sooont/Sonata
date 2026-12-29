@@ -1,0 +1,16 @@
+*.iq2
+*.writing
+*.ranges/
+*.gguf
+*.npy
+*.pt
+*.env
+*.key
+*.safetensors*
+*.so
+/archive/
+/original/
+/private/
+/runs/
+/build/
+/weights/

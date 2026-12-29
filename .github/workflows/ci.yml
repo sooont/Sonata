@@ -23,6 +23,7 @@ jobs:
       - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: python -m pip install -r requirements.txt
       - run: python tests/test_lab.py
+      - run: python -B systems/nano/test_nano.py
       - run: python tools/compress.py --steps 1 --seeds 11
       - run: python tools/shift.py --steps 1 --seeds 37
       - name: Compile the optional Linux kernel lab and verify recorded runs
@@ -43,6 +44,7 @@ jobs:
       - run: ctest --test-dir build -R transport_runtime --output-on-failure
       - run: python -B systems/check.py
       - run: python -B systems/runtime/test_pair_server.py
+      - run: python -B systems/runtime/test_live.py
       - run: python -B systems/runtime/test_bench4.py
       - run: python -B systems/runtime/test_runtime.py
       - run: python -B systems/runtime/test_graph.py
