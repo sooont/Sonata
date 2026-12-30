@@ -38,10 +38,8 @@ class Metadata:
         return t
 
 
-def audit(config, headers):
-    """headers maps each checkpoint basename to just its raw JSON header bytes."""
-    from .draft_config import target
-
+def metadata(headers):
+    """Decode tensor descriptors, preserving the digest of original header bytes."""
     full = {}
     sha = hashlib.sha256()
     for name, raw in sorted(headers.items()):
@@ -51,7 +49,15 @@ def audit(config, headers):
         if full.keys() & this.keys():
             raise ValueError("duplicate tensor across shards")
         full.update(this)
-    view = Metadata(full)
+    return Metadata(full), sha.hexdigest()
+
+
+def audit(config, headers):
+    """headers maps each checkpoint basename to just its raw JSON header bytes."""
+    from .draft_config import target
+
+    view, digest = metadata(headers)
+    full = view.entries
     if config.get("model_type") == "voxtral_tts":
         from .synthesis import Flow, Waveform
         from .synthesis_config import VoiceArchive, controller, describe
@@ -67,7 +73,7 @@ def audit(config, headers):
         Waveform(config, view, "meta", torch.float32)
         if view.used != full.keys():
             raise ValueError("unused synthesis weights")
-        return {"shards": len(headers), "checked": len(view.used), "header_sha256": sha.hexdigest()}
+        return {"shards": len(headers), "checked": len(view.used), "header_sha256": digest}
     if config.get("model_type") == "mistral_contrastive":
         from .embed import Encoder
 
@@ -76,14 +82,14 @@ def audit(config, headers):
         gain = view["logit_scale"]
         if view.used != full.keys() or gain.shape != (1,) or gain.dtype != torch.float32:
             raise ValueError("unexpected contrastive tensors")
-        return {"shards": len(headers), "checked": len(view.used), "header_sha256": sha.hexdigest()}
+        return {"shards": len(headers), "checked": len(view.used), "header_sha256": digest}
     if config.get("quantile_knots"):
         from .forecast import ForecastModel
 
         ForecastModel(config, view, ("meta",))
         if view.used != full.keys():
             raise ValueError("unused forecasting tensors")
-        return {"shards": len(headers), "checked": len(view.used), "header_sha256": sha.hexdigest()}
+        return {"shards": len(headers), "checked": len(view.used), "header_sha256": digest}
     if target(config):
         from .draft import Draft
 
@@ -91,7 +97,7 @@ def audit(config, headers):
         unused = [k for k in full.keys() - view.used if not k.endswith(".qscale_act")]
         if unused:
             raise ValueError(f"unused EAGLE tensors: {sorted(unused)[:3]}")
-        return {"shards": len(headers), "checked": len(view.used), "header_sha256": sha.hexdigest()}
+        return {"shards": len(headers), "checked": len(view.used), "header_sha256": digest}
     c = TextConfig(config)
     w = Weights(view, c, torch.float32)
     if c.hybrid:
@@ -111,7 +117,7 @@ def audit(config, headers):
     ]
     if extras:
         raise ValueError(f"unused tensors in decoder: {sorted(extras)[:3]}")
-    report = {"shards": len(headers), "checked": len(view.used), "header_sha256": sha.hexdigest()}
+    report = {"shards": len(headers), "checked": len(view.used), "header_sha256": digest}
     if config.get("model_type") in ("voxtral", "voxtral_realtime"):
         from .realtime import CausalSpeech
         from .speech import Speech

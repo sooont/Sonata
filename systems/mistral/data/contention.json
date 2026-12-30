@@ -1,0 +1,186 @@
+{
+  "model": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+  "note": "Host connectivity was interrupted during the expanded run. Omit these runs from speed comparisons.",
+  "runs": [
+    {
+      "chat": false,
+      "cpu_experts": null,
+      "decoder": "mistral5-nano",
+      "devices": [
+        "cpu"
+      ],
+      "dtype": "float32",
+      "expert_cache_mib": 2048,
+      "input_ids": [
+        1,
+        2599,
+        9056,
+        1398,
+        10188,
+        1460
+      ],
+      "latent_kv": false,
+      "layers": [
+        40
+      ],
+      "load_s": 111.34795427601784,
+      "runs": [
+        {
+          "characters": 33,
+          "chunk": 64,
+          "ended": false,
+          "expert_cache": [
+            {
+              "device": "cpu",
+              "hits": 0,
+              "misses": 3099,
+              "resident": 85,
+              "slots": 85,
+              "source_bytes": 10357899264
+            }
+          ],
+          "seconds": [
+            106.57588816503994,
+            133.69911767705344,
+            156.58962229290046,
+            180.58981785387732,
+            203.8875434838701,
+            227.05476903286763,
+            249.47432507295161,
+            272.87834542803466
+          ],
+          "sonata_ids": [
+            13125,
+            1046,
+            3339,
+            1460,
+            1327,
+            24996,
+            11205,
+            1320
+          ]
+        },
+        {
+          "characters": 33,
+          "chunk": 2,
+          "ended": false,
+          "expert_cache": [
+            {
+              "device": "cpu",
+              "hits": 0,
+              "misses": 6453,
+              "resident": 85,
+              "slots": 85,
+              "source_bytes": 21568094208
+            }
+          ],
+          "seconds": [
+            98.52988837799057,
+            541.9532350129448,
+            564.8339224529918,
+            583.7982432309072,
+            599.3110727989115,
+            616.0084884380922,
+            629.599595051026,
+            640.9856793419458
+          ],
+          "sonata_ids": [
+            13125,
+            1046,
+            3339,
+            1460,
+            1327,
+            24996,
+            11205,
+            1320
+          ]
+        }
+      ],
+      "steps": 8,
+      "threads": 12,
+      "torch": "2.11.0+cu130",
+      "weights": "mxfp4-expand"
+    },
+    {
+      "chat": false,
+      "cpu_experts": "packed",
+      "decoder": "mistral5-nano",
+      "devices": [
+        "cpu"
+      ],
+      "dtype": "float32",
+      "expert_cache_mib": null,
+      "input_ids": [
+        1,
+        2599,
+        9056,
+        1398,
+        10188,
+        1460
+      ],
+      "latent_kv": false,
+      "layers": [
+        40
+      ],
+      "load_s": 139.30172999599017,
+      "runs": [
+        {
+          "characters": 33,
+          "chunk": 64,
+          "ended": false,
+          "expert_cache": [],
+          "seconds": [
+            2.7237558520864695,
+            3.3870519639458507,
+            4.037607763893902,
+            4.670950456056744,
+            5.256883428897709,
+            5.88445287104696,
+            6.552430304931477,
+            7.1362555040977895
+          ],
+          "sonata_ids": [
+            13125,
+            1046,
+            3339,
+            1460,
+            1327,
+            24996,
+            11205,
+            1320
+          ]
+        },
+        {
+          "characters": 33,
+          "chunk": 2,
+          "ended": false,
+          "expert_cache": [],
+          "seconds": [
+            1.974312461912632,
+            2.7858773039188236,
+            3.3645637060981244,
+            3.8910117601044476,
+            4.444040464004502,
+            5.0466560940258205,
+            5.558639162918553,
+            6.149757423903793
+          ],
+          "sonata_ids": [
+            13125,
+            1046,
+            3339,
+            1460,
+            1327,
+            24996,
+            11205,
+            1320
+          ]
+        }
+      ],
+      "steps": 8,
+      "threads": 12,
+      "torch": "2.11.0+cu130",
+      "weights": "mxfp4-expand"
+    }
+  ]
+}

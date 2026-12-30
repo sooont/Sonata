@@ -148,6 +148,6 @@ if __name__ == "__main__":
     p.add_argument("--devices", default="cpu")
     p.add_argument("--layers", type=int, nargs="+")
     p.add_argument("--expert-cache-mib", type=int)
-    p.add_argument("--cpu-experts", choices=["float32", "bfloat16"])
+    p.add_argument("--cpu-experts", choices=["float32", "bfloat16", "packed", "bf16-fma"])
     p.add_argument("--dtype", default="bfloat16", choices=["bfloat16", "float32", "float16"])
     main(p.parse_args())

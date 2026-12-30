@@ -87,7 +87,7 @@ def attend(c, q, bank, selected, rotary, project):
     query = torch.bmm(q[:, :, :plain], wk)
     if rotary:
         query = torch.cat((query, q[:, :, plain:]), 2)
-    factor = c.head**-0.5
+    factor = c.attention_scale if c.attention_scale is not None else c.head**-0.5
     if selected is None:
         keys = bank.to(q.device)
         scores = torch.matmul(query, keys.T).float().mul_(factor)

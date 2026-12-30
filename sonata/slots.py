@@ -44,16 +44,22 @@ class Replay:
                 self.graphs[width] = (graph, output)
             stream.synchronize()
 
+    def enqueue(self, x, width):
+        """Use already staged positions. The first stage also has its input IDs."""
+        with torch.cuda.device(self.part.device):
+            if x is not None:
+                self.x.copy_(x, non_blocking=True)
+            graph, out = self.graphs[width]
+            graph.replay()
+            return out
+
     def run(self, x, pos, width):
         d = self.part.device
         if not self.graphs:
             return self.part._run(x.to(d), pos.to(d), width)
         with torch.cuda.device(d):
-            self.x.copy_(x)
             self.pos.copy_(pos)
-            graph, out = self.graphs[width]
-            graph.replay()
-        return out
+            return self.enqueue(x, width)
 
 
 class PromptReplay:
@@ -174,9 +180,7 @@ class Slots:
                 cache.slots = [None] * self.model.config.layers
         return self.model.forward(ids, cache, last_only=True)
 
-    @torch.inference_mode()
-    def step(self, items):
-        """Consume one previous token per active slot. The returned row order follows items."""
+    def _prepare(self, items):
         if not items or len({i for i, _ in items}) != len(items):
             raise ValueError("empty batch or duplicate slot")
         positions = [self.capacity] * self.count
@@ -191,11 +195,16 @@ class Slots:
             tokens[i] = token
             positions[i] = pos
             high = max(high, pos + 1)
+        return tokens, positions, next(n for n in self.widths if n >= high)
+
+    @torch.inference_mode()
+    def step(self, items):
+        """Consume one previous token per active slot. The returned row order follows items."""
+        tokens, positions, width = self._prepare(items)
         if self.model.config.individual_cache:
             return torch.cat(
                 [self.model.forward([token], self.caches[i], last_only=True) for i, token in items]
             )
-        width = next(n for n in self.widths if n >= high)
         x = torch.tensor(tokens, dtype=torch.long)[:, None]
         pos = torch.tensor(positions, dtype=torch.long)[:, None]
         for replay in self.replays:
@@ -206,3 +215,75 @@ class Slots:
         if all(i == row for row, (i, _) in enumerate(items)):
             return x[: len(items)]
         return torch.stack([x[i] for i, _ in items])
+
+
+def wavefront(groups, stages):
+    """Prefer the downstream stage when two operations become ready together."""
+    if groups < 1 or stages < 1:
+        raise ValueError("invalid pipeline size")
+    for t in range(groups + stages - 1):
+        for stage in range(min(t, stages - 1), max(-1, t - groups), -1):
+            yield t - stage, stage
+
+
+class PipelineSlots:
+    """Pipeline independent decode microbatches across layer shards of a single model.
+
+    Slots are assigned round-robin, with private graph inputs and KV pages per group.
+    A stage runs on its device's current stream. A cross-device copy orders adjacent
+    stages. No host reads occur between launches. Sample the last stage after all
+    groups finish. Prefill and admission can still address each slot independently.
+    """
+
+    def __init__(self, model, count, capacity, groups, *, split_kv=False):
+        if not 2 <= groups <= count:
+            raise ValueError("at least two groups, with at least one slot in each")
+        if (
+            len(model.stages) < 2
+            or any(d.type != "cuda" for d, _ in model.stages)
+            or model.config.individual_cache
+            or (model.config.experts and (not model.routed_w4 or count > groups * 16))
+        ):
+            raise ValueError(
+                "pipeline groups require two or more CUDA stages with graph-capable decode"
+            )
+        self.model, self.count, self.capacity = model, count, capacity
+        self.prompts = {}
+        self.parts = [
+            Slots(model, len(range(g, count, groups)), capacity, split_kv=split_kv)
+            for g in range(groups)
+        ]
+        self.caches = [self.parts[i % groups].caches[i // groups] for i in range(count)]
+
+    def prefill(self, slot, ids, *, reset):
+        if not 0 <= slot < self.count:
+            raise ValueError("invalid slot")
+        return self.parts[slot % len(self.parts)].prefill(slot // len(self.parts), ids, reset=reset)
+
+    @torch.inference_mode()
+    def step(self, items):
+        if not items:
+            raise ValueError("empty batch")
+        groups = len(self.parts)
+        split = [[] for _ in self.parts]
+        for i, token in items:
+            if not 0 <= i < self.count:
+                raise ValueError("invalid slot")
+            split[i % groups].append((i // groups, token))
+        active = [i for i, rows in enumerate(split) if rows]
+        parts = [self.parts[i] for i in active]
+        # Reject invalid requests before writing any group. Scratch rows use the
+        # same reserved KV position as ordinary decode. Skip entirely idle groups.
+        prepared = [self.parts[i]._prepare(split[i]) for i in active]
+        for part, (ids, pos, _) in zip(parts, prepared, strict=True):
+            data = torch.tensor([ids, pos], dtype=torch.long, pin_memory=True).unsqueeze(-1)
+            part.replays[0].x.copy_(data[0], non_blocking=True)
+            for replay in part.replays:
+                replay.pos.copy_(data[1], non_blocking=True)
+        outputs = [None] * len(parts)
+        for g, stage in wavefront(len(parts), len(self.model.stages)):
+            outputs[g] = parts[g].replays[stage].enqueue(outputs[g], prepared[g][2])
+        by_group = dict(zip(active, outputs, strict=True))
+        for i, _ in items:
+            self.caches[i].length += 1
+        return torch.stack([by_group[i % groups][i // groups] for i, _ in items])

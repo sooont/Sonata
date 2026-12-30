@@ -73,12 +73,15 @@ def estimate(row, entry, a, ram, gpus):
             a.expert_cache_mib,
             a.cpu_experts,
             sequences=count,
+            hot_experts=a.hot_experts,
+            refine_head=a.refine_head,
+            expanded_w4_mib=a.expanded_w4_mib,
         )
         layout.append({"slots": count, "stages": [asdict(x) for x in parts]})
     return {
         "dtype": dtype,
         "lanes": layout,
-        "mapped_expert_bytes": host if a.cpu_experts == "packed" else 0,
+        "mapped_expert_bytes": host if a.cpu_experts in ("packed", "bf16-fma") else 0,
         "host_expert_reserve": copies * resident,
     }
 
@@ -98,7 +101,27 @@ def main(argv):
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--w4", type=int, choices=(32, 64, 128, 256), default=0)
     mode.add_argument("--expert-cache-mib", type=int)
-    mode.add_argument("--cpu-experts", choices=("float32", "bfloat16", "packed"))
+    mode.add_argument("--cpu-experts", choices=("float32", "bfloat16", "packed", "bf16-fma"))
+    p.add_argument(
+        "--hot-experts",
+        type=int,
+        default=0,
+        metavar="N",
+        help="with CPU experts, keep up to N frequent experts per CUDA layer after first use",
+    )
+    p.add_argument(
+        "--expanded-w4-mib",
+        type=int,
+        default=0,
+        help="reserve up to this much per GPU for expanded W4 prompt matrices in serve-text (requires --fast-prefill)",
+    )
+    p.add_argument(
+        "--refine-head",
+        type=int,
+        default=0,
+        metavar="K",
+        help="experimental approximate output with --w4. Rescore K candidates in BF16 and retain the BF16 head (0 disables)",
+    )
     p.add_argument("--tested", action="store_true")
     p.add_argument("--fits-only", action="store_true")
     p.add_argument("--json", action="store_true")
@@ -113,7 +136,7 @@ def main(argv):
     matches = [
         r
         for r in catalog()
-        if r["route"] == "text"
+        if r.get("task", r["route"]) == "text"
         and a.match.lower() in r["id"].lower()
         and (not a.tested or r["evidence"] == "generation")
     ]

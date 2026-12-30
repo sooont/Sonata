@@ -3,7 +3,7 @@
 import torch
 from torch.nn import functional as F
 
-from .experts import dispatch
+from .experts import dispatch, host_inputs
 from .indexed import rank
 from .text_ops import norm
 from .w4 import linear
@@ -102,18 +102,24 @@ def route(c, logits, bias):
     return picks, weights / weights.sum(-1, keepdim=True).clamp_min(1e-30) * c.multiplier
 
 
-def experts(c, w, x):
+def prepare_experts(c, w, x):
     logits = F.linear(x.float(), w["router"])
     picks, weights = route(c, logits, w["bias"])
     latent = F.linear(x, w["compress"])
     if "host_dtype" in w:
-        latent = latent.to(device="cpu", dtype=w["host_dtype"])
-        picks, weights = picks.cpu(), weights.cpu()
+        return latent, host_inputs(latent, picks, weights, w["host_dtype"], fp32=True)
+    return latent, (latent, picks, weights, None)
+
+
+def finish_experts(c, w, prepared):
+    x, (latent, picks, weights, ready) = prepared
+    if ready is not None:
+        ready.synchronize()
 
     def project(value, matrices):
         return ff(c, value, *matrices)
 
-    result = dispatch(w, latent, picks, weights, project, fp32=True)
+    result = dispatch(w, latent, picks, weights, project, fp32=True, device_x=x)
     y = norm(result.to(x.device), w["routed_norm"], c.eps)
     return F.linear(y.to(x.dtype), w["expand"])
 
@@ -127,6 +133,11 @@ def block(c, i, w, x, cache):
     def update(streams, y, conn):
         return streams.float() * conn[2][:, None] + y.float()[:, None] * conn[1][:, None]
 
+    # This shortcut reads the input streams. Route early so host transfers
+    # can complete before the CPU joins the independently enqueued GPU work.
+    prepared = None
+    if x.is_cuda and "host_dtype" in w:
+        prepared = prepare_experts(c, w, read(x, w["shortcut"], w["pre"]))
     conn = w["attn"]
     mixer = delta if w["tag"][0] == "M" else sparse
     hidden = read(x, conn[0], conn[3])
@@ -137,5 +148,7 @@ def block(c, i, w, x, cache):
     y = ff(c, read(main, conn[0], conn[3]), w["up"], w["down"])
     if "experts" in w:
         # The shortcut branches off the pre-attention streams, not the new residual.
-        y = y + experts(c, w, read(x, w["shortcut"], w["pre"]))
+        if prepared is None:
+            prepared = prepare_experts(c, w, read(x, w["shortcut"], w["pre"]))
+        y = y + finish_experts(c, w, prepared)
     return update(main, y, conn)

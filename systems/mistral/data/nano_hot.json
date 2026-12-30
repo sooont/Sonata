@@ -1,0 +1,491 @@
+{
+  "mistralai/NemoChonk-Nano-95B-A7B-Preview": {
+    "revision": "001e8a39c5a0559a4da5683056bcc5547f0a2a18",
+    "runs": {
+      "early": {
+        "chat": false,
+        "cpu_experts": "packed",
+        "decoder": "mistral5-nano",
+        "devices": [
+          "cuda:0",
+          "cuda:1"
+        ],
+        "dtype": "bfloat16",
+        "expert_cache_mib": null,
+        "fast_prefill": false,
+        "hot_experts": 0,
+        "input_ids": [
+          1,
+          2599,
+          9056,
+          1398,
+          10188,
+          1460
+        ],
+        "latent_kv": false,
+        "layers": [
+          20,
+          20
+        ],
+        "load_s": 5.855111777083948,
+        "mla_scale": null,
+        "peak_cuda_bytes": {
+          "cuda:0": 5089935360,
+          "cuda:1": 5077542400
+        },
+        "plan_bytes": [
+          5066461624,
+          5066467780
+        ],
+        "routed_w4": false,
+        "runs": [
+          {
+            "characters": 75,
+            "chunk": 128,
+            "ended": false,
+            "expert_cache": [],
+            "hot_stats": [],
+            "seconds": [
+              1.560235011857003,
+              1.78339745500125,
+              1.978736876975745,
+              2.1740673040039837,
+              2.354519088054076,
+              2.547568101901561,
+              2.739868122851476,
+              2.923981739906594,
+              3.122701614862308,
+              3.310482970904559,
+              3.495941360015422,
+              3.702742316061631,
+              3.895846664905548,
+              4.083022620994598,
+              4.2855324659030885,
+              4.557046297006309
+            ],
+            "sonata_ids": [
+              13125,
+              1046,
+              3339,
+              1460,
+              1327,
+              24996,
+              11205,
+              1320,
+              10188,
+              1413,
+              2906,
+              1398,
+              1327,
+              4633,
+              39062,
+              31052
+            ]
+          }
+        ],
+        "steps": 16,
+        "threads": 12,
+        "torch": "2.11.0+cu130",
+        "w4": 0,
+        "weights": "mxfp4-expand"
+      },
+      "prior": {
+        "chat": false,
+        "cpu_experts": "packed",
+        "decoder": "mistral5-nano",
+        "devices": [
+          "cuda:0",
+          "cuda:1"
+        ],
+        "dtype": "bfloat16",
+        "expert_cache_mib": null,
+        "fast_prefill": false,
+        "input_ids": [
+          1,
+          2599,
+          9056,
+          1398,
+          10188,
+          1460
+        ],
+        "latent_kv": false,
+        "layers": [
+          20,
+          20
+        ],
+        "load_s": 99.25033029192127,
+        "mla_scale": null,
+        "peak_cuda_bytes": {
+          "cuda:0": 5089935360,
+          "cuda:1": 5077542400
+        },
+        "plan_bytes": [
+          5066461624,
+          5066467780
+        ],
+        "routed_w4": false,
+        "runs": [
+          {
+            "characters": 75,
+            "chunk": 128,
+            "ended": false,
+            "expert_cache": [],
+            "seconds": [
+              3.428984494879842,
+              3.769782556919381,
+              4.052567675942555,
+              4.314882980892435,
+              4.532072304049507,
+              4.755530521972105,
+              5.035018011927605,
+              5.274231896968558,
+              5.8224018609616905,
+              6.083331439876929,
+              6.539854533970356,
+              7.102565624052659,
+              7.452952539082617,
+              7.775782902026549,
+              8.22000868897885,
+              8.78737875702791
+            ],
+            "sonata_ids": [
+              13125,
+              1046,
+              3339,
+              1460,
+              1327,
+              24996,
+              11205,
+              1320,
+              10188,
+              1413,
+              2906,
+              1398,
+              1327,
+              4633,
+              39062,
+              31052
+            ]
+          }
+        ],
+        "steps": 16,
+        "threads": 12,
+        "torch": "2.11.0+cu130",
+        "w4": 0,
+        "weights": "mxfp4-expand"
+      },
+      "resident": {
+        "chat": false,
+        "cpu_experts": "packed",
+        "decoder": "mistral5-nano",
+        "devices": [
+          "cuda:0",
+          "cuda:1"
+        ],
+        "dtype": "bfloat16",
+        "expert_cache_mib": null,
+        "fast_prefill": false,
+        "hot_experts": 16,
+        "input_ids": [
+          1,
+          2599,
+          9056,
+          1398,
+          10188,
+          1460
+        ],
+        "latent_kv": false,
+        "layers": [
+          20,
+          20
+        ],
+        "load_s": 5.829639087896794,
+        "mla_scale": null,
+        "peak_cuda_bytes": {
+          "cuda:0": 7946534912,
+          "cuda:1": 7944765952
+        },
+        "plan_bytes": [
+          7885033912,
+          7885040068
+        ],
+        "routed_w4": false,
+        "runs": [
+          {
+            "characters": 75,
+            "chunk": 128,
+            "ended": false,
+            "expert_cache": [],
+            "hot_stats": [
+              {
+                "cpu_rows": 174,
+                "device": "cuda:0",
+                "device_rows": 36,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 179,
+                "device": "cuda:0",
+                "device_rows": 31,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 158,
+                "device": "cuda:0",
+                "device_rows": 52,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 155,
+                "device": "cuda:0",
+                "device_rows": 55,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 168,
+                "device": "cuda:0",
+                "device_rows": 42,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 168,
+                "device": "cuda:0",
+                "device_rows": 42,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 125,
+                "device": "cuda:0",
+                "device_rows": 85,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 119,
+                "device": "cuda:0",
+                "device_rows": 91,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 114,
+                "device": "cuda:0",
+                "device_rows": 96,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 78,
+                "device": "cuda:0",
+                "device_rows": 132,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 87,
+                "device": "cuda:0",
+                "device_rows": 123,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 106,
+                "device": "cuda:0",
+                "device_rows": 104,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 125,
+                "device": "cuda:0",
+                "device_rows": 85,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 82,
+                "device": "cuda:0",
+                "device_rows": 128,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 139,
+                "device": "cuda:1",
+                "device_rows": 71,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 81,
+                "device": "cuda:1",
+                "device_rows": 129,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 92,
+                "device": "cuda:1",
+                "device_rows": 118,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 81,
+                "device": "cuda:1",
+                "device_rows": 129,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 144,
+                "device": "cuda:1",
+                "device_rows": 66,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 131,
+                "device": "cuda:1",
+                "device_rows": 79,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 113,
+                "device": "cuda:1",
+                "device_rows": 97,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 88,
+                "device": "cuda:1",
+                "device_rows": 122,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 91,
+                "device": "cuda:1",
+                "device_rows": 119,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 114,
+                "device": "cuda:1",
+                "device_rows": 96,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 121,
+                "device": "cuda:1",
+                "device_rows": 89,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 126,
+                "device": "cuda:1",
+                "device_rows": 84,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 109,
+                "device": "cuda:1",
+                "device_rows": 101,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              },
+              {
+                "cpu_rows": 129,
+                "device": "cuda:1",
+                "device_rows": 81,
+                "limit": 16,
+                "resident": 16,
+                "weight_bytes": 201326592
+              }
+            ],
+            "seconds": [
+              8.689742050832137,
+              10.7741528658662,
+              12.602669992018491,
+              14.146781819872558,
+              15.13714567781426,
+              16.571617574896663,
+              18.441145192831755,
+              19.56943748285994,
+              21.171070617856458,
+              22.243450365960598,
+              23.54044151585549,
+              24.63383096898906,
+              25.49962351284921,
+              26.283728820970282,
+              27.279158278834075,
+              28.783516132971272
+            ],
+            "sonata_ids": [
+              13125,
+              1046,
+              3339,
+              1460,
+              1327,
+              24996,
+              11205,
+              1320,
+              10188,
+              1413,
+              2906,
+              1398,
+              1327,
+              4633,
+              39062,
+              31052
+            ]
+          }
+        ],
+        "steps": 16,
+        "threads": 12,
+        "torch": "2.11.0+cu130",
+        "w4": 0,
+        "weights": "mxfp4-expand"
+      }
+    }
+  }
+}

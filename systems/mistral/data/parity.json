@@ -391,6 +391,195 @@
       }
     ]
   },
+  "mistralai/Ministral-3-8B-Instruct-2512": {
+    "revision": "d2ff65a33fc5f72d77a65a2bc366feefd44ca320",
+    "runs": [
+      {
+        "chat": true,
+        "chunk": 4,
+        "cpu_experts": null,
+        "decoder": "ministral3",
+        "devices": "cpu,cpu",
+        "dtype": "float32",
+        "expert_cache": [],
+        "greedy_equal": true,
+        "input_ids": [
+          1,
+          3,
+          2763,
+          44122,
+          34209,
+          1294,
+          19963,
+          7278,
+          1046,
+          4
+        ],
+        "layers": [
+          17,
+          17
+        ],
+        "math_only": false,
+        "max_abs": 0.13983631134033203,
+        "max_tv": 0.019722986966371536,
+        "mean_abs": 0.012522595003247261,
+        "mla_scale": null,
+        "reference": "cpu",
+        "reference_attention": "eager",
+        "reference_cache": true,
+        "reference_embedding_dtype": "bfloat16",
+        "reference_head_dtype": "bfloat16",
+        "reference_ids": [
+          69957,
+          1033,
+          9380,
+          2190,
+          1261,
+          6165,
+          17984,
+          1307
+        ],
+        "sonata_ids": [
+          69957,
+          1033,
+          9380,
+          2190,
+          1261,
+          6165,
+          17984,
+          1307
+        ],
+        "steps": 8,
+        "teacher_forced_top1": 8,
+        "torch": "2.11.0+cu130",
+        "transformers": "5.7.0",
+        "vocab": 131072,
+        "weights": "fp8-expand"
+      },
+      {
+        "chat": true,
+        "chunk": 4,
+        "cpu_experts": null,
+        "decoder": "ministral3",
+        "devices": "cpu,cpu",
+        "dtype": "bfloat16",
+        "expert_cache": [],
+        "greedy_equal": true,
+        "input_ids": [
+          1,
+          3,
+          2763,
+          44122,
+          34209,
+          1294,
+          19963,
+          7278,
+          1046,
+          4
+        ],
+        "layers": [
+          17,
+          17
+        ],
+        "max_abs": 0.1875,
+        "max_tv": 0.012511475011706352,
+        "mean_abs": 0.013491380959749222,
+        "mla_scale": null,
+        "reference": "cpu",
+        "reference_cache": true,
+        "reference_embedding_dtype": "bfloat16",
+        "reference_head_dtype": "bfloat16",
+        "reference_ids": [
+          69957,
+          1033,
+          9380,
+          2190,
+          1261,
+          6165,
+          17984,
+          1307
+        ],
+        "sonata_ids": [
+          69957,
+          1033,
+          9380,
+          2190,
+          1261,
+          6165,
+          17984,
+          1307
+        ],
+        "steps": 8,
+        "teacher_forced_top1": 8,
+        "torch": "2.11.0+cu130",
+        "transformers": "5.7.0",
+        "vocab": 131072,
+        "weights": "fp8-expand"
+      },
+      {
+        "chat": true,
+        "chunk": 4,
+        "cpu_experts": null,
+        "decoder": "ministral3",
+        "devices": "cpu,cpu",
+        "dtype": "bfloat16",
+        "expert_cache": [],
+        "greedy_equal": true,
+        "input_ids": [
+          1,
+          3,
+          2763,
+          44122,
+          34209,
+          1294,
+          19963,
+          7278,
+          1046,
+          4
+        ],
+        "layers": [
+          17,
+          17
+        ],
+        "math_only": true,
+        "max_abs": 0.125,
+        "max_tv": 0.028831427916884422,
+        "mean_abs": 0.010794934816658497,
+        "mla_scale": null,
+        "reference": "cpu",
+        "reference_attention": "sdpa",
+        "reference_cache": true,
+        "reference_embedding_dtype": "bfloat16",
+        "reference_head_dtype": "bfloat16",
+        "reference_ids": [
+          69957,
+          1033,
+          9380,
+          2190,
+          1261,
+          6165,
+          17984,
+          1307
+        ],
+        "sonata_ids": [
+          69957,
+          1033,
+          9380,
+          2190,
+          1261,
+          6165,
+          17984,
+          1307
+        ],
+        "steps": 8,
+        "teacher_forced_top1": 8,
+        "torch": "2.11.0+cu130",
+        "transformers": "5.7.0",
+        "vocab": 131072,
+        "weights": "fp8-expand"
+      }
+    ]
+  },
   "mistralai/Mistral-7B-Instruct-v0.3": {
     "revision": "c170c708c41dac9275d15a8fff4eca08d52bab71",
     "runs": [

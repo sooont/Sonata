@@ -105,6 +105,7 @@ def main(argv=None):
             "embed",
             "transcribe",
             "speak",
+            "score",
             "inspect",
             "demo",
             "plan",
@@ -117,6 +118,13 @@ def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     command = p.parse_args(args[:1]).command
     rest = args[1:]
+    if command == "score":
+        try:
+            from .shield import main as score
+
+            return score(rest)
+        except ModuleNotFoundError as e:
+            p.error(f"Missing {e.name}. Install sonata-inference[chat].")
     if command == "speak":
         try:
             from .synthesis import main as speak

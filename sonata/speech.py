@@ -166,13 +166,13 @@ def attach(root, ids, mel, device, dtype):
     return ImageFeatures(where, z)
 
 
-def transcribe(a):
+def transcribe(a, *, include_ids=False):
     cfg = read_config(a.checkpoint)
     speech_spec(cfg)
     if cfg["model_type"] == "voxtral_realtime":
         from .realtime import recognize
 
-        return recognize(a, cfg)
+        return recognize(a, cfg, include_ids=include_ids)
     c = TextConfig(cfg)
     ids, mel, vocab = prompt(a.checkpoint, a.audio, a.language)
     length = len(ids) + a.max_new_tokens - 1
@@ -194,8 +194,10 @@ def transcribe(a):
     return {
         "text": vocab.raw.decode([x for x in tokens if x != vocab.eos]),
         "finished": tokens[-1] == vocab.eos,
+        "finish_reason": "eos" if tokens[-1] == vocab.eos else "length",
         "audio_tokens": len(data.positions),
         "output_tokens": len(tokens),
+        **({"token_ids": tokens} if include_ids else {}),
         "dtype": str(dtype),
         "stages": [asdict(s) for s in stages],
     }

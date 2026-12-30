@@ -45,7 +45,7 @@ def get_tokens(path, text, chat=False):
 
 
 @torch.inference_mode()
-def reference(path, ids, steps, device, dtype, cache=False):
+def reference(path, ids, steps, device, dtype, cache=False, attention="eager"):
     c = TextConfig(read_config(path))
     if c.original and (c.experts or c.fp8 or c.nvfp4):
         raise ValueError("reference needs an unquantized consolidated dense model or HF checkpoint")
@@ -53,7 +53,9 @@ def reference(path, ids, steps, device, dtype, cache=False):
     if c.fp8:
         opts["quantization_config"] = transformers.FineGrainedFP8Config(dequantize=True)
     if not c.recurrent:
-        opts["attn_implementation"] = "eager"
+        opts["attn_implementation"] = attention
+    if attention != "eager" and (c.recurrent or c.original):
+        raise ValueError("use an HF transformer checkpoint for SDPA comparison")
     cls = (
         transformers.AutoModelForImageTextToText if c.wrapped else transformers.AutoModelForCausalLM
     )
@@ -88,7 +90,16 @@ def reference(path, ids, steps, device, dtype, cache=False):
         out = reply.logits[0, -1].float()
         rows.append(out.cpu())
         tokens.append(int(out.argmax()))
-    return tokens, torch.stack(rows)
+    return (
+        tokens,
+        torch.stack(rows),
+        {
+            "reference_embedding_dtype": str(net.get_input_embeddings().weight.dtype).split(".")[
+                -1
+            ],
+            "reference_head_dtype": str(net.get_output_embeddings().weight.dtype).split(".")[-1],
+        },
+    )
 
 
 @torch.inference_mode()
@@ -98,8 +109,14 @@ def compare(args):
     dtype = getattr(torch, args.dtype)
     ids = get_tokens(args.path, args.prompt, args.chat)
     start = time.perf_counter()
-    tokens, expected = reference(
-        args.path, ids, args.steps, args.reference, dtype, args.reference_cache
+    tokens, expected, precision = reference(
+        args.path,
+        ids,
+        args.steps,
+        args.reference,
+        dtype,
+        args.reference_cache,
+        args.reference_attention,
     )
     gc.collect()
     if torch.cuda.is_available():
@@ -112,6 +129,7 @@ def compare(args):
         dtype=dtype,
         expert_cache_mib=args.expert_cache_mib,
         cpu_experts=args.cpu_experts,
+        mla_scale=args.mla_scale,
     )
     cache = net.cache()
     x = ids
@@ -135,9 +153,13 @@ def compare(args):
         "torch": torch.__version__,
         "transformers": transformers.__version__,
         "dtype": args.dtype,
+        **precision,
         "reference": args.reference,
+        "reference_attention": args.reference_attention,
+        "math_only": args.math_only,
         "reference_cache": args.reference_cache,
         "chat": args.chat,
+        "mla_scale": args.mla_scale,
         "devices": args.devices,
         "layers": [len(span) for _, span in net.stages],
         "input_ids": ids,
@@ -166,14 +188,32 @@ if __name__ == "__main__":
     p.add_argument("--prompt", default="The capital of France is")
     p.add_argument("--steps", type=int, default=8)
     p.add_argument("--reference-cache", action="store_true")
+    p.add_argument("--reference-attention", choices=["eager", "sdpa"], default="eager")
+    p.add_argument(
+        "--math-only",
+        action="store_true",
+        help="use the math SDPA backend on both sides during this diagnostic",
+    )
     p.add_argument("--chat", action="store_true")
+    p.add_argument(
+        "--mla-scale",
+        choices=["base", "yarn"],
+        help="Mistral 4 attention scaling. Base (default) for Transformers 5.7, yarn for 5.27.1.",
+    )
     p.add_argument("--devices", default="cpu")
     p.add_argument("--reference", default="cpu")
     p.add_argument("--layers", nargs="+", type=int)
     p.add_argument("--expert-cache-mib", type=int)
-    p.add_argument("--cpu-experts", choices=["float32", "bfloat16", "packed"])
+    p.add_argument("--cpu-experts", choices=["float32", "bfloat16", "packed", "bf16-fma"])
     p.add_argument("--dtype", choices=["float32", "bfloat16", "float16"], default="float32")
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--chunk", type=int, default=4)
     p.add_argument("--output", type=Path)
-    compare(p.parse_args())
+    args = p.parse_args()
+    if args.math_only:
+        from torch.nn.attention import SDPBackend, sdpa_kernel
+
+        with sdpa_kernel(SDPBackend.MATH):
+            compare(args)
+    else:
+        compare(args)

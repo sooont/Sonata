@@ -52,20 +52,27 @@ class TextModel:
         w4=0,
         expert_cache_mib=None,
         cpu_experts=None,
+        hot_experts=0,
         fast_prefill=False,
         routed_w4=False,
+        refine_head=0,
         latent_kv=False,
+        mla_scale=None,
     ):
         if dtype not in (torch.float32, torch.bfloat16, torch.float16):
             raise ValueError("select float32, bfloat16 or float16")
         c = config if isinstance(config, TextConfig) else TextConfig(config)
-        self.config = c = c.with_latent_kv(latent_kv)
+        self.config = c = c.with_latent_kv(latent_kv).with_mla_scale(mla_scale)
         if c.latent_kv and w4:
             raise ValueError("latent KV requires the unpacked KV projection")
         self.dtype = dtype
         if isinstance(devices, str):
             devices = (devices,)
         self.stages = list(partition(c.layers, [torch.device(d) for d in devices], counts))
+        from .text_plan import check_hot, cpu_weight_bytes, expert_slots, preview_bytes, routed
+
+        preview_bytes(c, w4, refine_head)
+        self.refine_head = refine_head
         self.routed_w4 = routed_w4
         if routed_w4 and not (w4 and c.experts):
             raise ValueError("--routed-w4 requires a routed model and --w4")
@@ -75,7 +82,13 @@ class TextModel:
             raise ValueError("Mistral 5 uses MXFP4 expert weights")
         if c.recurrent and w4:
             raise ValueError("Mamba 2 needs floating-point weights")
-        from .text_plan import cpu_weight_bytes, expert_slots
+
+        check_hot(c, cpu_experts, hot_experts)
+        if hot_experts and not any(
+            d.type == "cuda" and any(routed(c, i) for i in ids) for d, ids in self.stages
+        ):
+            raise ValueError("hot experts require routed layers on CUDA")
+        self.hot = []
 
         self.host_expert_bytes = cpu_weight_bytes(c, cpu_experts, expert_cache_mib, w4)
 
@@ -120,8 +133,29 @@ class TextModel:
 
                     layer = pack_layer(layer, w4, fast_prefill, routed=routed_w4)
                     layer["fast_prefill"] = fast_prefill
+                if hot_experts and "experts" in layer and d.type == "cuda":
+                    from .experts import HotExperts
+
+                    tier = HotExperts(d, dtype, hot_experts)
+                    self.hot.append(tier)
+                    layer["hot"] = tier
                 self.layers.append(layer)
         self.final, self.head = weights.final(self.stages[-1][0], self.embed)
+        if self.refine_head:
+            from .w4 import Packed
+
+            self.head_preview = Packed(self.head, w4)
+
+    def logits(self, x):
+        # A dense projection avoids materializing a large gathered matrix for long prompts.
+        if not self.refine_head or len(x) > 16:
+            return F.linear(x, self.head)
+        from .w4 import refine
+
+        return refine(x, self.head_preview(x), self.head, self.refine_head)
+
+    def hot_stats(self):
+        return [tier.stats() for tier in self.hot]
 
     def expert_stats(self):
         return [p.stats() for p in self.pools]
@@ -178,7 +212,7 @@ class TextModel:
                 cache.hidden = x
                 if last_only:
                     x = x[-1:]
-            x = F.linear(x, self.head)
+            x = self.logits(x)
             if self.config.indexed:
                 x = (x / self.config.cap).tanh() * self.config.cap
             cache.length = end

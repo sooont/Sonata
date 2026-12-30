@@ -71,6 +71,7 @@
     "shards": 6,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 25793059408,
     "weights": "fp8-expand",
     "wrapped": true
@@ -147,6 +148,7 @@
     "shards": 7,
     "top_k": 4,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 120927211040,
     "weights": "fp8-expand",
     "wrapped": false
@@ -173,6 +175,7 @@
     "shards": 7,
     "top_k": 4,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 120927211096,
     "weights": "fp8-expand",
     "wrapped": false
@@ -249,6 +252,7 @@
     "shards": 10,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 48022800560,
     "weights": "float",
     "wrapped": true
@@ -319,6 +323,7 @@
     "shards": 6,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 27890141208,
     "weights": "float",
     "wrapped": true
@@ -345,6 +350,7 @@
     "shards": 4,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 15726730568,
     "weights": "fp8-expand",
     "wrapped": true
@@ -371,6 +377,7 @@
     "shards": 6,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 27890141208,
     "weights": "float",
     "wrapped": true
@@ -397,6 +404,7 @@
     "shards": 6,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 27890141208,
     "weights": "float",
     "wrapped": true
@@ -423,6 +431,7 @@
     "shards": 2,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 7698241056,
     "weights": "float",
     "wrapped": true
@@ -449,6 +458,7 @@
     "shards": 1,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 4672099184,
     "weights": "fp8-expand",
     "wrapped": true
@@ -475,6 +485,7 @@
     "shards": 2,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-run",
     "weight_bytes": 7698241056,
     "weights": "float",
     "wrapped": true
@@ -501,6 +512,7 @@
     "shards": 2,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 7698241056,
     "weights": "float",
     "wrapped": true
@@ -527,6 +539,7 @@
     "shards": 4,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 17836123192,
     "weights": "float",
     "wrapped": true
@@ -536,7 +549,7 @@
     "config": "config.json",
     "config_sha256": "196c38570bb4bc8168a59cc0189c9a9b9974be8dcca6b46dfc109dbd250c01aa",
     "decoder": "ministral3",
-    "evidence": "headers",
+    "evidence": "generation",
     "experts": 0,
     "format": "hf",
     "head_dim": 128,
@@ -553,6 +566,7 @@
     "shards": 3,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-run",
     "weight_bytes": 10420654824,
     "weights": "fp8-expand",
     "wrapped": true
@@ -579,6 +593,7 @@
     "shards": 4,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 17836123192,
     "weights": "float",
     "wrapped": true
@@ -605,6 +620,7 @@
     "shards": 4,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 17836123192,
     "weights": "float",
     "wrapped": true
@@ -781,6 +797,7 @@
     "shards": 272,
     "top_k": 4,
     "vision_checked": 438,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 1351984918344,
     "weights": "float",
     "wrapped": false
@@ -807,6 +824,7 @@
     "shards": 272,
     "top_k": 4,
     "vision_checked": 438,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 681504807752,
     "weights": "fp8-expand",
     "wrapped": false
@@ -833,6 +851,7 @@
     "shards": 272,
     "top_k": 4,
     "vision_checked": 438,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 1351984918344,
     "weights": "float",
     "wrapped": false
@@ -878,6 +897,7 @@
     "shards": 273,
     "top_k": 4,
     "vision_checked": 438,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 403135298258,
     "weights": "nvfp4-expand",
     "wrapped": false
@@ -904,6 +924,7 @@
     "shards": 54,
     "top_k": 4,
     "vision_checked": 276,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 1060554587912,
     "weights": "fp8-expand",
     "wrapped": false
@@ -930,6 +951,7 @@
     "shards": 32,
     "top_k": 4,
     "vision_checked": 276,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 610042251312,
     "weights": "nvfp4-expand",
     "wrapped": false
@@ -981,6 +1003,7 @@
     "shards": 3,
     "top_k": 0,
     "vision_checked": 438,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 133606164352,
     "weights": "fp8-expand",
     "wrapped": true
@@ -1009,7 +1032,7 @@
     "config": "config.json",
     "config_sha256": "f8306d1cbdb96398bb60968cc9077f50b6b398c1a3d8c4812493248249b6fe65",
     "decoder": "mistral_contrastive",
-    "evidence": "embed-headers",
+    "evidence": "embed-run",
     "format": "hf",
     "header_sha256": "980e9d0156bed15e31fcaec392968f59e79457b1674189f57dd23a062e98ecb7",
     "hidden": 1024,
@@ -1169,6 +1192,7 @@
     "shards": 10,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 48022800560,
     "weights": "float",
     "wrapped": true
@@ -1195,6 +1219,7 @@
     "shards": 10,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 48022800560,
     "weights": "float",
     "wrapped": true
@@ -1221,6 +1246,7 @@
     "shards": 10,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 48022800560,
     "weights": "float",
     "wrapped": true
@@ -1247,6 +1273,7 @@
     "shards": 3,
     "top_k": 4,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 120922973936,
     "weights": "fp8-expand",
     "wrapped": true
@@ -1292,6 +1319,7 @@
     "shards": 13,
     "top_k": 4,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 70808028368,
     "weights": "nvfp4-expand",
     "wrapped": false
@@ -1376,7 +1404,7 @@
     "config": "config.json",
     "config_sha256": "9d56d04b36d0fd12ff54ae4c5bac769cc176e254e64ff71144614b6318b40793",
     "decoder": "mixtral",
-    "evidence": "headers",
+    "evidence": "generation",
     "experts": 8,
     "format": "hf",
     "head_dim": 128,
@@ -1442,6 +1470,7 @@
     "sublayers": 92,
     "top_k": 10,
     "vision_checked": 276,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 258266030870,
     "weights": "mxfp4-expand"
   },
@@ -1466,6 +1495,7 @@
     "sublayers": 72,
     "top_k": 10,
     "vision_checked": 276,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 63290582542,
     "weights": "mxfp4-expand"
   },
@@ -1491,6 +1521,7 @@
     "shards": 1,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-run",
     "weight_bytes": 25365548952,
     "weights": "float",
     "wrapped": false
@@ -1517,6 +1548,7 @@
     "shards": 1,
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 25365548952,
     "weights": "float",
     "wrapped": false
@@ -1543,6 +1575,7 @@
     "shards": 52,
     "top_k": 0,
     "vision_checked": 364,
+    "vision_evidence": "vision-headers",
     "weight_bytes": 248269826928,
     "weights": "float",
     "wrapped": false
@@ -1552,7 +1585,7 @@
     "config": "config.json",
     "config_sha256": "a0b1122916b629ab9c3b54a422476e3f4bf4f2b66353a82c43c349c4fe2257ad",
     "decoder": "ministral3",
-    "evidence": "headers",
+    "evidence": "score-run",
     "experts": 0,
     "format": "hf",
     "head_dim": 128,
@@ -1567,8 +1600,10 @@
     "rope": "yarn",
     "route": "text",
     "shards": 1,
+    "task": "score",
     "top_k": 0,
     "vision_checked": 222,
+    "vision_evidence": "vision-run",
     "weight_bytes": 7698241104,
     "weights": "float",
     "wrapped": true
@@ -1699,7 +1734,7 @@
     "config": "config.json",
     "config_sha256": "96582f5809ad179531d47f9f89d76c696058fbdeff608d6611dcb7e076ea7e93",
     "decoder": "voxtral_realtime",
-    "evidence": "audio-headers",
+    "evidence": "audio-run",
     "experts": 0,
     "format": "hf",
     "head_dim": 128,

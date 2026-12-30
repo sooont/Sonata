@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sonata-inference"
-version = "0.10.0"
+version = "0.11.0"
 description = "Asynchronous coordination for inference across heterogeneous execution cores"
 requires-python = ">=3.10"
 readme = "README.md"
@@ -32,7 +32,7 @@ packages = ["sonata", "sonata.nano"]
 package-dir = {"sonata.nano" = "systems/nano"}
 
 [tool.setuptools.package-data]
-"sonata" = ["mistral_models.json", "mistral_memory.json","cpu_fp4.cpp"]
+"sonata" = ["mistral_models.json", "mistral_memory.json","cpu_fp4.cpp","cpu_bf16.cpp"]
 "sonata.nano" = ["*.cpp", "*.cu", "*.hpp", "*.sh", "source.json", "data/prompts.json", "data/route_prompts.json", "data/route_profile.json", "data/route_joint.json", "data/transfer_prompts.json", "data/cold_timings.json"]
 
 [tool.ruff]

@@ -34,6 +34,8 @@ jobs:
           sonata demo
           sonata doctor
           sonata models mixtral
+          sonata models --task embed --tested
+          sonata fit Mixtral-8x7B-Instruct-v0.1 --ram-gib 96 --gpu-gib 16 --cpu-experts bf16-fma
           sonata fit Mixtral-8x7B-Instruct-v0.1 --ram-gib 128 --gpu-gib 16 16 --w4 128
           sonata fetch Ministral-3-3B-Instruct-2512-BF16 --plan-only
           sonata serve-text --help
@@ -60,6 +62,10 @@ jobs:
           python -B -m unittest discover -s tests -p test_mistral.py -v
           python -B -m systems.mistral.check_parity
           python -B -m systems.mistral.check_cpu_fp4
+          python -B -m systems.mistral.check_cpu_bf16 --threads 2
+          python -B -m systems.mistral.compare_mixtral
+          python -B -m systems.mistral.compare_shield
+          sonata score --help
           python -B -m systems.mistral.check_dispatch
           python -B -m systems.mistral.check_flash
           python -B -m systems.mistral.check_vision

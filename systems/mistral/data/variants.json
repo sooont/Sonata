@@ -1,0 +1,3818 @@
+{
+  "5.27.1": {
+    "kind": "reduced-random-fp32",
+    "models": {
+      "Codestral-22B-v0.1": {
+        "config_sha256": "71c3c7714ddd534860ff7f697801da0058409ee4a5bdd85a6b72526888832123",
+        "group": 6,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13200,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Devstral-2-123B-Instruct-2512": {
+        "config_sha256": "d40a3780cfd0477ddbd34c6dbc21505f039727c683f1f888be121dca2fa19a4b",
+        "group": 12,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13201,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 4091
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Devstral-Small-2-24B-Instruct-2512": {
+        "config_sha256": "8d570ae877badd9ff5442afdc726385aba07f5757ba875a7491bde9549457e72",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13202,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 8187
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.960464477539062e-07,
+            "offset": 393193
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Devstral-Small-2505": {
+        "config_sha256": "1cc8c0ff7a35a6dd6a3995eea5b6d480691636841982f1d19d303239da6c86e3",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13203,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Devstral-Small-2507": {
+        "config_sha256": "868bdb4e07afca5d86dc0a874f11ede7ff586b1aaa6e3edfc2e82ec3ad771a1b",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13204,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Leanstral-1.5-119B-A6B": {
+        "config_sha256": "93f5e26c0d88ccf6f46f3a6e7794f1c9e082f66e43980688dcde1a6ca973d0c9",
+        "group": 1,
+        "head": 128,
+        "mla_scale": "yarn",
+        "reference": "Mistral4",
+        "rope": "yarn",
+        "rotary": 64,
+        "seed": 13205,
+        "top_k": 4,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.010064512491226196,
+            "slot_max_abs": 4.172325134277344e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.01006472110748291,
+            "slot_max_abs": 3.5762786865234375e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.010768160223960876
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.010768115520477295
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 1048553,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.01809769868850708
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.662441253662109e-07,
+            "offset": 1048553,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.018097609281539917
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Leanstral-2603": {
+        "config_sha256": "d18e00ba8bd5722364cb629ea541c56b3b49ff0780f35a203b04c87291fbd535",
+        "group": 1,
+        "head": 128,
+        "mla_scale": "yarn",
+        "reference": "Mistral4",
+        "rope": "yarn",
+        "rotary": 64,
+        "seed": 13206,
+        "top_k": 4,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.662441253662109e-07,
+            "offset": 0,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.03306916356086731,
+            "slot_max_abs": 3.427267074584961e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.960464477539062e-07,
+            "offset": 0,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.033069297671318054,
+            "slot_max_abs": 4.172325134277344e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.550682544708252e-07,
+            "offset": 8187,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.033036425709724426
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.960464477539062e-07,
+            "offset": 8187,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.033036306500434875
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 1048553,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.03240226209163666
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 1048553,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.03240226209163666
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Magistral-Small-2506": {
+        "config_sha256": "92fee9e7d530377df3510b8ec683cccbb8c93d59ecdb1cd7fb6012d924214126",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13207,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.662441253662109e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Magistral-Small-2507": {
+        "config_sha256": "ab25eb9aa14094c059cb744848bec87cf8682bed7eb6d82e91ad2ae9309b93cc",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13208,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.960464477539062e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Magistral-Small-2509": {
+        "config_sha256": "c1684445dc6f3d92415403e6790d909970da46059c6a90909466ad783d069182",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13209,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mathstral-7B-v0.1": {
+        "config_sha256": "f84c13c65a872bdbb774877f7df6980ff6ff70f894d35ec15ec898c5ac8bfb92",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13211,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 7.152557373046875e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-14B-Base-2512": {
+        "config_sha256": "b1897778395bb1795489a048ebde2e6d216eee21014ce9c18193d15f097454a6",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13212,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-14B-Instruct-2512": {
+        "config_sha256": "fc51295bdc0b39c015c9c3ca5d649de183eae73a23b8cbab1a0e055be8d5fa04",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13213,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.917383193969727e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 6.556510925292969e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-14B-Instruct-2512-BF16": {
+        "config_sha256": "b1897778395bb1795489a048ebde2e6d216eee21014ce9c18193d15f097454a6",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13214,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-14B-Reasoning-2512": {
+        "config_sha256": "b1897778395bb1795489a048ebde2e6d216eee21014ce9c18193d15f097454a6",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13215,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-3B-Base-2512": {
+        "config_sha256": "c89d1a0b4f237d2892ce911d1fe03e9e5a4834579f7149ebc715a4c3fa564214",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13216,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.917383193969727e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.21540641784668e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-3B-Instruct-2512": {
+        "config_sha256": "a9c3658d7bb45ab5be77e660d483a9d3f8a3d54bda2c69a1c576bdfefbc16be6",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13217,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-3B-Instruct-2512-BF16": {
+        "config_sha256": "c89d1a0b4f237d2892ce911d1fe03e9e5a4834579f7149ebc715a4c3fa564214",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13218,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-3B-Reasoning-2512": {
+        "config_sha256": "c89d1a0b4f237d2892ce911d1fe03e9e5a4834579f7149ebc715a4c3fa564214",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13219,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-8B-Base-2512": {
+        "config_sha256": "5aae04beb9f2a9949eb1df870cf47ba292012a066bdcdcb115a9ac43425f8086",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13220,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 6.556510925292969e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-8B-Instruct-2512": {
+        "config_sha256": "196c38570bb4bc8168a59cc0189c9a9b9974be8dcca6b46dfc109dbd250c01aa",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13221,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.917383193969727e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 6.407499313354492e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-8B-Instruct-2512-BF16": {
+        "config_sha256": "3953b565385881fe1e80980fa8f797ffef5dbcc170851b5f90d60ddcb1905f58",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13222,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.3213367462158203e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-8B-Reasoning-2512": {
+        "config_sha256": "5aae04beb9f2a9949eb1df870cf47ba292012a066bdcdcb115a9ac43425f8086",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13223,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.662441253662109e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 6.258487701416016e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-8B-Instruct-2410": {
+        "config_sha256": "c675c1d724fdf951ba97b7241da3b1dab23371ab6af069f20c4001eaa0ce1dd6",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13224,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          true,
+          true,
+          true
+        ]
+      },
+      "Mistral-7B-Instruct-v0.1": {
+        "config_sha256": "cf25cdf4719f181d1d1d371973285d9afe9afde0d0c6a6fd48de857555ce1e0d",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13225,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "Mistral-7B-Instruct-v0.2": {
+        "config_sha256": "2e97da1b1d2b7e7669f0991c186904538c27d4ea56c4fc74e89215e2b2013922",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13226,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-7B-Instruct-v0.3": {
+        "config_sha256": "affafc6478ec0fd07a32f0ca57aa2fc57743f4d17d6730f86a96ac24d1507f99",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13227,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-7B-v0.1": {
+        "config_sha256": "cf25cdf4719f181d1d1d371973285d9afe9afde0d0c6a6fd48de857555ce1e0d",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13228,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "Mistral-7B-v0.3": {
+        "config_sha256": "affafc6478ec0fd07a32f0ca57aa2fc57743f4d17d6730f86a96ac24d1507f99",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13229,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Large-3-675B-Base-2512": {
+        "config_sha256": "52b1c21cfa9cde9034da633b58e7e556acff9ae4957bc3b9b6f3aa83eb870a8e",
+        "group": 1,
+        "head": 192,
+        "mla_scale": "yarn",
+        "reference": "Mistral4",
+        "rope": "yarn",
+        "rotary": 64,
+        "seed": 13230,
+        "top_k": 4,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.3213367462158203e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.00646662712097168,
+            "slot_max_abs": 6.556510925292969e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.006466567516326904,
+            "slot_max_abs": 4.172325134277344e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.006883144378662109
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.006883054971694946
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 294889,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.00877484679222107
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.662441253662109e-07,
+            "offset": 294889,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.008774638175964355
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Large-3-675B-Instruct-2512": {
+        "config_sha256": "c142d4eb0664efe71df035bfa8cc1342438adef2352096c847790ec5cafd644c",
+        "group": 1,
+        "head": 192,
+        "mla_scale": "yarn",
+        "reference": "Mistral4",
+        "rope": "yarn",
+        "rotary": 64,
+        "seed": 13231,
+        "top_k": 4,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.027235090732574463,
+            "slot_max_abs": 3.5762786865234375e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.02723512053489685,
+            "slot_max_abs": 3.427267074584961e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.027209818363189697
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.02720978856086731
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.246830940246582e-07,
+            "offset": 294889,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.023627936840057373
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.3213367462158203e-07,
+            "offset": 294889,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.02362796664237976
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Large-3-675B-Instruct-2512-BF16": {
+        "config_sha256": "3650014886e85407ead65d238e82dabb057b67536dd35b6bb5d5a76d849cbf97",
+        "group": 1,
+        "head": 192,
+        "mla_scale": "yarn",
+        "reference": "Mistral4",
+        "rope": "yarn",
+        "rotary": 64,
+        "seed": 13232,
+        "top_k": 4,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.6193599700927734e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.007070794701576233,
+            "slot_max_abs": 3.5762786865234375e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.0070708394050598145,
+            "slot_max_abs": 3.2782554626464844e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.0070707350969314575
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.007070749998092651
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 294889,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.00960734486579895
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 294889,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.009607300162315369
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Large-3-675B-Instruct-2512-NVFP4": {
+        "config_sha256": "c8e3817171b33091d9e557bf1989f3ebf90953204b11e5ae4d0ad4581be568d6",
+        "group": 1,
+        "head": 192,
+        "mla_scale": "yarn",
+        "reference": "Mistral4",
+        "rope": "yarn",
+        "rotary": 64,
+        "seed": 13234,
+        "top_k": 4,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.960464477539062e-07,
+            "offset": 0,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.007109358906745911,
+            "slot_max_abs": 3.2782554626464844e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.513429641723633e-07,
+            "offset": 0,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.007109429687261581,
+            "slot_max_abs": 3.8743019104003906e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.960464477539062e-07,
+            "offset": 8187,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.007109612226486206
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 6.258487701416016e-07,
+            "offset": 8187,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.00710945762693882
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.960464477539062e-07,
+            "offset": 294889,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.009661978110671043
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 6.854534149169922e-07,
+            "offset": 294889,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.009662168100476265
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Large-Instruct-2411": {
+        "config_sha256": "2c379704c86ffd8273b1aa9beae0ce20c4c36f47a0c86708efb5aa46c0ac7b74",
+        "group": 12,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13237,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Medium-3.5-128B": {
+        "config_sha256": "6ebadc48e3bdfff1a6a0b863530c68c9725a49eecd21c0527bdcb21b822f4d71",
+        "group": 12,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13238,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.023313522338867e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 4091
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.023313522338867e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Nemo-Base-2407": {
+        "config_sha256": "8a42669219f4caadedb891be88c34712572573d42b3d02d665d527f92d94ddfe",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13241,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Nemo-Instruct-2407": {
+        "config_sha256": "8a42669219f4caadedb891be88c34712572573d42b3d02d665d527f92d94ddfe",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13242,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Nemo-Instruct-FP8-2407": {
+        "config_sha256": "0f001ea5d6895299da9c31f036ca8717b88a83b4fa401f36b28e8ab918ee7452",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13243,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 8.046627044677734e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Small-24B-Base-2501": {
+        "config_sha256": "ff5f8d1747db4e16def20db719d867e74d0b764330249357351b2b44520b8001",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13244,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Small-24B-Instruct-2501": {
+        "config_sha256": "ff5f8d1747db4e16def20db719d867e74d0b764330249357351b2b44520b8001",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13245,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Small-3.1-24B-Base-2503": {
+        "config_sha256": "ce3ec410cac74da358f786c574b73b6624c50c8bb876bcb628f06500fe07adcc",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13246,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.991888999938965e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Small-3.1-24B-Instruct-2503": {
+        "config_sha256": "ce3ec410cac74da358f786c574b73b6624c50c8bb876bcb628f06500fe07adcc",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13247,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.662441253662109e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Small-3.2-24B-Instruct-2506": {
+        "config_sha256": "01ab910a5dda7995709cc355d094eabb8094b78d49240cd167188606c3ff5edb",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13248,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.662441253662109e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Small-4-119B-2603": {
+        "config_sha256": "113ea221dcf0dc7adc2af52ad84933a5830b663b679a4753a78a98f757de8737",
+        "group": 1,
+        "head": 128,
+        "mla_scale": "yarn",
+        "reference": "Mistral4",
+        "rope": "yarn",
+        "rotary": 64,
+        "seed": 13249,
+        "top_k": 4,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 0,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.045114725828170776,
+            "slot_max_abs": 2.980232238769531e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 0,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.045114755630493164,
+            "slot_max_abs": 2.980232238769531e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 8187,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.04531630873680115
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 8187,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.04531636834144592
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 1048553,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.049788832664489746
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 1048553,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.049788862466812134
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Small-4-119B-2603-NVFP4": {
+        "config_sha256": "45eabcec1cfb3c2dc1e90f93a2395008ec82f7dd458d12b0b8c9e0aadb6c503d",
+        "group": 1,
+        "head": 128,
+        "mla_scale": "yarn",
+        "reference": "Mistral4",
+        "rope": "yarn",
+        "rotary": 64,
+        "seed": 13251,
+        "top_k": 4,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.04075044393539429,
+            "slot_max_abs": 3.2782554626464844e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.040750354528427124,
+            "slot_max_abs": 3.5762786865234375e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.04076103866100311
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.917383193969727e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.04076099395751953
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.960464477539062e-07,
+            "offset": 1048553,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.037777453660964966
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 1048553,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.037777505815029144
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Small-Instruct-2409": {
+        "config_sha256": "70c15d4425ce6ff538982782c5f59720dc7755b361051ee81bf9a7d5e3f341bd",
+        "group": 6,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13252,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.811452865600586e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mixtral-8x22B-Instruct-v0.1": {
+        "config_sha256": "9c4a6138d84029ab666943613e3d5844d2ea8fd6149f44f77188c62e2915e0f5",
+        "group": 6,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mixtral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13253,
+        "top_k": 2,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.21540641784668e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mixtral-8x22B-v0.1": {
+        "config_sha256": "289373ddfa7e553901931368a57ddf21b0065662cbaf7591e14f486d828e628e",
+        "group": 6,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mixtral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13254,
+        "top_k": 2,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mixtral-8x7B-Instruct-v0.1": {
+        "config_sha256": "9d56d04b36d0fd12ff54ae4c5bac769cc176e254e64ff71144614b6318b40793",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mixtral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13255,
+        "top_k": 2,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mixtral-8x7B-v0.1": {
+        "config_sha256": "9d56d04b36d0fd12ff54ae4c5bac769cc176e254e64ff71144614b6318b40793",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mixtral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13256,
+        "top_k": 2,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.6193599700927734e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Pixtral-12B-2409": {
+        "config_sha256": "43507196e4bffb6a6fdf6b37a6c44eab3c9954ad28a0d485dee16195ac79b1e4",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13259,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Pixtral-12B-Base-2409": {
+        "config_sha256": "43507196e4bffb6a6fdf6b37a6c44eab3c9954ad28a0d485dee16195ac79b1e4",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13260,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Pixtral-Large-Instruct-2411": {
+        "config_sha256": "9357018b97a53f92123a0517ebde05bacc1f2215b186d727f2fb3f1114468c7b",
+        "group": 12,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13261,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 6.258487701416016e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Shieldstral-1.0-3B": {
+        "config_sha256": "a0b1122916b629ab9c3b54a422476e3f4bf4f2b66353a82c43c349c4fe2257ad",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13262,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.662441253662109e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 6.556510925292969e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.960464477539062e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    "pieces": [
+      1,
+      7,
+      3,
+      11,
+      1
+    ],
+    "torch": "2.16.0+cpu",
+    "transformers": "5.27.1"
+  },
+  "5.7.0": {
+    "kind": "reduced-random-fp32",
+    "models": {
+      "Codestral-22B-v0.1": {
+        "config_sha256": "71c3c7714ddd534860ff7f697801da0058409ee4a5bdd85a6b72526888832123",
+        "group": 6,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13200,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Devstral-2-123B-Instruct-2512": {
+        "config_sha256": "d40a3780cfd0477ddbd34c6dbc21505f039727c683f1f888be121dca2fa19a4b",
+        "group": 12,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13201,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 4091
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Devstral-Small-2-24B-Instruct-2512": {
+        "config_sha256": "8d570ae877badd9ff5442afdc726385aba07f5757ba875a7491bde9549457e72",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13202,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 8187
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.960464477539062e-07,
+            "offset": 393193
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Devstral-Small-2505": {
+        "config_sha256": "1cc8c0ff7a35a6dd6a3995eea5b6d480691636841982f1d19d303239da6c86e3",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13203,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Devstral-Small-2507": {
+        "config_sha256": "868bdb4e07afca5d86dc0a874f11ede7ff586b1aaa6e3edfc2e82ec3ad771a1b",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13204,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Leanstral-1.5-119B-A6B": {
+        "config_sha256": "93f5e26c0d88ccf6f46f3a6e7794f1c9e082f66e43980688dcde1a6ca973d0c9",
+        "group": 1,
+        "head": 128,
+        "mla_scale": "base",
+        "reference": "Mistral4",
+        "rope": "yarn",
+        "rotary": 64,
+        "seed": 13205,
+        "top_k": 4,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.010064363479614258,
+            "slot_max_abs": 4.3958425521850586e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.01006433367729187,
+            "slot_max_abs": 4.470348358154297e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.010768219828605652
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.960464477539062e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.010768234729766846
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 1048553,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.01809769868850708
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 1048553,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.018097728490829468
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Leanstral-2603": {
+        "config_sha256": "d18e00ba8bd5722364cb629ea541c56b3b49ff0780f35a203b04c87291fbd535",
+        "group": 1,
+        "head": 128,
+        "mla_scale": "base",
+        "reference": "Mistral4",
+        "rope": "yarn",
+        "rotary": 64,
+        "seed": 13206,
+        "top_k": 4,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 0,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.03306950628757477,
+            "slot_max_abs": 4.76837158203125e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 0,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.03306931257247925,
+            "slot_max_abs": 4.470348358154297e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 8187,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.03303667902946472
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.21540641784668e-07,
+            "offset": 8187,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.03303660452365875
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 6.556510925292969e-07,
+            "offset": 1048553,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.032402411103248596
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 6.258487701416016e-07,
+            "offset": 1048553,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.0324023962020874
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Magistral-Small-2506": {
+        "config_sha256": "92fee9e7d530377df3510b8ec683cccbb8c93d59ecdb1cd7fb6012d924214126",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13207,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.662441253662109e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Magistral-Small-2507": {
+        "config_sha256": "ab25eb9aa14094c059cb744848bec87cf8682bed7eb6d82e91ad2ae9309b93cc",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13208,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.960464477539062e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Magistral-Small-2509": {
+        "config_sha256": "c1684445dc6f3d92415403e6790d909970da46059c6a90909466ad783d069182",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13209,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mathstral-7B-v0.1": {
+        "config_sha256": "f84c13c65a872bdbb774877f7df6980ff6ff70f894d35ec15ec898c5ac8bfb92",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13211,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 7.152557373046875e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-14B-Base-2512": {
+        "config_sha256": "b1897778395bb1795489a048ebde2e6d216eee21014ce9c18193d15f097454a6",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13212,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-14B-Instruct-2512": {
+        "config_sha256": "fc51295bdc0b39c015c9c3ca5d649de183eae73a23b8cbab1a0e055be8d5fa04",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13213,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.917383193969727e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 6.556510925292969e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-14B-Instruct-2512-BF16": {
+        "config_sha256": "b1897778395bb1795489a048ebde2e6d216eee21014ce9c18193d15f097454a6",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13214,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-14B-Reasoning-2512": {
+        "config_sha256": "b1897778395bb1795489a048ebde2e6d216eee21014ce9c18193d15f097454a6",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13215,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-3B-Base-2512": {
+        "config_sha256": "c89d1a0b4f237d2892ce911d1fe03e9e5a4834579f7149ebc715a4c3fa564214",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13216,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.917383193969727e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.21540641784668e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-3B-Instruct-2512": {
+        "config_sha256": "a9c3658d7bb45ab5be77e660d483a9d3f8a3d54bda2c69a1c576bdfefbc16be6",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13217,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-3B-Instruct-2512-BF16": {
+        "config_sha256": "c89d1a0b4f237d2892ce911d1fe03e9e5a4834579f7149ebc715a4c3fa564214",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13218,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-3B-Reasoning-2512": {
+        "config_sha256": "c89d1a0b4f237d2892ce911d1fe03e9e5a4834579f7149ebc715a4c3fa564214",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13219,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-8B-Base-2512": {
+        "config_sha256": "5aae04beb9f2a9949eb1df870cf47ba292012a066bdcdcb115a9ac43425f8086",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13220,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 6.556510925292969e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-8B-Instruct-2512": {
+        "config_sha256": "196c38570bb4bc8168a59cc0189c9a9b9974be8dcca6b46dfc109dbd250c01aa",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13221,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.917383193969727e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 6.407499313354492e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-8B-Instruct-2512-BF16": {
+        "config_sha256": "3953b565385881fe1e80980fa8f797ffef5dbcc170851b5f90d60ddcb1905f58",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13222,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.3213367462158203e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-3-8B-Reasoning-2512": {
+        "config_sha256": "5aae04beb9f2a9949eb1df870cf47ba292012a066bdcdcb115a9ac43425f8086",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13223,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.662441253662109e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 6.258487701416016e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Ministral-8B-Instruct-2410": {
+        "config_sha256": "c675c1d724fdf951ba97b7241da3b1dab23371ab6af069f20c4001eaa0ce1dd6",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13224,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          true,
+          true,
+          true
+        ]
+      },
+      "Mistral-7B-Instruct-v0.1": {
+        "config_sha256": "cf25cdf4719f181d1d1d371973285d9afe9afde0d0c6a6fd48de857555ce1e0d",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13225,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "Mistral-7B-Instruct-v0.2": {
+        "config_sha256": "2e97da1b1d2b7e7669f0991c186904538c27d4ea56c4fc74e89215e2b2013922",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13226,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-7B-Instruct-v0.3": {
+        "config_sha256": "affafc6478ec0fd07a32f0ca57aa2fc57743f4d17d6730f86a96ac24d1507f99",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13227,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-7B-v0.1": {
+        "config_sha256": "cf25cdf4719f181d1d1d371973285d9afe9afde0d0c6a6fd48de857555ce1e0d",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13228,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          true,
+          true,
+          true,
+          true
+        ]
+      },
+      "Mistral-7B-v0.3": {
+        "config_sha256": "affafc6478ec0fd07a32f0ca57aa2fc57743f4d17d6730f86a96ac24d1507f99",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13229,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Large-3-675B-Base-2512": {
+        "config_sha256": "52b1c21cfa9cde9034da633b58e7e556acff9ae4957bc3b9b6f3aa83eb870a8e",
+        "group": 1,
+        "head": 192,
+        "mla_scale": "base",
+        "reference": "Mistral4",
+        "rope": "yarn",
+        "rotary": 64,
+        "seed": 13230,
+        "top_k": 4,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 6.556510925292969e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.006466656923294067,
+            "slot_max_abs": 3.427267074584961e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.006466776132583618,
+            "slot_max_abs": 3.8743019104003906e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.00688326358795166
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.00688326358795166
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.960464477539062e-07,
+            "offset": 294889,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.00877457857131958
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 294889,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.008774638175964355
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Large-3-675B-Instruct-2512": {
+        "config_sha256": "c142d4eb0664efe71df035bfa8cc1342438adef2352096c847790ec5cafd644c",
+        "group": 1,
+        "head": 192,
+        "mla_scale": "base",
+        "reference": "Mistral4",
+        "rope": "yarn",
+        "rotary": 64,
+        "seed": 13231,
+        "top_k": 4,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.0272350013256073,
+            "slot_max_abs": 3.2782554626464844e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.6193599700927734e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.02723515033721924,
+            "slot_max_abs": 4.470348358154297e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.027209773659706116
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.02720971405506134
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 294889,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.023628175258636475
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 294889,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.0236281156539917
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Large-3-675B-Instruct-2512-BF16": {
+        "config_sha256": "3650014886e85407ead65d238e82dabb057b67536dd35b6bb5d5a76d849cbf97",
+        "group": 1,
+        "head": 192,
+        "mla_scale": "base",
+        "reference": "Mistral4",
+        "rope": "yarn",
+        "rotary": 64,
+        "seed": 13232,
+        "top_k": 4,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.007070645689964294,
+            "slot_max_abs": 2.980232238769531e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.00707070529460907,
+            "slot_max_abs": 3.2782554626464844e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.662441253662109e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.007070779800415039
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.007070764899253845
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.023313522338867e-07,
+            "offset": 294889,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.009607315063476562
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 294889,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.009607076644897461
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Large-3-675B-Instruct-2512-NVFP4": {
+        "config_sha256": "c8e3817171b33091d9e557bf1989f3ebf90953204b11e5ae4d0ad4581be568d6",
+        "group": 1,
+        "head": 192,
+        "mla_scale": "base",
+        "reference": "Mistral4",
+        "rope": "yarn",
+        "rotary": 64,
+        "seed": 13234,
+        "top_k": 4,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 0,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.007109472528100014,
+            "slot_max_abs": 3.5762786865234375e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.007109431549906731,
+            "slot_max_abs": 3.8743019104003906e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.811452865600586e-07,
+            "offset": 8187,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.0071094948798418045
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 6.556510925292969e-07,
+            "offset": 8187,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.007109552621841431
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.960464477539062e-07,
+            "offset": 294889,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.009661756455898285
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 294889,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.009661853313446045
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Large-Instruct-2411": {
+        "config_sha256": "2c379704c86ffd8273b1aa9beae0ce20c4c36f47a0c86708efb5aa46c0ac7b74",
+        "group": 12,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13237,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Medium-3.5-128B": {
+        "config_sha256": "6ebadc48e3bdfff1a6a0b863530c68c9725a49eecd21c0527bdcb21b822f4d71",
+        "group": 12,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13238,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.023313522338867e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 4091
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.023313522338867e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Nemo-Base-2407": {
+        "config_sha256": "8a42669219f4caadedb891be88c34712572573d42b3d02d665d527f92d94ddfe",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13241,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Nemo-Instruct-2407": {
+        "config_sha256": "8a42669219f4caadedb891be88c34712572573d42b3d02d665d527f92d94ddfe",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13242,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Nemo-Instruct-FP8-2407": {
+        "config_sha256": "0f001ea5d6895299da9c31f036ca8717b88a83b4fa401f36b28e8ab918ee7452",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13243,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 8.046627044677734e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Small-24B-Base-2501": {
+        "config_sha256": "ff5f8d1747db4e16def20db719d867e74d0b764330249357351b2b44520b8001",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13244,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Small-24B-Instruct-2501": {
+        "config_sha256": "ff5f8d1747db4e16def20db719d867e74d0b764330249357351b2b44520b8001",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13245,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Small-3.1-24B-Base-2503": {
+        "config_sha256": "ce3ec410cac74da358f786c574b73b6624c50c8bb876bcb628f06500fe07adcc",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13246,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.991888999938965e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Small-3.1-24B-Instruct-2503": {
+        "config_sha256": "ce3ec410cac74da358f786c574b73b6624c50c8bb876bcb628f06500fe07adcc",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13247,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.662441253662109e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Small-3.2-24B-Instruct-2506": {
+        "config_sha256": "01ab910a5dda7995709cc355d094eabb8094b78d49240cd167188606c3ff5edb",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13248,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.662441253662109e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Small-4-119B-2603": {
+        "config_sha256": "113ea221dcf0dc7adc2af52ad84933a5830b663b679a4753a78a98f757de8737",
+        "group": 1,
+        "head": 128,
+        "mla_scale": "base",
+        "reference": "Mistral4",
+        "rope": "yarn",
+        "rotary": 64,
+        "seed": 13249,
+        "top_k": 4,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 0,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.045114994049072266,
+            "slot_max_abs": 4.172325134277344e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 0,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.045114994049072266,
+            "slot_max_abs": 3.2782554626464844e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 8187,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.04531630873680115
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 8187,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.04531630873680115
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.172325134277344e-07,
+            "offset": 1048553,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.04978907108306885
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 1048553,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.049788981676101685
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Small-4-119B-2603-NVFP4": {
+        "config_sha256": "45eabcec1cfb3c2dc1e90f93a2395008ec82f7dd458d12b0b8c9e0aadb6c503d",
+        "group": 1,
+        "head": 128,
+        "mla_scale": "base",
+        "reference": "Mistral4",
+        "rope": "yarn",
+        "rotary": 64,
+        "seed": 13251,
+        "top_k": 4,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.0407504141330719,
+            "slot_max_abs": 3.5762786865234375e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 0,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.04075030982494354,
+            "slot_max_abs": 2.682209014892578e-07
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.04076094925403595
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 8187,
+            "other_scale_changes": 0,
+            "other_scale_max_abs": 0.04076097905635834
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.76837158203125e-07,
+            "offset": 1048553,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.03777746856212616
+          },
+          {
+            "changes": 0,
+            "latent_kv": true,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 1048553,
+            "other_scale_changes": 1,
+            "other_scale_max_abs": 0.03777743875980377
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mistral-Small-Instruct-2409": {
+        "config_sha256": "70c15d4425ce6ff538982782c5f59720dc7755b361051ee81bf9a7d5e3f341bd",
+        "group": 6,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13252,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.811452865600586e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mixtral-8x22B-Instruct-v0.1": {
+        "config_sha256": "9c4a6138d84029ab666943613e3d5844d2ea8fd6149f44f77188c62e2915e0f5",
+        "group": 6,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mixtral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13253,
+        "top_k": 2,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.21540641784668e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mixtral-8x22B-v0.1": {
+        "config_sha256": "289373ddfa7e553901931368a57ddf21b0065662cbaf7591e14f486d828e628e",
+        "group": 6,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mixtral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13254,
+        "top_k": 2,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mixtral-8x7B-Instruct-v0.1": {
+        "config_sha256": "9d56d04b36d0fd12ff54ae4c5bac769cc176e254e64ff71144614b6318b40793",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mixtral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13255,
+        "top_k": 2,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.066394805908203e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Mixtral-8x7B-v0.1": {
+        "config_sha256": "9d56d04b36d0fd12ff54ae4c5bac769cc176e254e64ff71144614b6318b40793",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mixtral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13256,
+        "top_k": 2,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.6193599700927734e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Pixtral-12B-2409": {
+        "config_sha256": "43507196e4bffb6a6fdf6b37a6c44eab3c9954ad28a0d485dee16195ac79b1e4",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13259,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 4.470348358154297e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Pixtral-12B-Base-2409": {
+        "config_sha256": "43507196e4bffb6a6fdf6b37a6c44eab3c9954ad28a0d485dee16195ac79b1e4",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13260,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.364418029785156e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Pixtral-Large-Instruct-2411": {
+        "config_sha256": "9357018b97a53f92123a0517ebde05bacc1f2215b186d727f2fb3f1114468c7b",
+        "group": 12,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Mistral",
+        "rope": "default",
+        "rotary": 128,
+        "seed": 13261,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 6.258487701416016e-07,
+            "offset": 0
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "Shieldstral-1.0-3B": {
+        "config_sha256": "a0b1122916b629ab9c3b54a422476e3f4bf4f2b66353a82c43c349c4fe2257ad",
+        "group": 4,
+        "head": 128,
+        "mla_scale": null,
+        "reference": "Ministral3",
+        "rope": "yarn",
+        "rotary": 128,
+        "seed": 13262,
+        "top_k": 0,
+        "trials": [
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.662441253662109e-07,
+            "offset": 0
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 6.556510925292969e-07,
+            "offset": 16379
+          },
+          {
+            "changes": 0,
+            "latent_kv": false,
+            "max_abs": 5.960464477539062e-07,
+            "offset": 262121
+          }
+        ],
+        "windows": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    "pieces": [
+      1,
+      7,
+      3,
+      11,
+      1
+    ],
+    "torch": "2.16.0+cpu",
+    "transformers": "5.7.0"
+  }
+}

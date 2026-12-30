@@ -25,12 +25,31 @@ class Replicas:
         self.warm = not capture
 
     @classmethod
-    def load(cls, path, devices, dtype, rows, capacity, *, capture=True, w4=0, fast_prefill=False):
+    def load(
+        cls,
+        path,
+        devices,
+        dtype,
+        rows,
+        capacity,
+        *,
+        capture=True,
+        w4=0,
+        fast_prefill=False,
+        refine_head=0,
+    ):
         if not 1 <= len(devices) <= rows or len(set(devices)) != len(devices):
             raise ValueError("choose distinct devices and provide at least as many prompts")
         return cls(
             [
-                TextModel.load(path, devices=[d], dtype=dtype, w4=w4, fast_prefill=fast_prefill)
+                TextModel.load(
+                    path,
+                    devices=[d],
+                    dtype=dtype,
+                    w4=w4,
+                    fast_prefill=fast_prefill,
+                    refine_head=refine_head,
+                )
                 for d in devices
             ],
             rows,

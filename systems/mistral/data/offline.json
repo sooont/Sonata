@@ -1527,5 +1527,81 @@
         ]
       }
     }
+  },
+  "mistralai/Mixtral-8x7B-Instruct-v0.1": {
+    "revision": "602298b38fe326f77cfaa480a57cd0494aaf3bfb",
+    "runs": {
+      "cpu_fma": {
+        "chat": true,
+        "cpu_experts": "bf16-fma",
+        "decoder": "mixtral",
+        "devices": "cpu",
+        "dtype": "float32",
+        "execution": "batch",
+        "expert_cache": [],
+        "expert_cache_mib": null,
+        "fast_prefill": false,
+        "fixed": false,
+        "input_lengths": [
+          32,
+          24,
+          23,
+          61
+        ],
+        "input_sha256": "fdade9d4237fea6279766445397d51c49ba25da0bf73652642c041391e40dd54",
+        "layers": [
+          32
+        ],
+        "limit": 16,
+        "runs": [
+          {
+            "elapsed": 50.029147538822144,
+            "rows": [
+              {
+                "decode": 0.6904509510061025,
+                "elapsed": 50.029099912848324,
+                "eos": false,
+                "ids_sha256": "7fe4a5f3d72b665a16d20bba0acee3a8488d8806cfdaf66546232c9a3cb75b77",
+                "tokens": 16,
+                "tps": 0.3198138688857548,
+                "ttft": 28.304167854832485
+              },
+              {
+                "decode": 0.6904510270899018,
+                "elapsed": 50.02910275384784,
+                "eos": false,
+                "ids_sha256": "4b2a9f413d8eac3ebac54f11301ec2e12bd7179a0500e16e8d96b87be0ab2b75",
+                "tokens": 16,
+                "tps": 0.3198138507245047,
+                "ttft": 28.304173089796677
+              },
+              {
+                "decode": 0.6904510344896109,
+                "elapsed": 50.029104090994224,
+                "eos": false,
+                "ids_sha256": "a755d80762a2c6f2249d78afee514a36294735370247ede11f0ef14fdbdb9391",
+                "tokens": 16,
+                "tps": 0.31981384217672154,
+                "ttft": 28.304174659773707
+              },
+              {
+                "decode": 0.6904510183878442,
+                "elapsed": 50.029105364810675,
+                "eos": false,
+                "ids_sha256": "83c1743e11bb0d475bb20f2cf1c293fb5767c799d23e2ae8f7ebba0cc9552e6e",
+                "tokens": 16,
+                "tps": 0.31981383403377894,
+                "ttft": 28.30417542695068
+              }
+            ],
+            "total_tps": 1.2792542577371842
+          }
+        ],
+        "threads": 24,
+        "torch": "2.11.0+cu130",
+        "w4": 0,
+        "weight_allocated_mib": []
+      }
+    }
   }
 }

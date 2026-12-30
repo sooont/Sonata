@@ -1,0 +1,1606 @@
+{
+  "kind": "meta-shapes-forced-routes",
+  "models": {
+    "mistralai/Codestral-22B-v0.1": {
+      "header_sha256": "937462c4dd0155ceb4b03f70627b7dc7de91418d3edb8fe6ff77de31021afe47",
+      "layers": [
+        19,
+        19,
+        18
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "28b1c1a51dabe9d86ca8c41420ada1984632498f",
+      "state_bytes": 4128768,
+      "tensors": 507,
+      "vocab": 32768
+    },
+    "mistralai/Devstral-2-123B-Instruct-2512": {
+      "header_sha256": "ca5c3cfc990a181fb422e73f58231673fde04f997fa090fc2a104dea1f9df6cc",
+      "layers": [
+        30,
+        29,
+        29
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "9e1ea36ef022e0eeee598f0edbd27a54b8e09334",
+      "state_bytes": 6488064,
+      "tensors": 1411,
+      "vocab": 131072
+    },
+    "mistralai/Devstral-Small-2-24B-Instruct-2512": {
+      "header_sha256": "f0ce4d39341fb467c46d57b2266d1c275d87f43b76dd7d6637471877ec5122b4",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          5120
+        ]
+      },
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "d9ff3a2e073c5593f4d4fef4513eb067e862839f",
+      "state_bytes": 2949120,
+      "tensors": 865,
+      "vocab": 131072
+    },
+    "mistralai/Devstral-Small-2505": {
+      "header_sha256": "d84c2ffb79928cd796b84c30181c8f01573b661e8f6d22fc744a62dbee2ae41a",
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "c2a9d81a2989af566682b4cecc828c84556076c5",
+      "state_bytes": 2949120,
+      "tensors": 363,
+      "vocab": 131072
+    },
+    "mistralai/Devstral-Small-2507": {
+      "header_sha256": "d84c2ffb79928cd796b84c30181c8f01573b661e8f6d22fc744a62dbee2ae41a",
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "bd165ab26cebbcc2eea2c4ecbfc07f3ac42b3c39",
+      "state_bytes": 2949120,
+      "tensors": 363,
+      "vocab": 131072
+    },
+    "mistralai/Leanstral-1.5-119B-A6B": {
+      "header_sha256": "956def3c9d09b01b587deafa50c175ab881fd8da27c4c3ddeaa86f36d300a1d3",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          4096
+        ]
+      },
+      "layers": [
+        12,
+        12,
+        12
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "bd2ed6eadc8dcf9dc9a1f206c17388bcf558c8b9",
+      "state_bytes": 10616832,
+      "tensors": 28629,
+      "vocab": 131072
+    },
+    "mistralai/Leanstral-2603": {
+      "header_sha256": "e333f46d613f8b271206fa0f53bc746960142482318efa5a92e3fa3ce6101b4b",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          4096
+        ]
+      },
+      "layers": [
+        12,
+        12,
+        12
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "3725fd3caf15b4ac765b4fa6f75352dc064492c2",
+      "state_bytes": 10616832,
+      "tensors": 28629,
+      "vocab": 131072
+    },
+    "mistralai/Magistral-Small-2506": {
+      "header_sha256": "d84c2ffb79928cd796b84c30181c8f01573b661e8f6d22fc744a62dbee2ae41a",
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "ad2fce5b4113139e1877dcadfd826c9262ad8e8c",
+      "state_bytes": 2949120,
+      "tensors": 363,
+      "vocab": 131072
+    },
+    "mistralai/Magistral-Small-2507": {
+      "header_sha256": "d84c2ffb79928cd796b84c30181c8f01573b661e8f6d22fc744a62dbee2ae41a",
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "b3583a426ca23186681c4297926dfe9219be6161",
+      "state_bytes": 2949120,
+      "tensors": 363,
+      "vocab": 131072
+    },
+    "mistralai/Magistral-Small-2509": {
+      "header_sha256": "50669a87a45f55058f650442f7a9f4dd1cf80eb1b56a6072d315f3475d66c5a3",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          5120
+        ]
+      },
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "a31cc96ab10cf19bc42c628fedf1e359e0853c49",
+      "state_bytes": 2949120,
+      "tensors": 585,
+      "vocab": 131072
+    },
+    "mistralai/Mamba-Codestral-7B-v0.1": {
+      "header_sha256": "d8c67f2009d2119dd63c72e272b098301878c6085cca9b156572aa29e347d2d0",
+      "layers": [
+        22,
+        21,
+        21
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "4f086c08c1e0f07bdc50ca25125dbbf7475d21da",
+      "state_bytes": 272367616,
+      "tensors": 579,
+      "vocab": 32768
+    },
+    "mistralai/Mathstral-7B-v0.1": {
+      "header_sha256": "6ee88fad1771d32ed45a5f8a233eb549f08db209a7f02a2f838e58c779943b73",
+      "layers": [
+        11,
+        11,
+        10
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "ec3a48484ef241dfe03282edcb0f25e564923823",
+      "state_bytes": 2359296,
+      "tensors": 291,
+      "vocab": 32768
+    },
+    "mistralai/Ministral-3-14B-Base-2512": {
+      "header_sha256": "4f72647c880f5a13f3a4767bdb1606352109cf12e4a8133f09d88efa2f066dfe",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          5120
+        ]
+      },
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "5b0ceedbb42dff466ae60b258ba296f32da51384",
+      "state_bytes": 2949120,
+      "tensors": 585,
+      "vocab": 131072
+    },
+    "mistralai/Ministral-3-14B-Instruct-2512": {
+      "header_sha256": "6ad551c458c20e6562d2e43e3171b642c844757359d5d692292ecf282f09c708",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          5120
+        ]
+      },
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "d5c22c88d8d86ab6a1eb7a0a804720a111810dee",
+      "state_bytes": 2949120,
+      "tensors": 865,
+      "vocab": 131072
+    },
+    "mistralai/Ministral-3-14B-Instruct-2512-BF16": {
+      "header_sha256": "4f72647c880f5a13f3a4767bdb1606352109cf12e4a8133f09d88efa2f066dfe",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          5120
+        ]
+      },
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "e4cc03482199411cf0051723b3303e2c6a93c8b6",
+      "state_bytes": 2949120,
+      "tensors": 585,
+      "vocab": 131072
+    },
+    "mistralai/Ministral-3-14B-Reasoning-2512": {
+      "header_sha256": "4f72647c880f5a13f3a4767bdb1606352109cf12e4a8133f09d88efa2f066dfe",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          5120
+        ]
+      },
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "5d85865c0abc856c74b7e34088d66660f3d6db40",
+      "state_bytes": 2949120,
+      "tensors": 585,
+      "vocab": 131072
+    },
+    "mistralai/Ministral-3-3B-Base-2512": {
+      "header_sha256": "636cdbd9bbf7138ba0fadf3141873914cdfec8594e96fa91d6aee8743c3c6f9c",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          3072
+        ]
+      },
+      "layers": [
+        9,
+        9,
+        8
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "6f9c4b12a95b139af68670a6713616b757923735",
+      "state_bytes": 1916928,
+      "tensors": 458,
+      "vocab": 131072
+    },
+    "mistralai/Ministral-3-3B-Instruct-2512": {
+      "header_sha256": "f1223f6bad15aacfe5f7c1a50755bd0b2e58bff510415daf894f4cf564ffa380",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          3072
+        ]
+      },
+      "layers": [
+        9,
+        9,
+        8
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "d07744a1b69c36ce86636d90ac03c7ca710d40d4",
+      "state_bytes": 1916928,
+      "tensors": 640,
+      "vocab": 131072
+    },
+    "mistralai/Ministral-3-3B-Instruct-2512-BF16": {
+      "header_sha256": "636cdbd9bbf7138ba0fadf3141873914cdfec8594e96fa91d6aee8743c3c6f9c",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          3072
+        ]
+      },
+      "layers": [
+        9,
+        9,
+        8
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "ef287ce8b4b5f858eaf679e9d6402265beb8624f",
+      "state_bytes": 1916928,
+      "tensors": 458,
+      "vocab": 131072
+    },
+    "mistralai/Ministral-3-3B-Reasoning-2512": {
+      "header_sha256": "636cdbd9bbf7138ba0fadf3141873914cdfec8594e96fa91d6aee8743c3c6f9c",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          3072
+        ]
+      },
+      "layers": [
+        9,
+        9,
+        8
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "e050096d628a3d9f2bd6ee4123ffe09c252edfab",
+      "state_bytes": 1916928,
+      "tensors": 458,
+      "vocab": 131072
+    },
+    "mistralai/Ministral-3-8B-Base-2512": {
+      "header_sha256": "da2ceda70ee42a2d51631312793f5795b5dd689bcfb264930b350b41d3ddae51",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          4096
+        ]
+      },
+      "layers": [
+        12,
+        11,
+        11
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "d4883f9b36aa2e5d775730d3fdba3d30de51a8ef",
+      "state_bytes": 2506752,
+      "tensors": 531,
+      "vocab": 131072
+    },
+    "mistralai/Ministral-3-8B-Instruct-2512": {
+      "header_sha256": "361763c2114cc998ee02bbef7bb82a1ef73ab40fe5e60ff5aaaf38b6b039df21",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          4096
+        ]
+      },
+      "layers": [
+        12,
+        11,
+        11
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "d2ff65a33fc5f72d77a65a2bc366feefd44ca320",
+      "state_bytes": 2506752,
+      "tensors": 769,
+      "vocab": 131072
+    },
+    "mistralai/Ministral-3-8B-Instruct-2512-BF16": {
+      "header_sha256": "da2ceda70ee42a2d51631312793f5795b5dd689bcfb264930b350b41d3ddae51",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          4096
+        ]
+      },
+      "layers": [
+        12,
+        11,
+        11
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "fb3313d27dd71163eb24636a1845883489b542f2",
+      "state_bytes": 2506752,
+      "tensors": 531,
+      "vocab": 131072
+    },
+    "mistralai/Ministral-3-8B-Reasoning-2512": {
+      "header_sha256": "da2ceda70ee42a2d51631312793f5795b5dd689bcfb264930b350b41d3ddae51",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          4096
+        ]
+      },
+      "layers": [
+        12,
+        11,
+        11
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "f92c85ca4ef2ea45cb3f5ac7445ff8243a997460",
+      "state_bytes": 2506752,
+      "tensors": 531,
+      "vocab": 131072
+    },
+    "mistralai/Ministral-8B-Instruct-2410": {
+      "header_sha256": "096d2c573a5e4f5d25938932432514ad8713db1c7e4df627a93669c227d8caaa",
+      "layers": [
+        12,
+        12,
+        12
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "2f494a194c5b980dfb9772cb92d26cbb671fce5a",
+      "state_bytes": 2654208,
+      "tensors": 327,
+      "vocab": 131072
+    },
+    "mistralai/Mistral-7B-Instruct-v0.1": {
+      "header_sha256": "9f2d67edfea6e1eb3babee2ce5ff74759ca3ff20a3837d4ec32828f10b8e467d",
+      "layers": [
+        11,
+        11,
+        10
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "b1e7b9fc50d01ccbe4a30510386aba6f6adb1806",
+      "state_bytes": 2359296,
+      "tensors": 291,
+      "vocab": 32000
+    },
+    "mistralai/Mistral-7B-Instruct-v0.2": {
+      "header_sha256": "423f3ea8e50928d777104c419f37754ca1c3b5ddd414d50511bfdecf433cbae5",
+      "layers": [
+        11,
+        11,
+        10
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "f34bdf28eac2f42ef39caa783a0790ca99ba9bc8",
+      "state_bytes": 2359296,
+      "tensors": 291,
+      "vocab": 32000
+    },
+    "mistralai/Mistral-7B-Instruct-v0.3": {
+      "header_sha256": "977bffcda978eca224d1bc717703c1da3d03eab7da5b6b8c672b464af975dabc",
+      "layers": [
+        11,
+        11,
+        10
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "c170c708c41dac9275d15a8fff4eca08d52bab71",
+      "state_bytes": 2359296,
+      "tensors": 291,
+      "vocab": 32768
+    },
+    "mistralai/Mistral-7B-v0.1": {
+      "header_sha256": "9f2d67edfea6e1eb3babee2ce5ff74759ca3ff20a3837d4ec32828f10b8e467d",
+      "layers": [
+        11,
+        11,
+        10
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "27d67f1b5f57dc0953326b2601d68371d40ea8da",
+      "state_bytes": 2359296,
+      "tensors": 291,
+      "vocab": 32000
+    },
+    "mistralai/Mistral-7B-v0.3": {
+      "header_sha256": "977bffcda978eca224d1bc717703c1da3d03eab7da5b6b8c672b464af975dabc",
+      "layers": [
+        11,
+        11,
+        10
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "caa1feb0e54d415e2df31207e5f4e273e33509b1",
+      "state_bytes": 2359296,
+      "tensors": 291,
+      "vocab": 32768
+    },
+    "mistralai/Mistral-Large-3-675B-Base-2512": {
+      "header_sha256": "0619cec8cc327cf5b3171911013f6f7f45478c47f29eb4bf1ec287f0357418e9",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          7168
+        ]
+      },
+      "layers": [
+        21,
+        20,
+        20
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "3123f82420d99a7fc9313b2d69f9a0ab6cb6ab4d",
+      "state_bytes": 89948160,
+      "tensors": 23503,
+      "vocab": 131072
+    },
+    "mistralai/Mistral-Large-3-675B-Instruct-2512": {
+      "header_sha256": "5320d34cfd0baf7209a793ba426191476f8ad00cacf9f34a583db764d8f1c4a2",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          7168
+        ]
+      },
+      "layers": [
+        21,
+        20,
+        20
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "51330c9da67945183568346369a07be224e5e1b0",
+      "state_bytes": 89948160,
+      "tensors": 46141,
+      "vocab": 131072
+    },
+    "mistralai/Mistral-Large-3-675B-Instruct-2512-BF16": {
+      "header_sha256": "0619cec8cc327cf5b3171911013f6f7f45478c47f29eb4bf1ec287f0357418e9",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          7168
+        ]
+      },
+      "layers": [
+        21,
+        20,
+        20
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "d40f4a01762df1a55ad689849582b3a3d2b21a7b",
+      "state_bytes": 89948160,
+      "tensors": 23503,
+      "vocab": 131072
+    },
+    "mistralai/Mistral-Large-3-675B-Instruct-2512-Eagle": {
+      "header_sha256": "87233bc97598842653bd030e6549e1f626310a2a5e8be725f6425ea9af6e97ea",
+      "logits": [
+        1,
+        131072
+      ],
+      "revision": "f6cd8e47f2023f13dfa7a7bac0394d65789b408e",
+      "state_bytes": 1474560,
+      "target": "mistralai/Mistral-Large-3-675B-Instruct-2512",
+      "tensors": 792
+    },
+    "mistralai/Mistral-Large-3-675B-Instruct-2512-NVFP4": {
+      "header_sha256": "8dd4c00de9db0676a189500e67a81b6f77c7ef7ef5f6c0852d4021cfa2e46970",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          7168
+        ]
+      },
+      "layers": [
+        21,
+        20,
+        20
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "2f3376781cf6d0f98f271bac646dce31a10944e2",
+      "state_bytes": 89948160,
+      "tensors": 68413,
+      "vocab": 131072
+    },
+    "mistralai/Mistral-Large-4-1T-A52B": {
+      "header_sha256": "059914afd3158f65d23a58400e22a65437285561787b1b7f6dfd8bc1ce3878ec",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          6144
+        ]
+      },
+      "layers": [
+        24,
+        24,
+        24
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "6c0166e17ab8a3d504ff1553804abec9fb0993dc",
+      "state_bytes": 1488384,
+      "tensors": 56525,
+      "vocab": 204800
+    },
+    "mistralai/Mistral-Large-4-1T-A52B-NVFP4": {
+      "header_sha256": "4d2cc071c121e6198f006dab7aa9a07b9f47c0c9e7ea37ae3331c5a84695e133",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          6144
+        ]
+      },
+      "layers": [
+        24,
+        24,
+        24
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "b8897f6fc5e86fadd6ebd0bddf08fe99591790db",
+      "state_bytes": 1488384,
+      "tensors": 83789,
+      "vocab": 204800
+    },
+    "mistralai/Mistral-Large-Instruct-2411": {
+      "header_sha256": "bbad2ee50f92ce705f56666be960f80b072fa30f91db0c2e8f80f61ae6d0fa96",
+      "layers": [
+        30,
+        29,
+        29
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "d1490ce9ce24d80866a4d7269f1b67fc0c07829f",
+      "state_bytes": 6488064,
+      "tensors": 795,
+      "vocab": 32768
+    },
+    "mistralai/Mistral-Medium-3.5-128B": {
+      "header_sha256": "1784e298bd3fc87b4ef6d2a39651012e11c6f99d45b5ee5eee84cb9d8211a411",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          12288
+        ]
+      },
+      "layers": [
+        30,
+        29,
+        29
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "ff62230e1c990bdf05bbf6efa1c73fefe094ebf4",
+      "state_bytes": 6488064,
+      "tensors": 1849,
+      "vocab": 131072
+    },
+    "mistralai/Mistral-Medium-3.5-128B-EAGLE": {
+      "header_sha256": "bee584f39c8395017af89268e5924d2dc1747126cc609c037e81c8b61ad57209",
+      "logits": [
+        1,
+        131072
+      ],
+      "revision": "d31694b0f55b51d4d962b5c3dbf0e03d1f019275",
+      "state_bytes": 147456,
+      "target": "mistralai/Mistral-Medium-3.5-128B",
+      "tensors": 35
+    },
+    "mistralai/Mistral-Multimodal-Embed-1B": {
+      "frames": [
+        1024
+      ],
+      "header_sha256": "980e9d0156bed15e31fcaec392968f59e79457b1674189f57dd23a062e98ecb7",
+      "image": [
+        1024
+      ],
+      "revision": "bfdaf7bd6fd65a1c3c5cbb3cecf884ce153751ff",
+      "tensors": 418,
+      "text": [
+        1024
+      ]
+    },
+    "mistralai/Mistral-Nemo-Base-2407": {
+      "header_sha256": "58179297ec65566ac43b3a215ad38e8ec43357e75bd7c6645c74bc356a38992c",
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "a4477a2f977929a969745b69bbd62e03043551a5",
+      "state_bytes": 2949120,
+      "tensors": 363,
+      "vocab": 131072
+    },
+    "mistralai/Mistral-Nemo-Instruct-2407": {
+      "header_sha256": "58179297ec65566ac43b3a215ad38e8ec43357e75bd7c6645c74bc356a38992c",
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "04d8a90549d23fc6bd7f642064003592df51e9b3",
+      "state_bytes": 2949120,
+      "tensors": 363,
+      "vocab": 131072
+    },
+    "mistralai/Mistral-Nemo-Instruct-FP8-2407": {
+      "header_sha256": "59ee400fca5db198d75c3ba907cd5c3e3a1b1ff86909ac8c79c9bdae7b018ac7",
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "6779aca1e788775da2aab1af0a3e568535529962",
+      "state_bytes": 2949120,
+      "tensors": 643,
+      "vocab": 131072
+    },
+    "mistralai/Mistral-Small-24B-Base-2501": {
+      "header_sha256": "d84c2ffb79928cd796b84c30181c8f01573b661e8f6d22fc744a62dbee2ae41a",
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "b0a2e4ed093c26997495ae625528f81ea04b749f",
+      "state_bytes": 2949120,
+      "tensors": 363,
+      "vocab": 131072
+    },
+    "mistralai/Mistral-Small-24B-Instruct-2501": {
+      "header_sha256": "d84c2ffb79928cd796b84c30181c8f01573b661e8f6d22fc744a62dbee2ae41a",
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "8f4e4ef338fcc155464a42e15580e27a3bc91dd9",
+      "state_bytes": 2949120,
+      "tensors": 363,
+      "vocab": 131072
+    },
+    "mistralai/Mistral-Small-3.1-24B-Base-2503": {
+      "header_sha256": "50669a87a45f55058f650442f7a9f4dd1cf80eb1b56a6072d315f3475d66c5a3",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          5120
+        ]
+      },
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "ba6496e3dce1d0bdc93848804b1d4b9d5f3c57bc",
+      "state_bytes": 2949120,
+      "tensors": 585,
+      "vocab": 131072
+    },
+    "mistralai/Mistral-Small-3.1-24B-Instruct-2503": {
+      "header_sha256": "50669a87a45f55058f650442f7a9f4dd1cf80eb1b56a6072d315f3475d66c5a3",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          5120
+        ]
+      },
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "6422280d08bb8453a133c022ef110d6fdef41559",
+      "state_bytes": 2949120,
+      "tensors": 585,
+      "vocab": 131072
+    },
+    "mistralai/Mistral-Small-3.2-24B-Instruct-2506": {
+      "header_sha256": "50669a87a45f55058f650442f7a9f4dd1cf80eb1b56a6072d315f3475d66c5a3",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          5120
+        ]
+      },
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "95a6d26c4bfb886c58daf9d3f7332c857cb27b43",
+      "state_bytes": 2949120,
+      "tensors": 585,
+      "vocab": 131072
+    },
+    "mistralai/Mistral-Small-4-119B-2603": {
+      "header_sha256": "651303a3ff6252e402d1da334d4dd45ab48d89ff80b84b65e0b506c557408808",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          4096
+        ]
+      },
+      "layers": [
+        12,
+        12,
+        12
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "7ecb947bde3885a67436a956c76681660eb32456",
+      "state_bytes": 10616832,
+      "tensors": 1125,
+      "vocab": 131072
+    },
+    "mistralai/Mistral-Small-4-119B-2603-NVFP4": {
+      "header_sha256": "b0b7761f297a5d941f994e6304506b6b4685c5ed1d922aec69b6eaef83a53b49",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          4096
+        ]
+      },
+      "layers": [
+        12,
+        12,
+        12
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "084d6258f872f17ebb2e0cd77bed0f1d5c1c1a73",
+      "state_bytes": 10616832,
+      "tensors": 42381,
+      "vocab": 131072
+    },
+    "mistralai/Mistral-Small-4-119B-2603-eagle": {
+      "header_sha256": "e42ccf9d6763e6ca5248cd4b5fab8cc6475882ae5f1986973ce35eeb1619f348",
+      "logits": [
+        1,
+        131072
+      ],
+      "revision": "452014facb0bf9f50076ac85507694cb11b38edf",
+      "state_bytes": 589824,
+      "target": "mistralai/Mistral-Small-4-119B-2603",
+      "tensors": 43
+    },
+    "mistralai/Mistral-Small-Instruct-2409": {
+      "header_sha256": "937462c4dd0155ceb4b03f70627b7dc7de91418d3edb8fe6ff77de31021afe47",
+      "layers": [
+        19,
+        19,
+        18
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "4600506f6b13c7ef89e61a54263f4c9bf483de30",
+      "state_bytes": 4128768,
+      "tensors": 507,
+      "vocab": 32768
+    },
+    "mistralai/Mixtral-8x22B-Instruct-v0.1": {
+      "header_sha256": "81dc40f094f825ceba8e6c7e8cf171adf7d04987ec91eb229ed0987bb68845ad",
+      "layers": [
+        19,
+        19,
+        18
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "cc88a6cc19fbd17d9f1c0ee0b0d70a748dce698d",
+      "state_bytes": 4128768,
+      "tensors": 1739,
+      "vocab": 32768
+    },
+    "mistralai/Mixtral-8x22B-v0.1": {
+      "header_sha256": "80785b8af6f13e322172ab2caccf0382ee94b80ed3c341ae44cfc6908a3a4965",
+      "layers": [
+        19,
+        19,
+        18
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "e1cd34ff1747406fb2277635ed25242803009bc2",
+      "state_bytes": 4128768,
+      "tensors": 1739,
+      "vocab": 32000
+    },
+    "mistralai/Mixtral-8x7B-Instruct-v0.1": {
+      "header_sha256": "de36ec0cefa07cc8bce27ac0d0b7f048f983da3230d663bf8b55d9f8cec749fa",
+      "layers": [
+        11,
+        11,
+        10
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "602298b38fe326f77cfaa480a57cd0494aaf3bfb",
+      "state_bytes": 2359296,
+      "tensors": 995,
+      "vocab": 32000
+    },
+    "mistralai/Mixtral-8x7B-v0.1": {
+      "header_sha256": "de36ec0cefa07cc8bce27ac0d0b7f048f983da3230d663bf8b55d9f8cec749fa",
+      "layers": [
+        11,
+        11,
+        10
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "fc7ac94680e38d7348cfa806e51218e6273104b0",
+      "state_bytes": 2359296,
+      "tensors": 995,
+      "vocab": 32000
+    },
+    "mistralai/NemoChonk-Flash-422B-A24B-Preview": {
+      "header_sha256": "efe1aa2801de496560f49d4b22fe514f9e0733fc37f198757b52e81d20373a30",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          5632
+        ]
+      },
+      "layers": [
+        18,
+        17,
+        17
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "5941d164b2d55751022d52304750b9878eafac29",
+      "state_bytes": 59463680,
+      "tensors": 75360,
+      "vocab": 262144
+    },
+    "mistralai/NemoChonk-Nano-95B-A7B-Preview": {
+      "header_sha256": "d04048b05746bdd297e161ab1b6d55909a57c28dd85006098c16ffc8d8e98197",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          3072
+        ]
+      },
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "001e8a39c5a0559a4da5683056bcc5547f0a2a18",
+      "state_bytes": 28594176,
+      "tensors": 58780,
+      "vocab": 262144
+    },
+    "mistralai/Pixtral-12B-2409": {
+      "header_sha256": "d6f46fbac80d72ecf37f160a5a331bee367136ef3ed8c66f587c1a3f0414ac6e",
+      "image": {
+        "pixels": [
+          3,
+          32,
+          48
+        ],
+        "vectors": [
+          6,
+          5120
+        ]
+      },
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "a5ca2b7a9421a35ea24411c46e970758b8d3c6a7",
+      "state_bytes": 2949120,
+      "tensors": 585,
+      "vocab": 131072
+    },
+    "mistralai/Pixtral-12B-Base-2409": {
+      "header_sha256": "d6f46fbac80d72ecf37f160a5a331bee367136ef3ed8c66f587c1a3f0414ac6e",
+      "image": {
+        "pixels": [
+          3,
+          32,
+          48
+        ],
+        "vectors": [
+          6,
+          5120
+        ]
+      },
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "be6c64aa72fd74f021925615de2e70f1443e0753",
+      "state_bytes": 2949120,
+      "tensors": 585,
+      "vocab": 131072
+    },
+    "mistralai/Pixtral-Large-Instruct-2411": {
+      "header_sha256": "abbbcee21222cc48191cf7d526bcc6f360a2abdb07713ed696491792dfe3fee9",
+      "image": {
+        "pixels": [
+          3,
+          32,
+          48
+        ],
+        "vectors": [
+          6,
+          12288
+        ]
+      },
+      "layers": [
+        30,
+        29,
+        29
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "c1e51f6f11974a1199685d35c62f5a425c2d001e",
+      "state_bytes": 6488064,
+      "tensors": 1159,
+      "vocab": 32768
+    },
+    "mistralai/Shieldstral-1.0-3B": {
+      "header_sha256": "d15c72b30ff82d53b4c836ed0c480a734910a58a5f862511e283096973a3029a",
+      "image": {
+        "pixels": [
+          3,
+          56,
+          84
+        ],
+        "vectors": [
+          6,
+          3072
+        ]
+      },
+      "layers": [
+        9,
+        9,
+        8
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "2bee23abfda3100a092272f402910449148a4a64",
+      "state_bytes": 1916928,
+      "tensors": 458,
+      "vocab": 131072
+    },
+    "mistralai/Timestral-123M": {
+      "forecast": [
+        2,
+        64,
+        21
+      ],
+      "header_sha256": "d626bee8a1cc85d836379e0ffb57de78a07cba80a6436163d5be3be549bac5d2",
+      "inputs": [
+        2,
+        96
+      ],
+      "revision": "5a147287addda85f6acd8da3fb8858fe9af7e8f7",
+      "tensors": 171
+    },
+    "mistralai/Timestral-209M": {
+      "forecast": [
+        2,
+        64,
+        21
+      ],
+      "header_sha256": "1460e8da5a2b1418c2445a9fab414fc8389f4b5ca508227fef6f0b816b630fb4",
+      "inputs": [
+        2,
+        96
+      ],
+      "revision": "9874d252ab0aae16f7f7c999f98f98d6ad7d8365",
+      "tensors": 203
+    },
+    "mistralai/Timestral-28M": {
+      "forecast": [
+        2,
+        64,
+        21
+      ],
+      "header_sha256": "ea93dee172145ffce8e3e7fa2d19af01c214647419f229e46bc1219879aab090",
+      "inputs": [
+        2,
+        96
+      ],
+      "revision": "49b26409ac87b5935539a5d8ffe7f397b720db47",
+      "tensors": 107
+    },
+    "mistralai/Timestral-5M": {
+      "forecast": [
+        2,
+        64,
+        21
+      ],
+      "header_sha256": "688991353db5f952af4169f71870cca2382c80577204b10d01d114da1a7bb6bf",
+      "inputs": [
+        2,
+        96
+      ],
+      "revision": "bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f",
+      "tensors": 75
+    },
+    "mistralai/Voxtral-4B-TTS-2603": {
+      "channels": 36,
+      "frames": 3,
+      "header_sha256": "69c5f1bd5b607910a1cd8ad6a13fe80d00288437263be39c4ae661b50a6e517b",
+      "revision": "b81be46c3777f88621676791b512bb01dc1cb970",
+      "samples": 5760,
+      "tensors": 386
+    },
+    "mistralai/Voxtral-Mini-3B-2507": {
+      "audio": {
+        "mel": [
+          1,
+          128,
+          3000
+        ],
+        "vectors": [
+          375,
+          3072
+        ]
+      },
+      "header_sha256": "448a222fcd9ea762b8b1d146c8addef59ad7882878c8bedd3f19acbac234fb26",
+      "layers": [
+        10,
+        10,
+        10
+      ],
+      "pieces": [
+        7,
+        370,
+        1
+      ],
+      "revision": "3060fe34b35ba5d44202ce9ff3c097642914f8f3",
+      "state_bytes": 46448640,
+      "tensors": 762,
+      "vocab": 131072
+    },
+    "mistralai/Voxtral-Mini-4B-Realtime-2602": {
+      "audio": {
+        "mel": [
+          1,
+          128,
+          192
+        ],
+        "vectors": [
+          24,
+          3072
+        ]
+      },
+      "header_sha256": "1485ef7c7b2699a89adca627acd55b8766cb711612e39bbaf502972931123493",
+      "layers": [
+        9,
+        9,
+        8
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "8160ae27f7475eb76809dc4ac296817a05fc60e8",
+      "state_bytes": 1916928,
+      "tensors": 711,
+      "vocab": 131072
+    },
+    "mistralai/Voxtral-Mini-4B-Realtime-Arabic": {
+      "audio": {
+        "mel": [
+          1,
+          128,
+          192
+        ],
+        "vectors": [
+          24,
+          3072
+        ]
+      },
+      "header_sha256": "1485ef7c7b2699a89adca627acd55b8766cb711612e39bbaf502972931123493",
+      "layers": [
+        9,
+        9,
+        8
+      ],
+      "pieces": [
+        7,
+        10,
+        1
+      ],
+      "revision": "9c6bfcd47a6c5f8937270b8c56f5ceecda8942ef",
+      "state_bytes": 1916928,
+      "tensors": 711,
+      "vocab": 131072
+    },
+    "mistralai/Voxtral-Small-24B-2507": {
+      "audio": {
+        "mel": [
+          1,
+          128,
+          3000
+        ],
+        "vectors": [
+          375,
+          5120
+        ]
+      },
+      "header_sha256": "e8289875bfe4a6d7601fa0a1f6867332b3ce4f339974511a350aa3e8fa065a02",
+      "layers": [
+        14,
+        13,
+        13
+      ],
+      "pieces": [
+        7,
+        370,
+        1
+      ],
+      "revision": "da5b42409f279fdd92febee0511a6c32828569c1",
+      "state_bytes": 61931520,
+      "tensors": 852,
+      "vocab": 131072
+    }
+  },
+  "torch": "2.16.0+cpu"
+}

@@ -67,6 +67,7 @@ class _Part:
                 attn_mask=mask,
                 is_causal=mask is None,
                 enable_gqa=c.kv != c.heads,
+                scale=c.attention_scale,
             )
         return linear(y.transpose(1, 2).reshape(x.shape[0], -1), w["out"])
 
@@ -97,7 +98,7 @@ class _Part:
             else:
                 last = x.gather(1, ends[:, None, None].expand(-1, 1, c.dim)).squeeze(1)
             last = norm(last, net.final, c.eps)
-            return F.linear(last, net.head)
+            return net.logits(last)
         return x
 
     def prefill(self, x, start, end):

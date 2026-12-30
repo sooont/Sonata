@@ -141,6 +141,22 @@ def check_embeddings():
         torch.testing.assert_close(
             z, Encoder(p, d, mode, ["cpu", "cpu"], torch.float32).encode(src)
         )
+        src_bf = {k: v.bfloat16() for k, v in d.items()}
+        resident = Encoder(p, src_bf, mode, ["cpu", "cpu"], torch.float32)
+        streamed = Encoder(p, src_bf, mode, ["cpu", "cpu"], torch.float32, stream_weights=True)
+        assert streamed.project.dtype == torch.bfloat16 and resident.project.dtype == torch.float32
+        assert (
+            streamed.project.data_ptr()
+            == src_bf[
+                (
+                    "text_model.text_projection"
+                    if mode == "text"
+                    else "vision_model.visual_projection"
+                )
+                + ".weight"
+            ].data_ptr()
+        )
+        torch.testing.assert_close(streamed.encode(src), resident.encode(src), atol=0, rtol=0)
         assert z.shape == (32,) and abs(float(z.norm()) - 1) < 1e-5
         if mode == "text":
             torch.testing.assert_close(z, model.encode([1, 9, 2]))

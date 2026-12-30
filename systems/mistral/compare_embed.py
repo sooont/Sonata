@@ -115,6 +115,11 @@ def compare(root, devices):
                 if root
                 else Encoder(p, ref.state_dict(), mode, devices, torch.float32)
             )
+            streamed = (
+                Encoder.load(root, mode, devices, stream_weights=True)
+                if root
+                else Encoder(p, ref.state_dict(), mode, devices, torch.float32, stream_weights=True)
+            )
             current = mode
         methods = {
             "text": ref.get_text_features,
@@ -123,7 +128,10 @@ def compare(root, devices):
         }
         reference = methods[mode](expected.unsqueeze(0))[0].cpu()
         z = model.encode(inputs).cpu()
+        staged = streamed.encode(inputs).cpu()
+        torch.testing.assert_close(z, staged, atol=0, rtol=0)
         observation = {
+            "stream_max_abs": float((staged - z).abs().max()),
             "mode": mode,
             "input_shape": list(inputs.shape),
             "dimension": len(z),

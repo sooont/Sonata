@@ -61,13 +61,65 @@ class Packed:
         self.data = torch._convert_weight_to_int4pack(packed, 8)
         self.group = group
         self.fast_prefill = fast_prefill
+        self.expanded = None
 
     def __call__(self, x):
         if self.fast_prefill and x.shape[0] >= 64:
+            if self.expanded is not None:
+                return F.linear(x, self.expanded)
             from .int4tiles import project
 
             return project(x, self)
         return torch._weight_int4pack_mm(x.contiguous(), self.data, self.group, self.meta)
+
+
+def retain_expansions(model, limit_mib):
+    """Precompute the existing prompt path for some W4 matrices before graph capture.
+
+    Keep the identical BF16 expansion, including W4 rounding. Decode always
+    reads the packed data. Per-device limits count only the retained weights.
+    """
+    from .int4tiles import expand
+
+    if type(limit_mib) is not int or limit_mib < 0:
+        raise ValueError("expected a nonnegative expansion budget")
+    allocated = {}
+    pending = []
+    for device, indices in model.stages:
+        allocated.setdefault(str(device), 0)
+        # The largest MLP projections showed the greatest absolute savings.
+        for name in ("gate_up", "down", "qkv", "out"):
+            for index in indices:
+                matrix = model.layers[index].get(name)
+                if not isinstance(matrix, Packed) or not matrix.fast_prefill:
+                    continue
+                size = matrix.meta.shape[0] * matrix.group * matrix.meta.shape[1] * 2
+                if size + allocated[str(device)] > limit_mib * 2**20:
+                    matrix.expanded = None
+                    continue
+                if matrix.expanded is None:
+                    pending.append(matrix)
+                allocated[str(device)] += size
+    # A second pre-capture planning pass can lower the budget. Release obsolete
+    # matrices before allocating any requested expansions.
+    for matrix in pending:
+        matrix.expanded = expand(matrix)
+    return allocated
+
+
+def refine(x, estimate, matrix, candidates):
+    """Rescore the W4 shortlist using original BF16 rows. Tail logits remain approximate."""
+    if (
+        x.ndim != 2
+        or estimate.shape != (len(x), matrix.shape[0])
+        or x.shape[-1] != matrix.shape[-1]
+        or not 1 <= candidates <= matrix.shape[0]
+    ):
+        raise ValueError("invalid vocabulary shortlist dimensions")
+    idx = estimate.topk(candidates, dim=-1, sorted=False).indices
+    selected = matrix.index_select(0, idx.flatten()).view(*idx.shape, -1)
+    accurate = torch.bmm(selected, x[..., None]).squeeze(-1)
+    return estimate.scatter(1, idx, accurate)
 
 
 def linear(x, w):

@@ -11,7 +11,7 @@ from safetensors.torch import save_file
 from sonata.audit import audit_local
 from sonata.batch import TextBatch
 from sonata.consolidated import original_name
-from sonata.slots import Slots
+from sonata.slots import PipelineSlots, Slots, wavefront
 from sonata.text import TextModel
 
 
@@ -213,6 +213,12 @@ def trial(name):
             for ps, ys in ((prompts, serial), (prompts[::-1], serial[::-1])):
                 if batch.generate_many(ps, max_new_tokens=4, chunk_size=length) != ys:
                     raise AssertionError("left padding or reuse changed a continuation")
+    try:
+        PipelineSlots(net, 4, 48, 2)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("pipeline should reject a single CPU stage")
     slots = Slots(net, 4, 48, prompt_buckets=[8, 16, 24] if dense else ())
     if dense:
         for ps in (prompts, prompts[::-1], [p[:5] for p in prompts]):
@@ -245,6 +251,14 @@ def trial(name):
 
 
 if __name__ == "__main__":
+    for groups in range(1, 10):
+        for stages in range(1, 8):
+            tasks = list(wavefront(groups, stages))
+            assert len(tasks) == groups * stages
+            for g in range(groups):
+                assert [s for i, s in tasks if i == g] == list(range(stages))
+            for s in range(stages):
+                assert [g for g, i in tasks if i == s] == list(range(groups))
     torch.manual_seed(731)
     torch.set_num_threads(2)
     for architecture in ("Mistral", "Ministral3", "Mixtral", "Mistral4", "Mamba2"):

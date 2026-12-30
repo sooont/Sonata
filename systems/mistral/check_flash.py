@@ -189,6 +189,24 @@ def check_codec():
     torch.testing.assert_close(
         MX(packed, scale).materialize("cpu", torch.float32), torch.tensor(expected).float()
     )
+    # All valid exponent/nibble pairs, including subnormals, signed zeros and overflow.
+    all_codes = torch.arange(16, dtype=torch.uint8).repeat(255, 1) * 17
+    exponents = torch.arange(255, dtype=torch.uint8)[:, None]
+    expected = torch.ldexp(
+        torch.tensor(levels, dtype=torch.float64)[None, :].expand(255, -1) * 0.5,
+        exponents.int() - 127,
+    )
+    expected = expected.repeat_interleave(2, dim=1).float()
+    for dev in ["cpu", *[f"cuda:{i}" for i in range(torch.cuda.device_count())]]:
+        got = MX(all_codes, exponents).materialize(dev, torch.float32).cpu()
+        torch.testing.assert_close(got, expected, rtol=0, atol=0)
+        assert torch.signbit(got[:, 16]).all()
+        try:
+            MX(all_codes[:1], torch.full_like(exponents[:1], 255)).materialize(dev, torch.float32)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("expected reserved exponent rejection")
     logits, bias = torch.tensor([[2.0, 1.0, 0.0]]), torch.tensor([0.0, 0.3, -0.1])
     cfg = SimpleNamespace(top=1, bias_space="logit", multiplier=3.16)
     assert route(cfg, logits, bias)[0].item() == 0

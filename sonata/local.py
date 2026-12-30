@@ -15,6 +15,32 @@ def catalog():
     return json.loads(Path(__file__).with_name("mistral_models.json").read_bytes())
 
 
+def has_run(row):
+    return row["evidence"] == "generation" or row["evidence"].endswith("-run")
+
+
+def summarize(rows, vision_only=False):
+    tasks = {}
+    for row in rows:
+        task = "vision" if vision_only else row.get("task", row["route"])
+        counts = tasks.setdefault(task, {"entries": 0, "full_weight": 0})
+        counts["entries"] += 1
+        counts["full_weight"] += int(has_run(row))
+    result = {
+        "entries": len(rows),
+        "full_weight": sum(has_run(row) for row in rows),
+        "tasks": tasks,
+    }
+    if not vision_only:
+        rgb = [row for row in rows if row.get("vision_checked")]
+        if rgb:
+            result["vision_subset"] = {
+                "entries": len(rgb),
+                "full_weight": sum(row["vision_evidence"] == "vision-run" for row in rgb),
+            }
+    return result
+
+
 def models(argv):
     p = argparse.ArgumentParser(
         prog="sonata models", description="View measured scope by snapshot."
@@ -23,7 +49,12 @@ def models(argv):
         "match", nargs="?", default="", help="case-insensitive name or decoder substring"
     )
     p.add_argument("--json", action="store_true")
-    p.add_argument("--task", choices=sorted(CHECKPOINT_ROUTES), help="show one task")
+    p.add_argument(
+        "--task", choices=sorted(CHECKPOINT_ROUTES | {"vision", "score"}), help="show one task"
+    )
+    p.add_argument(
+        "--summary", action="store_true", help="count full-weight runs among the filtered snapshots"
+    )
     p.add_argument(
         "--tested", action="store_true", help="require a recorded full-weight run for this task"
     )
@@ -45,9 +76,19 @@ def models(argv):
     for v in catalog():
         if args.match.casefold() not in (v["id"] + " " + v["decoder"]).casefold():
             continue
-        if args.task and v["route"] != args.task:
+        if args.task == "vision":
+            if not v.get("vision_checked"):
+                continue
+            v = dict(
+                v,
+                evidence=v["vision_evidence"],
+                text_evidence=v["evidence"],
+                task="vision",
+                primary_task=v.get("task", v["route"]),
+            )
+        elif args.task and v.get("task", v["route"]) != args.task:
             continue
-        if args.tested and v["evidence"] != "generation" and not v["evidence"].endswith("-run"):
+        if args.tested and not has_run(v):
             continue
         if (
             args.max_weight_gib is not None
@@ -57,6 +98,22 @@ def models(argv):
         if args.vision_layout and not v.get("vision_checked"):
             continue
         hits.append(v)
+    if args.summary:
+        stats = summarize(hits, args.task == "vision")
+        if args.json:
+            print(json.dumps(stats, indent=2))
+            return
+        print("Recorded full-weight runs / catalog entries")
+        for name, counts in sorted(stats["tasks"].items()):
+            print(f"{name:<12} {counts['full_weight']:>3} / {counts['entries']:>3}")
+        print(f"{'Total':<12} {stats['full_weight']:>3} / {stats['entries']:>3}")
+        if "vision_subset" in stats:
+            subset = stats["vision_subset"]
+            print(
+                f"Image input within text decoders  {subset['full_weight']} / {subset['entries']}"
+            )
+        print("Each entry is one revision. Runs establish execution only.")
+        return
     if args.json:
         print(json.dumps(hits, indent=2))
         return
@@ -64,10 +121,14 @@ def models(argv):
     for row in hits:
         size = row.get("weight_bytes", 0) / 2**30
         print(
-            f"{row['id']:<58} {row['route']:<9} {row['decoder']:<21} {size:>7.2f}  {row['evidence']}"
+            f"{row['id']:<58} {row.get('task', row['route']):<9} {row['decoder']:<21} {size:>7.2f}  {row['evidence']}"
         )
     print(f"{len(hits)} entries. GiB measures weight files on disk. Headers verify layout only.")
-    if any(x.get("vision_checked") for x in hits):
+    if args.task == "vision" and hits:
+        print(
+            "Use generate --image for text or score --image for Shieldstral. Runs establish execution only."
+        )
+    elif any(x.get("vision_checked") for x in hits):
         print(
             "Text generation evidence does not certify image quality. See the image probes in systems/mistral."
         )
@@ -220,11 +281,23 @@ def generate(argv):
     p.add_argument("--prompt", action="append", required=True, help="repeat for concurrent prompts")
     p.add_argument("--chat", action="store_true", help="use the checkpoint's local chat template")
     p.add_argument("--image", type=Path, help="one local image with a single chat prompt (queued)")
+    p.add_argument(
+        "--mla-scale",
+        choices=["base", "yarn"],
+        help="Mistral 4 attention scaling. Base (default) for Transformers 5.7, yarn for 5.27.1.",
+    )
     p.add_argument("--devices", default="auto", help="auto, cpu, cuda:0, or e.g. cuda:0,cpu,cuda:1")
     p.add_argument("--layers", type=int, nargs="+", help="number of layers per explicit device")
     p.add_argument("--dtype", choices=["auto", "float32", "float16", "bfloat16"], default="auto")
     p.add_argument("--max-new-tokens", type=int, default=64)
     p.add_argument("--chunk", type=int, default=256, help="prefill chunk size")
+    p.add_argument(
+        "--refine-head",
+        type=int,
+        default=0,
+        metavar="K",
+        help="experimental approximate output with --w4. Rescore K candidates in BF16 and retain the BF16 head (0 disables)",
+    )
     p.add_argument(
         "--routed-w4",
         action="store_true",
@@ -243,6 +316,13 @@ def generate(argv):
         help="experimental CUDA W4A16, group 32/64/128/256",
     )
     p.add_argument(
+        "--hot-experts",
+        type=int,
+        default=0,
+        metavar="N",
+        help="with CPU experts, keep up to N frequent experts per CUDA layer after first use",
+    )
+    p.add_argument(
         "--expert-cache-mib",
         type=int,
         help="per-stage budget for active routed experts, backed by local weights",
@@ -254,8 +334,8 @@ def generate(argv):
     )
     p.add_argument(
         "--cpu-experts",
-        choices=["float32", "bfloat16", "packed"],
-        help="compute routed projections in RAM. packed reads MXFP4 or NVFP4 on Linux with g++",
+        choices=["float32", "bfloat16", "packed", "bf16-fma"],
+        help="compute experts in RAM. packed (FP4) and bf16-fma (Mixtral) require Linux and g++",
     )
     p.add_argument("--draft", type=Path, help="matching local Mistral EAGLE checkpoint")
     p.add_argument("--draft-device", default="cpu", help="device for EAGLE, e.g. cpu or cuda:0")
@@ -284,7 +364,7 @@ def generate(argv):
 
     if a.threads:
         torch.set_num_threads(a.threads)
-    c = TextConfig(cfg).with_latent_kv(a.latent_kv)
+    c = TextConfig(cfg).with_latent_kv(a.latent_kv).with_mla_scale(a.mla_scale)
     if a.draft:
         if (
             a.image
@@ -324,6 +404,8 @@ def generate(argv):
     tokens = sum(lengths) if mode == "queued" else max(lengths) * len(lengths)
     if c.recurrent:
         tokens = len(inputs)
+    if a.hot_experts and not a.cpu_experts:
+        p.error("--hot-experts requires --cpu-experts")
     if a.routed_w4 and not (c.experts and a.w4):
         p.error("--routed-w4 requires a routed model and --w4")
     if c.experts and (
@@ -351,6 +433,7 @@ def generate(argv):
                 None,
                 max(lengths) * ((len(inputs) + len(lanes) - 1) // len(lanes)),
                 a.w4,
+                refine_head=a.refine_head,
             )
             if dtype and kind != dtype:
                 p.error("select a single dtype shared by all replicas")
@@ -367,9 +450,13 @@ def generate(argv):
             a.expert_cache_mib,
             a.cpu_experts,
             sequences=len(inputs),
+            hot_experts=a.hot_experts,
+            refine_head=a.refine_head,
         )
     report = {"decoder": c.family, "dtype": str(dtype), "stages": [asdict(p) for p in parts]}
     report["execution"] = mode
+    if c.family == "mistral4" and not c.indexed:
+        report["mla_scale"] = a.mla_scale or "base"
     if c.latent_kv:
         report["latent_kv"] = True
         report["kv_bytes_per_token"] = c.describe()["kv_bytes_per_token_bf16"] * (
@@ -380,9 +467,12 @@ def generate(argv):
     report["fast_prefill"] = a.fast_prefill
     report["routed_w4"] = a.routed_w4
     report["w4_group"] = a.w4 or None
+    report["refine_head"] = a.refine_head
     report["expert_cache_mib"] = a.expert_cache_mib
+    if a.hot_experts:
+        report["hot_experts"] = a.hot_experts
     report["host_expert_bytes"] = host
-    report["file_backed_experts"] = a.cpu_experts == "packed"
+    report["file_backed_experts"] = a.cpu_experts in ("packed", "bf16-fma")
     if a.draft:
         from .draft import Draft, footprint, speculative, validate
         from .hardware import _host_budget
@@ -431,6 +521,7 @@ def generate(argv):
             len(inputs),
             max(lengths),
             w4=a.w4,
+            refine_head=a.refine_head,
             fast_prefill=a.fast_prefill,
         )
     else:
@@ -442,8 +533,11 @@ def generate(argv):
             w4=a.w4,
             expert_cache_mib=a.expert_cache_mib,
             cpu_experts=a.cpu_experts,
+            hot_experts=a.hot_experts,
+            refine_head=a.refine_head,
             routed_w4=a.routed_w4,
             latent_kv=a.latent_kv,
+            mla_scale=a.mla_scale,
             fast_prefill=a.fast_prefill,
         )
         if mode != "queued":
@@ -467,6 +561,9 @@ def generate(argv):
             model = net if mode == "queued" else net.model
             report["expert_cache"] = model.expert_stats()
             model.close()
+        if a.hot_experts:
+            model = net if mode == "queued" else net.model
+            report["hot_stats"] = model.hot_stats()
     report["outputs"] = [
         {
             "text": (

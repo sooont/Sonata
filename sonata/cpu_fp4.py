@@ -1,52 +1,16 @@
 """Optional local CPU FP4 projections. Read checkpoint bytes in-place. No weight JIT or code downloads."""
 
 import ctypes
-import shutil
-import subprocess
-import sys
-import tempfile
 from functools import cache
-from pathlib import Path
 
 import torch
+
+from .cpu_native import build
 
 
 @cache
 def library():
-    """Build only the source distributed in this package, in a private temporary directory."""
-    compiler = shutil.which("g++")
-    if not sys.platform.startswith("linux") or not compiler:
-        raise ValueError("--cpu-experts packed needs Linux and g++ with OpenMP")
-    source = Path(__file__).with_name("cpu_fp4.cpp")
-    with tempfile.TemporaryDirectory(prefix="sonata-fp4-") as tmp:
-        so = Path(tmp) / "cpu_fp4.so"
-        try:
-            subprocess.run(
-                [
-                    compiler,
-                    "-std=c++17",
-                    "-O3",
-                    "-fPIC",
-                    "-shared",
-                    "-march=native",
-                    "-fopenmp",
-                    str(source),
-                    "-o",
-                    str(so),
-                ],
-                check=True,
-                capture_output=True,
-                text=True,
-            )
-            lib = ctypes.CDLL(str(so))
-        except subprocess.CalledProcessError as exc:
-            raise RuntimeError(
-                f"failed to compile CPU FP4 projection: {exc.stderr[-700:]}"
-            ) from exc
-        except OSError as exc:
-            raise RuntimeError(
-                "CPU FP4 needs an executable temporary directory and OpenMP"
-            ) from exc
+    lib = build("fp4")
     ptr = ctypes.c_void_p
     lib.sonata_fp4.argtypes = [ptr, ptr, ptr, ctypes.c_float, ptr] + [ctypes.c_int] * 5
     lib.sonata_fp4.restype = ctypes.c_int
@@ -75,9 +39,19 @@ class CPUFP4:
             self.factor = float(global_scale.item())
         if any(t.device.type != "cpu" or not t.is_contiguous() for t in (packed, scales)):
             raise ValueError("CPU FP4 requires contiguous host weights and scales")
+        self.global_scale = global_scale
         self.codes = packed
         self.scales = scales
         self.op = library().sonata_fp4
+
+    def materialize(self, device, dtype):
+        if self.global_scale is None:
+            from .hybrid_weights import MX
+
+            return MX(self.codes, self.scales).materialize(device, dtype)
+        from .text_weights import Source
+
+        return Source(self.codes, self.scales, self.global_scale).materialize(device, dtype)
 
     def __call__(self, x):
         if (

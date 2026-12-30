@@ -1,0 +1,217 @@
+{
+  "mistralai/Mistral-Multimodal-Embed-1B": {
+    "revision": "bfdaf7bd6fd65a1c3c5cbb3cecf884ce153751ff",
+    "runs": {
+      "reference": {
+        "devices": [
+          "cpu",
+          "cpu"
+        ],
+        "red_blue_green_scores": [
+          [
+            0.24357569217681885,
+            0.15046358108520508,
+            0.15651166439056396
+          ],
+          [
+            0.19007155299186707,
+            0.22835791110992432,
+            0.17361313104629517
+          ],
+          [
+            0.17634885013103485,
+            0.16630086302757263,
+            0.23861409723758698
+          ]
+        ],
+        "retrieval": [
+          0,
+          1,
+          2
+        ],
+        "runs": [
+          {
+            "cosine": 0.9999998807907104,
+            "dimension": 1024,
+            "input_delta": 0.0,
+            "input_shape": [
+              6
+            ],
+            "max_abs": 6.332993507385254e-08,
+            "mode": "text",
+            "stream_max_abs": 0.0
+          },
+          {
+            "cosine": 1.000000238418579,
+            "dimension": 1024,
+            "input_delta": 0.0,
+            "input_shape": [
+              6
+            ],
+            "max_abs": 5.960464477539063e-08,
+            "mode": "text",
+            "stream_max_abs": 0.0
+          },
+          {
+            "cosine": 0.9999999403953552,
+            "dimension": 1024,
+            "input_delta": 0.0,
+            "input_shape": [
+              6
+            ],
+            "max_abs": 3.725290298461914e-08,
+            "mode": "text",
+            "stream_max_abs": 0.0
+          },
+          {
+            "cosine": 1.0,
+            "dimension": 1024,
+            "input_delta": 0.0,
+            "input_shape": [
+              3,
+              280,
+              448
+            ],
+            "max_abs": 3.844499588012695e-06,
+            "mode": "image",
+            "stream_max_abs": 0.0
+          },
+          {
+            "cosine": 0.9999999403953552,
+            "dimension": 1024,
+            "input_delta": 0.0,
+            "input_shape": [
+              3,
+              280,
+              448
+            ],
+            "max_abs": 2.678483724594116e-06,
+            "mode": "image",
+            "stream_max_abs": 0.0
+          },
+          {
+            "cosine": 1.0,
+            "dimension": 1024,
+            "input_delta": 0.0,
+            "input_shape": [
+              3,
+              280,
+              448
+            ],
+            "max_abs": 8.359143976122141e-06,
+            "mode": "image",
+            "stream_max_abs": 0.0
+          },
+          {
+            "cosine": 0.9999998807907104,
+            "dimension": 1024,
+            "input_delta": 0.0,
+            "input_shape": [
+              3,
+              3,
+              168,
+              224
+            ],
+            "max_abs": 1.2665987014770508e-07,
+            "mode": "frames",
+            "stream_max_abs": 0.0
+          }
+        ],
+        "torch": "2.11.0+cu130"
+      },
+      "windows": {
+        "devices": "cpu,cpu",
+        "dtype": "float32",
+        "frame_scores": [
+          0.28370851278305054,
+          0.23787251114845276,
+          0.276684045791626
+        ],
+        "platform": "Windows",
+        "retrieval": [
+          0,
+          1,
+          2
+        ],
+        "runs": [
+          {
+            "cold": true,
+            "dimension": 1024,
+            "mode": "text",
+            "norm": 0.9999999403953552,
+            "seconds": 0.7681712000630796,
+            "sha256": "824cd1ff7d435a2551aa33f313ce58f7483011983cf54d6a552f4de7ba54ac62"
+          },
+          {
+            "cold": false,
+            "dimension": 1024,
+            "mode": "text",
+            "norm": 1.0000001192092896,
+            "seconds": 0.4451866999734193,
+            "sha256": "5d4c34a601dcb3e0df3c76c045431ac937398cc9b1ec6c04234410e8e688fea0"
+          },
+          {
+            "cold": false,
+            "dimension": 1024,
+            "mode": "text",
+            "norm": 1.0,
+            "seconds": 0.4396796999499202,
+            "sha256": "38e1be36ae5166f37e77d9a4f6c54deb7d86d1a1e71a72934f53e286b0796538"
+          },
+          {
+            "cold": true,
+            "dimension": 1024,
+            "mode": "image",
+            "norm": 0.9999998807907104,
+            "seconds": 4.352610300062224,
+            "sha256": "3ecf53ab89308b0143eb2236eaea3730c6e245afed14ab99179aa5f3a2361f05"
+          },
+          {
+            "cold": false,
+            "dimension": 1024,
+            "mode": "image",
+            "norm": 1.0,
+            "seconds": 3.607670000055805,
+            "sha256": "b2f4193f68e701694b04f584c5330cc0bbab14794f2e755622a8f1ef7617f306"
+          },
+          {
+            "cold": false,
+            "dimension": 1024,
+            "mode": "image",
+            "norm": 1.0000001192092896,
+            "seconds": 3.7613121999893337,
+            "sha256": "66d6386b099439d9f1288f8addc848d209aa9d9402358e3cab5906a6e1b9fa65"
+          },
+          {
+            "cold": true,
+            "dimension": 1024,
+            "mode": "frames",
+            "norm": 0.9999998807907104,
+            "seconds": 2.9758909000083804,
+            "sha256": "c1682dbc8b8232a1daec1d91bffc64d982cc1a0e9a1899461a086ebf7c7855fb"
+          }
+        ],
+        "scores": [
+          [
+            0.24357733130455017,
+            0.15046021342277527,
+            0.15650907158851624
+          ],
+          [
+            0.1900731772184372,
+            0.22835880517959595,
+            0.17361420392990112
+          ],
+          [
+            0.17634941637516022,
+            0.1663011610507965,
+            0.23860640823841095
+          ]
+        ],
+        "stream_weights": true,
+        "threads": 2,
+        "torch": "2.11.0+cpu"
+      }
+    }
+  }
+}

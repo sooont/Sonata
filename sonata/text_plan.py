@@ -96,7 +96,7 @@ def cpu_weight_bytes(c, cpu_experts, expert_cache_mib=None, w4=0):
         not c.experts
         or expert_cache_mib is not None
         or w4
-        or cpu_experts not in ("float32", "bfloat16", "packed")
+        or cpu_experts not in ("float32", "bfloat16", "packed", "bf16-fma")
     ):
         raise ValueError("CPU expert execution needs a routed model, without W4 or an expert cache")
     if cpu_experts == "packed":
@@ -107,8 +107,33 @@ def cpu_weight_bytes(c, cpu_experts, expert_cache_mib=None, w4=0):
         if c.nvfp4:
             return (params // 2 + params // 16 + 3 * 4) * count
         raise ValueError("packed CPU experts require an MXFP4 or NVFP4 checkpoint")
+    if cpu_experts == "bf16-fma" and c.family != "mixtral":
+        raise ValueError("bf16-fma needs Mixtral routed experts in BF16")
     unit = 4 if cpu_experts == "float32" else 2
     return unit * expert_params(c) * c.experts * sum(routed(c, i) for i in range(c.layers))
+
+
+def check_hot(c, cpu_experts, hot_experts):
+    if (
+        type(hot_experts) is not int
+        or hot_experts < 0
+        or (hot_experts and (not cpu_experts or not c.experts or hot_experts > c.experts))
+    ):
+        raise ValueError("hot experts need CPU experts and a count within the routed layer")
+
+
+def preview_bytes(c, w4, candidates):
+    if type(candidates) is not int or not 0 <= candidates <= min(c.vocab, 512):
+        raise ValueError(
+            "refine-head must be between zero and the smaller of 512 and vocabulary size"
+        )
+    if not candidates:
+        return 0
+    if w4 not in (32, 64, 128, 256) or c.vocab % 8 or c.dim % 128 or c.dim % w4:
+        raise ValueError(
+            "refine-head needs --w4, a multiple of 8 vocabulary rows and an aligned input width"
+        )
+    return c.vocab * (c.dim // 2 + 4 * (c.dim // w4))
 
 
 def plan(
@@ -122,6 +147,9 @@ def plan(
     cpu_experts=None,
     *,
     sequences=1,
+    hot_experts=0,
+    refine_head=0,
+    expanded_w4_mib=0,
 ):
     """Prefer earlier lanes. Reserve one embedding on each edge for split tied models."""
     if (
@@ -140,8 +168,16 @@ def plan(
         or any(type(q) is not int or q < 1 for q in counts)
     ):
         raise ValueError(f"set one positive count per device totaling {c.layers}")
+    if (
+        type(expanded_w4_mib) is not int
+        or expanded_w4_mib < 0
+        or (expanded_w4_mib and w4 not in (32, 64, 128, 256))
+    ):
+        raise ValueError("expanded-w4-mib requires W4 and a nonnegative size")
+    extra_head = preview_bytes(c, w4, refine_head)
     edge = itemsize * c.vocab * c.dim
     layers = layer_sizes(c, itemsize, tokens, w4, sequences=sequences)
+    check_hot(c, cpu_experts, hot_experts)
     capacity = expert_slots(c, itemsize, expert_cache_mib, w4)
     host = cpu_weight_bytes(c, cpu_experts, expert_cache_mib, w4)
     if capacity or host:
@@ -153,16 +189,20 @@ def plan(
     start = 0
     for i, (device, limit) in enumerate(budgets):
         total = edge if start == 0 else 0
+        if str(device).startswith("cuda"):
+            total += expanded_w4_mib * 2**20
         stop = c.layers if counts is None else start + counts[i]
         end = start
         before = 0
         for j in range(start, stop):
             needed = total + layers[j]
+            if hot_experts and str(device).startswith("cuda") and routed(c, j):
+                needed += hot_experts * unit
             if capacity and routed(c, j):
                 needed += unit * (min(capacity, before + c.experts) - min(capacity, before))
                 before += c.experts
             if j == c.layers - 1:
-                needed += itemsize * c.dim + (4 * c.streams if c.hybrid else 0)
+                needed += extra_head + itemsize * c.dim + (4 * c.streams if c.hybrid else 0)
                 if start != 0 or not c.tied:
                     needed += edge
             if needed > limit:
@@ -175,11 +215,19 @@ def plan(
             result.append(Segment(device, start, end, total))
             start = end
         if start == c.layers:
+            if hot_experts and not any(
+                str(s.device).startswith("cuda")
+                and any(routed(c, j) for j in range(s.begin, s.end))
+                for s in result
+            ):
+                raise ValueError("hot experts require routed layers on CUDA")
             return result
     raise ValueError(f"only {start}/{c.layers} layers fit the estimated memory budget")
 
 
 def reserve_host(c, host, cpu_experts):
+    if cpu_experts == "bf16-fma":
+        return min(host, 4 * c.top * expert_params(c))
     if cpu_experts == "packed":
         # Expert tensors remain file-backed. Only the pages of active
         # experts must fit, with headroom for a second set during rotation.
@@ -192,7 +240,19 @@ def usable(free):
 
 
 def choose(
-    c, devices, dtype, counts, tokens, w4=0, expert_cache_mib=None, cpu_experts=None, *, sequences=1
+    c,
+    devices,
+    dtype,
+    counts,
+    tokens,
+    w4=0,
+    expert_cache_mib=None,
+    cpu_experts=None,
+    *,
+    sequences=1,
+    hot_experts=0,
+    refine_head=0,
+    expanded_w4_mib=0,
 ):
     """Default to CUDA, spill layers into RAM when necessary and leave workspace headroom."""
     import torch
@@ -237,4 +297,7 @@ def choose(
         expert_cache_mib,
         cpu_experts,
         sequences=sequences,
+        hot_experts=hot_experts,
+        refine_head=refine_head,
+        expanded_w4_mib=expanded_w4_mib,
     )

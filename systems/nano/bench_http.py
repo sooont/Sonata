@@ -70,6 +70,7 @@ def stream(port, auth, barrier, start, ordinal, prompt, o, seed, delay):
     body = json.dumps(data).encode("utf-8")
     events = []
     body_events = []
+    visible = hashlib.sha256()
     counters = {}
     first_text = None
     forced_close = None
@@ -117,8 +118,10 @@ def stream(port, auth, barrier, start, ordinal, prompt, o, seed, delay):
                         body_events.append([now, t["body_n"]])
                 for choice in obj.get("choices", []):
                     d = choice.get("delta") or {}
-                    if d.get("content") and first_text is None:
-                        first_text = now
+                    if d.get("content"):
+                        visible.update(d["content"].encode("utf8"))
+                        if first_text is None:
+                            first_text = now
                     if d.get("content") and getattr(o, "capture", None) is not None:
                         o.capture[ordinal].append(d["content"])
                     if (d.get("content") or d.get("reasoning_content")) and first_piece is None:
@@ -151,6 +154,7 @@ def stream(port, auth, barrier, start, ordinal, prompt, o, seed, delay):
     return {
         **counters,
         "client": ordinal,
+        "visible_sha256": visible.hexdigest(),
         "prompt": usage["prompt_tokens"],
         "completion": n,
         "seed": seed,

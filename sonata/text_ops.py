@@ -5,7 +5,7 @@ import math
 import torch
 from torch.nn import functional as F
 
-from .experts import dispatch
+from .experts import dispatch, host_inputs
 from .w4 import linear
 
 
@@ -170,7 +170,13 @@ def attention(c, w, x, i, cache, table):
 
         bias = None if causal else causal_lower_right(steps, end)
         y = F.scaled_dot_product_attention(
-            q[None], k[None], v[None], attn_mask=bias, is_causal=causal, enable_gqa=c.kv != c.heads
+            q[None],
+            k[None],
+            v[None],
+            attn_mask=bias,
+            is_causal=causal,
+            enable_gqa=c.kv != c.heads,
+            scale=c.attention_scale,
         )
         return linear(y[0].transpose(0, 1).reshape(steps, -1), w["out"])
     if steps > 1 and not causal:
@@ -181,7 +187,9 @@ def attention(c, w, x, i, cache, table):
             mask &= key > query - window
     # Treat each KV head as a separate batch. Broadcast within each query group.
     q = q.reshape(c.kv, c.heads // c.kv, steps, c.head)
-    y = F.scaled_dot_product_attention(q, k[:, None], v[:, None], attn_mask=mask, is_causal=causal)
+    y = F.scaled_dot_product_attention(
+        q, k[:, None], v[:, None], attn_mask=mask, is_causal=causal, scale=c.attention_scale
+    )
     y = y.reshape(c.heads, steps, c.value).transpose(0, 1).reshape(steps, -1)
     return linear(y, w["out"])
 
@@ -210,11 +218,12 @@ def feed_forward(c, w, x):
     original = x
     shared = None
     if "host_dtype" in w:
-        x = x.to(device="cpu", dtype=w["host_dtype"])
-        picks, weights = picks.cpu(), weights.to(device="cpu", dtype=x.dtype)
+        x, picks, weights, ready = host_inputs(x, picks, weights, w["host_dtype"])
         if "shared" in w:
             shared = swiglu(original, w["shared"])
-    routed = dispatch(w, x, picks, weights, swiglu)
+        if ready is not None:
+            ready.synchronize()
+    routed = dispatch(w, x, picks, weights, swiglu, device_x=original)
     routed = routed.to(device=original.device, dtype=original.dtype)
     if "shared" in w:
         routed += shared if shared is not None else swiglu(x, w["shared"])

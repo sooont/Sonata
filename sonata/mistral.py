@@ -45,6 +45,7 @@ class TextConfig:
 
     def __init__(self, config):
         self.latent_kv = False
+        self.attention_scale = None
         self.delay = None
         self.hybrid = hybrid_config.candidate(config)
         self.indexed = indexed_config.candidate(config)
@@ -208,6 +209,25 @@ class TextConfig:
     @property
     def individual_cache(self):
         return self.recurrent or self.indexed or self.hybrid or self.latent_kv
+
+    def with_mla_scale(self, mode):
+        """Match either convention used by the Mistral 4 MLA references."""
+        if mode is None:
+            return self
+        if self.indexed or self.family != "mistral4" or mode not in ("base", "yarn"):
+            raise ValueError("--mla-scale requires a Mistral 4 decoder and base or yarn")
+        from copy import copy
+
+        out = copy(self)
+        out.attention_scale = None
+        if mode == "yarn":
+            amount = self.rope_args.get("mscale_all_dim")
+            if self.rope != "yarn" or not amount:
+                raise ValueError("--mla-scale yarn needs YaRN and mscale_all_dim")
+            factor = self.rope_args["factor"]
+            gain = 1 + 0.1 * _number(amount, "mscale_all_dim") * math.log(max(factor, 1))
+            out.attention_scale = self.head**-0.5 * gain * gain
+        return out
 
     def with_latent_kv(self, enabled):
         if not enabled:

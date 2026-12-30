@@ -1,8 +1,19 @@
 """Tensor-only loading for consolidated Mistral 5 text checkpoints."""
 
 from dataclasses import dataclass
+from functools import cache
 
 import torch
+
+
+@cache
+def _mx_lut(device):
+    """E8M0 group scale and E2M1 nibble form a 12-bit index. 255 is reserved."""
+    levels = [0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0]
+    values = torch.tensor(levels + [-z for z in levels], device="cpu", dtype=torch.float32)
+    powers = torch.tensor([2.0**i for i in range(-127, 128)], device="cpu", dtype=torch.float32)
+    # Build once on the host. The blocking copy completes before another stream uses it.
+    return (powers[:, None] * values[None, :]).flatten().to(device)
 
 
 @dataclass(frozen=True)
@@ -22,14 +33,14 @@ class MX:
         scales = self.exponents.to(device, non_blocking=True)
         if (scales == 255).any():
             raise ValueError("invalid MXFP4 scale")
-        levels = [0.0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 6.0]
-        grid = torch.tensor(levels + [-x for x in levels], device=device, dtype=torch.float32)
+        grid = _mx_lut(packed.device)
         out = torch.empty(shape, device=device, dtype=dtype)
         for i in range(0, shape[0], 1024):
             raw = packed[i : i + 1024]
-            e = scales[i : i + 1024].int() - 127
+            e = scales[i : i + 1024].int() << 4
             ix = torch.stack([raw & 15, raw >> 4], -1).reshape(*e.shape, 32).int()
-            out[i : i + len(raw)].copy_(torch.ldexp(grid[ix], e[..., None]).flatten(1))
+            ix.add_(e[..., None])
+            out[i : i + len(raw)].copy_(grid[ix].flatten(1))
         return out
 
 

@@ -29,18 +29,28 @@ def positions(head, size, theta, device):
     return phase.cos(), phase.sin(), None
 
 
+def _project(x, weight, bias=None):
+    # A mapped matrix stays in the original dtype until its projection.
+    # Already resident matrices reuse the original storage via Tensor.to.
+    return F.linear(x, weight.to(x), bias)
+
+
 class Encoder:
-    """Load exactly the towers needed for a query. Each layer stays on its selected device."""
+    """Load exactly the towers needed for a query. Optionally stage one matrix at a time."""
 
     @classmethod
-    def load(cls, path, mode, devices=("cpu",), dtype=torch.float32):
+    def load(cls, path, mode, devices=("cpu",), dtype=torch.float32, *, stream_weights=False):
         with checkpoint(path) as source:
-            return cls(read_config(path), source, mode, devices, dtype)
+            return cls(
+                read_config(path), source, mode, devices, dtype, stream_weights=stream_weights
+            )
 
-    def __init__(self, p, source, mode, devices, dtype):
+    def __init__(self, p, source, mode, devices, dtype, *, stream_weights=False):
         embed_spec(p)
         if mode not in ("text", "image", "frames"):
             raise ValueError("expected text, image or frames")
+        if not devices or not all(devices):
+            raise ValueError("choose at least one device")
         self.mode = mode
         self.config = p
         self.dtype = dtype
@@ -65,6 +75,8 @@ class Encoder:
                 torch.float32,
             ):
                 raise ValueError("invalid embedding weight " + key)
+            if stream_weights and weight.ndim > 1:
+                return weight
             return weight.to(device=dev, dtype=dtype)
 
         self.temp = []
@@ -126,7 +138,7 @@ class Encoder:
         n = self.config["temporal_num_attention_heads"] if temporal else self.heads
 
         def projection(y, p):
-            return F.linear(y, *p) if temporal else F.linear(y, p)
+            return _project(y, *p) if temporal else _project(y, p)
 
         q, k, v = (projection(x, p).unflatten(-1, (n, -1)).transpose(1, 2) for p in params[:3])
         q, k = (rotate(y, table, not temporal).to(x.dtype) for y in (q, k))
@@ -142,19 +154,22 @@ class Encoder:
         for a, *proj, b, up, down in self.temp:
             z = z + self.attention(F.layer_norm(z, (self.dim,), *a), angles, proj, True)
             y = F.layer_norm(z, (self.dim,), *b)
-            z = z + F.linear(F.gelu(F.linear(y, *up)), *down)
+            z = z + _project(F.gelu(_project(y, *up)), *down)
         return F.layer_norm(z, (self.dim,), *self.last)
 
     @torch.inference_mode()
     def encode(self, inputs):
         if self.causal:
-            ids = torch.as_tensor(inputs, device=self.start, dtype=torch.long)
+            # Validate the short ID sequence and find EOS before transferring it.
+            ids = torch.as_tensor(inputs, device="cpu", dtype=torch.long)
             if ids.ndim != 1 or not len(ids) or ids.min() < 0 or ids.max() >= len(self.token):
                 raise ValueError("expected a single sequence of valid token IDs")
             match = (ids == self.config["eos_token_id"]).nonzero()
             if not len(match):
                 raise ValueError("text embedding requires an EOS token")
-            x = F.embedding(ids[: int(match[0, 0]) + 1], self.token)[None]
+            x = F.embedding(ids[: int(match[0, 0]) + 1].to(self.token.device), self.token)[None].to(
+                self.start, self.dtype
+            )
             grid = (x.size(1),)
         else:
             x = inputs.to(self.start, self.dtype)
@@ -167,7 +182,7 @@ class Encoder:
                 or any(v == 0 or v % (self.merge * self.patch) for v in x.shape[-2:])
             ):
                 raise ValueError("invalid frame or image patch grid")
-            x = F.conv2d(x, self.conv, stride=self.patch)
+            x = F.conv2d(x, self.conv.to(x), stride=self.patch)
             grid = x.shape[-2:]
             x = norm(x.flatten(2).transpose(1, 2), self.pre, self.eps)
         for device, blocks in self.stages:
@@ -176,17 +191,17 @@ class Encoder:
             for pre, *proj, post, gate, up, down in blocks:
                 x = x + self.attention(norm(x, pre, self.eps), table, proj)
                 y = norm(x, post, self.eps)
-                x = x + F.linear(F.silu(F.linear(y, gate)) * F.linear(y, up), down)
+                x = x + _project(F.silu(_project(y, gate)) * _project(y, up), down)
         if self.causal:
             pooled = norm(x[0, -1], self.final, self.eps)
         else:
             y = norm(x, self.reduce, self.eps).transpose(1, 2).reshape(-1, self.dim, *grid)
             patches = F.unfold(y, kernel_size=self.merge, stride=self.merge).transpose(1, 2)
-            x = F.linear(patches, self.merger)
+            x = _project(patches, self.merger)
             if self.temp:
                 x = self.temporal(x, grid[0] // self.merge, grid[1] // self.merge)
             pooled = norm(x, self.final, self.eps).amax((0, 1))
-        return F.normalize(F.linear(pooled, self.project).float(), dim=-1)
+        return F.normalize(_project(pooled, self.project).float(), dim=-1)
 
 
 def pixels(path, edge=448):
@@ -217,6 +232,11 @@ def main(argv):
     )
     p.add_argument("--devices", default="cpu")
     p.add_argument("--threads", type=int)
+    p.add_argument(
+        "--stream-weights",
+        action="store_true",
+        help="map source matrices on CPU, casting and transferring one projection at a time",
+    )
     p.add_argument("--dtype", choices=["float32", "bfloat16", "float16"], default="float32")
     args = p.parse_args(argv)
     try:
@@ -236,7 +256,11 @@ def main(argv):
             mode = "image"
             inputs = pixels(args.image)
         model = Encoder.load(
-            args.checkpoint, mode, args.devices.split(","), getattr(torch, args.dtype)
+            args.checkpoint,
+            mode,
+            args.devices.split(","),
+            getattr(torch, args.dtype),
+            stream_weights=args.stream_weights,
         )
         vector = model.encode(inputs)
         print(json.dumps({"embedding": vector.tolist()}, allow_nan=False))

@@ -1,0 +1,2613 @@
+{
+  "models": {
+    "mistralai/Codestral-22B-v0.1": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 2.2857765974437783e-07,
+        "relative_l2": 2.801524411665357e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00009.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 1094743960,
+          "sha256": "cd809d1e8d6afa2900f7d05c26b0f48d3363dfe608a09110a4d2aed20a73da77",
+          "shape": [
+            128,
+            6144
+          ],
+          "size": 1572864
+        }
+      ],
+      "revision": "28b1c1a51dabe9d86ca8c41420ada1984632498f",
+      "shape": [
+        128,
+        6144
+      ],
+      "w4": {
+        "max_abs": 0.13925242888743153,
+        "relative_l2": 0.1702422001254477
+      },
+      "w4_bytes": 417792,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Devstral-2-123B-Instruct-2512": {
+      "encoding": "F8_E4M3",
+      "fp32": {
+        "max_abs": 1.7905903644532817e-07,
+        "relative_l2": 3.2143718954596553e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F8_E4M3",
+          "file": "model-00001-of-00027.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 4441821404,
+          "sha256": "35953cd58ce2d5a66540c70671a770e725b2df2450bdd0c078ee22063724f9f3",
+          "shape": [
+            128,
+            12288
+          ],
+          "size": 1572864
+        },
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00027.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight_scale_inv",
+          "offset": 3221278918,
+          "sha256": "a8af1db512cf8c68914e84219b0474f85b5578e9dc1a4fcd425c5b5c241789fb",
+          "shape": [],
+          "size": 2
+        }
+      ],
+      "revision": "9e1ea36ef022e0eeee598f0edbd27a54b8e09334",
+      "shape": [
+        128,
+        12288
+      ],
+      "w4": {
+        "max_abs": 0.09079936297120578,
+        "relative_l2": 0.21295067047131827
+      },
+      "w4_bytes": 835584,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Devstral-Small-2-24B-Instruct-2512": {
+      "encoding": "F8_E4M3",
+      "fp32": {
+        "max_abs": 3.11529981811276e-07,
+        "relative_l2": 2.8289867493701504e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F8_E4M3",
+          "file": "model-00001-of-00006.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 3213990386,
+          "sha256": "7717219c2e22ccda68ee4f1f9b6c4291480fc3f932d90a753cd1b33893a8e5b1",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 655360
+        },
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00006.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight_scale_inv",
+          "offset": 2684387734,
+          "sha256": "164c294f9c535644972bb3db234fb56ce2bbd220c816f7fa89a65b8762afcd3e",
+          "shape": [],
+          "size": 2
+        }
+      ],
+      "revision": "d9ff3a2e073c5593f4d4fef4513eb067e862839f",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.1391691283056995,
+        "relative_l2": 0.1385438617114941
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Devstral-Small-2505": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 4.260288426483072e-07,
+        "relative_l2": 3.060642341780732e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00010.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 2401263256,
+          "sha256": "b1b1a994ddad3c6746c99deaefe04ed85b7b5a1c8531f8736ad8a89d66dd6587",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "c2a9d81a2989af566682b4cecc828c84556076c5",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.1403948978022141,
+        "relative_l2": 0.1366015044023939
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Devstral-Small-2507": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 2.2662251530913835e-07,
+        "relative_l2": 2.8055239245761103e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00010.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 2401263256,
+          "sha256": "18c6643d408ff7a8d8e44750107782ae887bd082fe139596264b0bdbbb9d9a74",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "bd165ab26cebbcc2eea2c4ecbfc07f3ac42b3c39",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.13490822144997489,
+        "relative_l2": 0.13754792214753703
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Leanstral-1.5-119B-A6B": {
+      "encoding": "F8_E4M3",
+      "fp32": {
+        "max_abs": 7.632059860762652e-07,
+        "relative_l2": 2.5825613704041316e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F8_E4M3",
+          "file": "consolidated-00001-of-00007.safetensors",
+          "key": "layers.0.attention.wq_a.weight",
+          "offset": 26832282,
+          "sha256": "dd4072dec27bdbb1353c4a03a89db765ee318976d89df3eec79da12f8bdff504",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 524288
+        },
+        {
+          "dtype": "BF16",
+          "file": "consolidated-00001-of-00007.safetensors",
+          "key": "layers.0.attention.wq_a.qscale_weight",
+          "offset": 748606,
+          "sha256": "4f3bbe6903de4dd382c0da572fc77ec9d3375cd66999517650ae71b95f932602",
+          "shape": [],
+          "size": 2
+        }
+      ],
+      "revision": "bd2ed6eadc8dcf9dc9a1f206c17388bcf558c8b9",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.2310639529266756,
+        "relative_l2": 0.08921632641857838
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Leanstral-2603": {
+      "encoding": "F8_E4M3",
+      "fp32": {
+        "max_abs": 7.771258188071783e-07,
+        "relative_l2": 2.550280866955665e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F8_E4M3",
+          "file": "consolidated-00001-of-00007.safetensors",
+          "key": "layers.0.attention.wq_a.weight",
+          "offset": 26832598,
+          "sha256": "8487dbb813948020c148f812be22b4db18382f22b7b5235bb224aecbae117871",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 524288
+        },
+        {
+          "dtype": "BF16",
+          "file": "consolidated-00001-of-00007.safetensors",
+          "key": "layers.0.attention.wq_a.qscale_weight",
+          "offset": 748918,
+          "sha256": "4f3bbe6903de4dd382c0da572fc77ec9d3375cd66999517650ae71b95f932602",
+          "shape": [],
+          "size": 2
+        }
+      ],
+      "revision": "3725fd3caf15b4ac765b4fa6f75352dc064492c2",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.273538118082997,
+        "relative_l2": 0.08757088775776865
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Magistral-Small-2506": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 2.822281081615863e-07,
+        "relative_l2": 2.9432174169016305e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00010.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 2401263256,
+          "sha256": "64bba5f1c89d75cef6e308baca58e8198a2cec2fa7a01c6dd1efb9a02ce36753",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "ad2fce5b4113139e1877dcadfd826c9262ad8e8c",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.1604535393337715,
+        "relative_l2": 0.14777652267128483
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Magistral-Small-2507": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 2.5861953750760946e-07,
+        "relative_l2": 2.858256870549773e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00010.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 2401263256,
+          "sha256": "d39d2e7823ce40ec05ab08da652436ef390ec6fa0228287da893cc7c3ff8bbdf",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "b3583a426ca23186681c4297926dfe9219be6161",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.12572980522860197,
+        "relative_l2": 0.13603752335749703
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Magistral-Small-2509": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 2.568873617159184e-07,
+        "relative_l2": 2.7510842322554135e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00010.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 2401292776,
+          "sha256": "b66f93b7fa34cf362cec917f44545578e11f9965e1d04b7c29784c3c5c09d836",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "a31cc96ab10cf19bc42c628fedf1e359e0853c49",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.13019519969819415,
+        "relative_l2": 0.1433679502369496
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mamba-Codestral-7B-v0.1": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 1.8927615730301994e-07,
+        "relative_l2": 2.6697415520822426e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00003.safetensors",
+          "key": "backbone.layers.0.mixer.in_proj.weight",
+          "offset": 268559976,
+          "sha256": "be6fe64257fd30243920fc0d6e09b398fc6da68c6a3de6f92dcc179d1045bc1d",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 1048576
+        }
+      ],
+      "revision": "4f086c08c1e0f07bdc50ca25125dbbf7475d21da",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.06132561472415371,
+        "relative_l2": 0.1006147000289481
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mathstral-7B-v0.1": {
+      "encoding": "F32",
+      "fp32": {
+        "max_abs": 6.144009449537968e-07,
+        "relative_l2": 3.3461755363055857e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F32",
+          "file": "model-00001-of-00006.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 1325438480,
+          "sha256": "e4bd802710b63626da740d4edbbdcfa026d965d8463a299db4e83e5652574b5c",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 2097152
+        }
+      ],
+      "revision": "ec3a48484ef241dfe03282edcb0f25e564923823",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.24094767505849246,
+        "relative_l2": 0.15265387199082506
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Ministral-3-14B-Base-2512": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 4.145268301947169e-07,
+        "relative_l2": 2.673866385737974e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00006.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 1897978656,
+          "sha256": "cf9f85b33766a5d9340125a55cd8c66765ad0dee12412570957b88e64684d6ff",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "5b0ceedbb42dff466ae60b258ba296f32da51384",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.20727054425152314,
+        "relative_l2": 0.13291633493465088
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Ministral-3-14B-Instruct-2512": {
+      "encoding": "F8_E4M3",
+      "fp32": {
+        "max_abs": 3.2768236102320714e-07,
+        "relative_l2": 2.6764459089833366e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F8_E4M3",
+          "file": "model-00001-of-00004.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 2962403574,
+          "sha256": "76b2c63f2a6ca0525ac2085d9ead5940e773c9485e4ca804f36134ccf97b72f4",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 655360
+        },
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00004.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight_scale_inv",
+          "offset": 2684397630,
+          "sha256": "f8a9db670b598c36a6b9e6a21006c58d11851d39ad1c5725650a861825fe167b",
+          "shape": [],
+          "size": 2
+        }
+      ],
+      "revision": "d5c22c88d8d86ab6a1eb7a0a804720a111810dee",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.1700708228919494,
+        "relative_l2": 0.12381204927337879
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Ministral-3-14B-Instruct-2512-BF16": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 4.191491632110633e-07,
+        "relative_l2": 2.547551366540496e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00006.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 1897978656,
+          "sha256": "9f5209ba90ca5dc245138559381ce46ac02b2b58383db773c5cf78c68ed63aac",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "e4cc03482199411cf0051723b3303e2c6a93c8b6",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.1527876482916008,
+        "relative_l2": 0.12616250975097404
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Ministral-3-14B-Reasoning-2512": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 3.370665998536637e-07,
+        "relative_l2": 2.616407873659514e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00006.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 1897978656,
+          "sha256": "f8bb3d090a623743fd9cd4cc7ab6febea7878cd449434eddb3f9eaea8a157fe0",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "5d85865c0abc856c74b7e34088d66660f3d6db40",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.15062450356524082,
+        "relative_l2": 0.13372260008918388
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Ministral-3-3B-Base-2512": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 4.0248416999233427e-07,
+        "relative_l2": 2.388112954758721e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00002.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 1006692488,
+          "sha256": "a6485143e8f19c4722ad0820c2f4b35d3a8cc5a6dc61c8892084d0899b3c25dc",
+          "shape": [
+            128,
+            3072
+          ],
+          "size": 786432
+        }
+      ],
+      "revision": "6f9c4b12a95b139af68670a6713616b757923735",
+      "shape": [
+        128,
+        3072
+      ],
+      "w4": {
+        "max_abs": 0.20539874578439532,
+        "relative_l2": 0.1078444634621561
+      },
+      "w4_bytes": 208896,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Ministral-3-3B-Instruct-2512": {
+      "encoding": "F8_E4M3",
+      "fp32": {
+        "max_abs": 4.357795100329298e-07,
+        "relative_l2": 2.36879049101365e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F8_E4M3",
+          "file": "model.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 1746572144,
+          "sha256": "867fd9de6ceae1c0b330d3e3c3bff13648555673e48e96336b6b7b5252df04f0",
+          "shape": [
+            128,
+            3072
+          ],
+          "size": 393216
+        },
+        {
+          "dtype": "BF16",
+          "file": "model.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight_scale_inv",
+          "offset": 805427374,
+          "sha256": "34229ff6e3263f9ed45650115b90a59ce0c670f434f14618115b85123ba14e68",
+          "shape": [],
+          "size": 2
+        }
+      ],
+      "revision": "d07744a1b69c36ce86636d90ac03c7ca710d40d4",
+      "shape": [
+        128,
+        3072
+      ],
+      "w4": {
+        "max_abs": 0.15253729490491452,
+        "relative_l2": 0.09577621375634542
+      },
+      "w4_bytes": 208896,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Ministral-3-3B-Instruct-2512-BF16": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 3.607056919818774e-07,
+        "relative_l2": 2.3143389479791342e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00002.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 1006692488,
+          "sha256": "2f39e80c2d9740e4af4aac5c28afe595abf499a803b33c9082dfb5d7d6012430",
+          "shape": [
+            128,
+            3072
+          ],
+          "size": 786432
+        }
+      ],
+      "revision": "ef287ce8b4b5f858eaf679e9d6402265beb8624f",
+      "shape": [
+        128,
+        3072
+      ],
+      "w4": {
+        "max_abs": 0.15429727132868698,
+        "relative_l2": 0.09769257734900878
+      },
+      "w4_bytes": 208896,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Ministral-3-3B-Reasoning-2512": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 3.5420217769921436e-07,
+        "relative_l2": 2.341922037440367e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00002.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 1006692488,
+          "sha256": "a76ba21d21b2c1c7d09860d8cf8e59a8bc5722e2f88e49cbc1a0db68f14f4341",
+          "shape": [
+            128,
+            3072
+          ],
+          "size": 786432
+        }
+      ],
+      "revision": "e050096d628a3d9f2bd6ee4123ffe09c252edfab",
+      "shape": [
+        128,
+        3072
+      ],
+      "w4": {
+        "max_abs": 0.1430429018613799,
+        "relative_l2": 0.09787176293708165
+      },
+      "w4_bytes": 208896,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Ministral-3-8B-Base-2512": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 3.420112097973771e-07,
+        "relative_l2": 2.4566415576720584e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00004.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 1468061272,
+          "sha256": "80c68de005308d572458470fc01afc8e05462cf63ee15324673ba0b5fa0ffd20",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 1048576
+        }
+      ],
+      "revision": "d4883f9b36aa2e5d775730d3fdba3d30de51a8ef",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.16970522592007042,
+        "relative_l2": 0.09921652761377833
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Ministral-3-8B-Instruct-2512": {
+      "encoding": "F8_E4M3",
+      "fp32": {
+        "max_abs": 4.5104944645935063e-07,
+        "relative_l2": 2.5582251513298125e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F8_E4M3",
+          "file": "model-00001-of-00003.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 2344877574,
+          "sha256": "75b24e1a8bdc8a71b52e6ab46e51cf915947c594877ded2468959e2d4e71337a",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 524288
+        },
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00003.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight_scale_inv",
+          "offset": 2147540142,
+          "sha256": "81d30c5b6c468e41253cbe597637c9c1c0c1ecbe2b4c3df6328ebaaea92de153",
+          "shape": [],
+          "size": 2
+        }
+      ],
+      "revision": "d2ff65a33fc5f72d77a65a2bc366feefd44ca320",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.16445267003492958,
+        "relative_l2": 0.09262028528073164
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Ministral-3-8B-Instruct-2512-BF16": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 3.8090453302608296e-07,
+        "relative_l2": 2.505134634966546e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00004.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 1468061272,
+          "sha256": "162c6a9e6972de53b56e2fd9cc76e0ecd00ae70d2929545b5191e4b9b8f4085a",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 1048576
+        }
+      ],
+      "revision": "fb3313d27dd71163eb24636a1845883489b542f2",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.1282818634186772,
+        "relative_l2": 0.0972769967632283
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Ministral-3-8B-Reasoning-2512": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 3.3432060964067034e-07,
+        "relative_l2": 2.5645606293034967e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00004.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 1468061272,
+          "sha256": "abd2566d8e310a89a25b19422a4c380622abd8dd2d7c4aa71d018a41a3fddbf5",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 1048576
+        }
+      ],
+      "revision": "f92c85ca4ef2ea45cb3f5ac7445ff8243a997460",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.14919671161406822,
+        "relative_l2": 0.09897207899660107
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Ministral-8B-Instruct-2410": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 4.3657029680232995e-07,
+        "relative_l2": 2.81999447478954e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00004.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 1417702048,
+          "sha256": "a6c6cd6d7c53e0f32c8bd89a7ef4cb1dae7490ce8ccd1c1c96747a96ab510e08",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 1048576
+        }
+      ],
+      "revision": "2f494a194c5b980dfb9772cb92d26cbb671fce5a",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.18871705266542776,
+        "relative_l2": 0.11179398194583488
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-7B-Instruct-v0.1": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 3.5525467989572235e-07,
+        "relative_l2": 2.9471739983707843e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00002.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 656448576,
+          "sha256": "acfa05b8fa0392f67ef3edd8cc5015295d01a07bd351126568c0fbfa40d7bf19",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 1048576
+        }
+      ],
+      "revision": "b1e7b9fc50d01ccbe4a30510386aba6f6adb1806",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.1907831390338784,
+        "relative_l2": 0.1721016245735916
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-7B-Instruct-v0.2": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 2.3142139016218977e-07,
+        "relative_l2": 2.9256735177539075e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00003.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 656436192,
+          "sha256": "3ff8a77e9f661b7bb6927a341d37bfc2d5b35a3bc64d643b8dd34f4a6676806d",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 1048576
+        }
+      ],
+      "revision": "f34bdf28eac2f42ef39caa783a0790ca99ba9bc8",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.1852089110995122,
+        "relative_l2": 0.1554761685181018
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-7B-Instruct-v0.3": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 2.0964596858519258e-07,
+        "relative_l2": 2.734215787519924e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00003.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 662727648,
+          "sha256": "1cfd5d7d07b1f64fb9321efdcad3ddc4a8be6c6578d626ab7795368ba667ff0b",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 1048576
+        }
+      ],
+      "revision": "c170c708c41dac9275d15a8fff4eca08d52bab71",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.16895597848256777,
+        "relative_l2": 0.15431663750686506
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-7B-v0.1": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 2.926715534368185e-07,
+        "relative_l2": 2.949857321611141e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00002.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 656448576,
+          "sha256": "d626d6484707c33e3a98d2e27109128bc376701a0bb961a8f955d42a0693bed5",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 1048576
+        }
+      ],
+      "revision": "27d67f1b5f57dc0953326b2601d68371d40ea8da",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.14514160717375857,
+        "relative_l2": 0.16754032001641783
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-7B-v0.3": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 3.672600020765415e-07,
+        "relative_l2": 2.8879276898000475e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00003.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 662727648,
+          "sha256": "cdcb820275ad182935310a4fdd8c9423ae36fc2b61ab520574d89d91accafdcc",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 1048576
+        }
+      ],
+      "revision": "caa1feb0e54d415e2df31207e5f4e273e33509b1",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.18366056974209893,
+        "relative_l2": 0.15429103906496422
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Large-3-675B-Base-2512": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 7.723141046689364e-07,
+        "relative_l2": 2.6594322089564257e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "consolidated-00001-of-00272.safetensors",
+          "key": "layers.0.attention.wq_a.weight",
+          "offset": 276705144,
+          "sha256": "cf484ae5cf59edc85f018b4575184b7828a6e85bfa80af68c7f4c94ef261b049",
+          "shape": [
+            128,
+            7168
+          ],
+          "size": 1835008
+        }
+      ],
+      "revision": "3123f82420d99a7fc9313b2d69f9a0ab6cb6ab4d",
+      "shape": [
+        128,
+        7168
+      ],
+      "w4": {
+        "max_abs": 0.23388414248921963,
+        "relative_l2": 0.0996635204337562
+      },
+      "w4_bytes": 487424,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Large-3-675B-Instruct-2512": {
+      "encoding": "F8_E4M3",
+      "fp32": {
+        "max_abs": 2.83517247439552e-10,
+        "relative_l2": 5.458869570150164e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F8_E4M3",
+          "file": "consolidated-00001-of-00272.safetensors",
+          "key": "layers.0.attention.wkv_b.weight",
+          "offset": 91230688,
+          "sha256": "3ff69624a2efe01f70b629aa3560fee7fc8e843055d4dc41d23bae3b2cdf6eec",
+          "shape": [
+            128,
+            512
+          ],
+          "size": 65536
+        },
+        {
+          "dtype": "BF16",
+          "file": "consolidated-00001-of-00272.safetensors",
+          "key": "layers.0.attention.wkv_b.weight_scale",
+          "offset": 8275936,
+          "sha256": "3bb31f30404ecef128e0477bfaf0ff86b23c1ecf0ac5a8df1f4ea298a1c5af8d",
+          "shape": [
+            1,
+            4
+          ],
+          "size": 8
+        }
+      ],
+      "revision": "51330c9da67945183568346369a07be224e5e1b0",
+      "shape": [
+        128,
+        512
+      ],
+      "w4": {
+        "max_abs": 0.00010933635907093387,
+        "relative_l2": 0.2912318663813586
+      },
+      "w4_bytes": 34816,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Large-3-675B-Instruct-2512-BF16": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 8.323178724012337e-07,
+        "relative_l2": 2.554936934189076e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "consolidated-00001-of-00272.safetensors",
+          "key": "layers.0.attention.wq_a.weight",
+          "offset": 276705144,
+          "sha256": "add6a2347cd04017ac85cc2fa56c0f078f193c158026ff3f21de32f67cd88f47",
+          "shape": [
+            128,
+            7168
+          ],
+          "size": 1835008
+        }
+      ],
+      "revision": "d40f4a01762df1a55ad689849582b3a3d2b21a7b",
+      "shape": [
+        128,
+        7168
+      ],
+      "w4": {
+        "max_abs": 0.23396500244933982,
+        "relative_l2": 0.09631093242975364
+      },
+      "w4_bytes": 487424,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Large-3-675B-Instruct-2512-Eagle": {
+      "encoding": "F8_E4M3",
+      "fp32": {
+        "max_abs": 1.372776902996975e-05,
+        "relative_l2": 2.7796841126220995e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F8_E4M3",
+          "file": "consolidated.safetensors",
+          "key": "layers.0.attention.wq_a.weight",
+          "offset": 243109332,
+          "sha256": "7814e23a6e2b4585bf0586b381f99e8c0a465fdc622c046745ce54ee9137ea68",
+          "shape": [
+            128,
+            7168
+          ],
+          "size": 917504
+        },
+        {
+          "dtype": "BF16",
+          "file": "consolidated.safetensors",
+          "key": "layers.0.attention.wq_a.qscale_weight",
+          "offset": 122818,
+          "sha256": "a00e53b8d8ee56389f1766b3d5df9b7599f5cd7dd421604ca84e1c14a7433ab8",
+          "shape": [],
+          "size": 2
+        }
+      ],
+      "revision": "f6cd8e47f2023f13dfa7a7bac0394d65789b408e",
+      "shape": [
+        128,
+        7168
+      ],
+      "w4": {
+        "max_abs": 4.5649867222432565,
+        "relative_l2": 0.10009532910204838
+      },
+      "w4_bytes": 487424,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Large-3-675B-Instruct-2512-NVFP4": {
+      "encoding": "NVFP4",
+      "fp32": {
+        "max_abs": 6.612379701564919e-07,
+        "relative_l2": 2.5386941738909743e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "U8",
+          "file": "consolidated-00001-of-00273.safetensors",
+          "key": "layers.0.feed_forward.w1.weight_packed",
+          "offset": 1243845016,
+          "sha256": "74a93008d3fad34ba7d312f80b2c31a67bfd4b020f5ebf7a1a09871077d879f2",
+          "shape": [
+            128,
+            3584
+          ],
+          "size": 458752
+        },
+        {
+          "dtype": "F8_E4M3",
+          "file": "consolidated-00001-of-00273.safetensors",
+          "key": "layers.0.feed_forward.w1.weight_scale",
+          "offset": 1122734488,
+          "sha256": "359eec1cc2293a8de8ef8932c6aa8fb0556d3cf3076f6cce48d224650c051383",
+          "shape": [
+            128,
+            448
+          ],
+          "size": 57344
+        },
+        {
+          "dtype": "F32",
+          "file": "consolidated-00001-of-00273.safetensors",
+          "key": "layers.0.feed_forward.w1.weight_global_scale",
+          "offset": 18648,
+          "sha256": "d6fc626c001e4a61b8e22b2b5236c16afc750815cd6e6c5a8122886629f259b1",
+          "shape": [
+            1
+          ],
+          "size": 4
+        }
+      ],
+      "revision": "2f3376781cf6d0f98f271bac646dce31a10944e2",
+      "shape": [
+        128,
+        7168
+      ],
+      "w4": {
+        "max_abs": 0.2341148372568248,
+        "relative_l2": 0.10157833758010058
+      },
+      "w4_bytes": 487424,
+      "weight_max_abs": 2.4934213999072696e-09
+    },
+    "mistralai/Mistral-Large-4-1T-A52B": {
+      "encoding": "F8_E4M3",
+      "fp32": {
+        "max_abs": 1.3480424279066483e-06,
+        "relative_l2": 3.4165810232519067e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F8_E4M3",
+          "file": "consolidated-00001-of-00054.safetensors",
+          "key": "layers.0.attention.wq.weight",
+          "offset": 80485200,
+          "sha256": "638d56f6062502527719333d0762b74acf0d14d5d338275d12e53054d0d17b3f",
+          "shape": [
+            128,
+            6144
+          ],
+          "size": 786432
+        },
+        {
+          "dtype": "F32",
+          "file": "consolidated-00001-of-00054.safetensors",
+          "key": "layers.0.attention.wq.qscale_weight",
+          "offset": 130896,
+          "sha256": "40baa5c885ef6b07a3188e85ec718e4b0139e75655206c1322c20c1e6888c9f2",
+          "shape": [
+            1,
+            48
+          ],
+          "size": 192
+        }
+      ],
+      "revision": "6c0166e17ab8a3d504ff1553804abec9fb0993dc",
+      "shape": [
+        128,
+        6144
+      ],
+      "w4": {
+        "max_abs": 0.28918289298596633,
+        "relative_l2": 0.11862302226346369
+      },
+      "w4_bytes": 417792,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Large-4-1T-A52B-NVFP4": {
+      "encoding": "NVFP4-modelopt",
+      "fp32": {
+        "max_abs": 5.746760649572025e-07,
+        "relative_l2": 2.8093269282775584e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "U8",
+          "file": "consolidated-00005-of-00032.safetensors",
+          "key": "layers.1.experts.0.w1.weight",
+          "offset": 11299959816,
+          "sha256": "ddcf90de065c72e3d10593e4baf4a6e015305cb41c681025a4584d22cee434ea",
+          "shape": [
+            128,
+            3072
+          ],
+          "size": 393216
+        },
+        {
+          "dtype": "F8_E4M3",
+          "file": "consolidated-00001-of-00032.safetensors",
+          "key": "layers.1.experts.0.w1.weight_scale",
+          "offset": 10777990184,
+          "sha256": "2325aa7b2c0241ee33c52de028417c8e04c7a63c3331efbffb1d8dea0e37d19e",
+          "shape": [
+            128,
+            384
+          ],
+          "size": 49152
+        },
+        {
+          "dtype": "F32",
+          "file": "consolidated-00001-of-00032.safetensors",
+          "key": "layers.1.experts.0.w1.weight_scale_2",
+          "offset": 6134252,
+          "sha256": "c6e51051532a1527fcc25bb1facb7d33a35256de429abbaa6af33525249e76f8",
+          "shape": [],
+          "size": 4
+        }
+      ],
+      "revision": "b8897f6fc5e86fadd6ebd0bddf08fe99591790db",
+      "shape": [
+        128,
+        6144
+      ],
+      "w4": {
+        "max_abs": 0.24121335984864534,
+        "relative_l2": 0.09451893858533664
+      },
+      "w4_bytes": 417792,
+      "weight_max_abs": 2.3283064365386963e-09
+    },
+    "mistralai/Mistral-Large-Instruct-2411": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 1.0604087762045022e-07,
+        "relative_l2": 3.7155921220920033e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00051.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 3246442224,
+          "sha256": "b02914e9a1af8af9907ca62c8d56604fff526410a36cea9f77f7fc9b96a86926",
+          "shape": [
+            128,
+            12288
+          ],
+          "size": 3145728
+        }
+      ],
+      "revision": "d1490ce9ce24d80866a4d7269f1b67fc0c07829f",
+      "shape": [
+        128,
+        12288
+      ],
+      "w4": {
+        "max_abs": 0.07614986000577452,
+        "relative_l2": 0.23860443478710314
+      },
+      "w4_bytes": 835584,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Medium-3.5-128B": {
+      "encoding": "F8_E4M3",
+      "fp32": {
+        "max_abs": 1.8062055943957045e-07,
+        "relative_l2": 3.3395735399405297e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F8_E4M3",
+          "file": "model-00001-of-00003.safetensors",
+          "key": "model.language_model.layers.0.self_attn.q_proj.weight",
+          "offset": 9799791364,
+          "sha256": "a76d2b2159390c45f6014592503f5ea1091490ce05cef26a3b276840042ac59d",
+          "shape": [
+            128,
+            12288
+          ],
+          "size": 1572864
+        },
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00003.safetensors",
+          "key": "model.language_model.layers.0.self_attn.q_proj.weight_scale_inv",
+          "offset": 3221428694,
+          "sha256": "8ca5e200432f1bac71837ba5407afbbd9303d8299a59665b2e811706c5ff9ef2",
+          "shape": [],
+          "size": 2
+        }
+      ],
+      "revision": "ff62230e1c990bdf05bbf6efa1c73fefe094ebf4",
+      "shape": [
+        128,
+        12288
+      ],
+      "w4": {
+        "max_abs": 0.08093905819296437,
+        "relative_l2": 0.2065920760926366
+      },
+      "w4_bytes": 835584,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Medium-3.5-128B-EAGLE": {
+      "encoding": "F8_E4M3",
+      "fp32": {
+        "max_abs": 1.7450126854612336e-06,
+        "relative_l2": 2.5012922570509995e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F8_E4M3",
+          "file": "consolidated.safetensors",
+          "key": "layers.0.attention.wq.weight",
+          "offset": 465695564,
+          "sha256": "11d0df5193d74eed8745a7ca9ec689ca8a7dec34d29cba8f443cbf825146cc6d",
+          "shape": [
+            128,
+            12288
+          ],
+          "size": 1572864
+        },
+        {
+          "dtype": "BF16",
+          "file": "consolidated.safetensors",
+          "key": "layers.0.attention.wq.qscale_weight",
+          "offset": 4894,
+          "sha256": "2df68fbbaeca34d00d008ce7813a4403b53171b92ccde9552979aaef8374bd55",
+          "shape": [],
+          "size": 2
+        }
+      ],
+      "revision": "d31694b0f55b51d4d962b5c3dbf0e03d1f019275",
+      "shape": [
+        128,
+        12288
+      ],
+      "w4": {
+        "max_abs": 0.5091663301591574,
+        "relative_l2": 0.08297127954564623
+      },
+      "w4_bytes": 835584,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Multimodal-Embed-1B": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 8.14569641960361e-07,
+        "relative_l2": 2.534992709938851e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model.safetensors",
+          "key": "text_model.layers.0.self_attn.q_proj.weight",
+          "offset": 635735948,
+          "sha256": "0dde329a10b7467c57dc9e11c896cfa539a096e4ea159588c10cc89c239ddc01",
+          "shape": [
+            128,
+            1792
+          ],
+          "size": 458752
+        }
+      ],
+      "revision": "bfdaf7bd6fd65a1c3c5cbb3cecf884ce153751ff",
+      "shape": [
+        128,
+        1792
+      ],
+      "w4": {
+        "max_abs": 0.28965274539337615,
+        "relative_l2": 0.09595845199275797
+      },
+      "w4_bytes": 121856,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Nemo-Base-2407": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 6.15591282449035e-07,
+        "relative_l2": 2.875703229333087e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00005.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 1835035456,
+          "sha256": "541f9385ee04d146b6b0f98e9f84ed6ba999a5a1909937dc53f52fb40ff1e754",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "a4477a2f977929a969745b69bbd62e03043551a5",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.25618882888763905,
+        "relative_l2": 0.1379312540197198
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Nemo-Instruct-2407": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 6.067740289106283e-07,
+        "relative_l2": 2.614541674784588e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00005.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 1835035456,
+          "sha256": "b6763d22812cd37825c0ccfc9da1443b67ff41b1a6cafd4b4e6c1932b2362719",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "04d8a90549d23fc6bd7f642064003592df51e9b3",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.3656802046234533,
+        "relative_l2": 0.1430147072033893
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Nemo-Instruct-FP8-2407": {
+      "encoding": "F8_E4M3",
+      "fp32": {
+        "max_abs": 5.333046799727015e-07,
+        "relative_l2": 2.641001836124724e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F8_E4M3",
+          "file": "consolidated.safetensors",
+          "key": "layers.0.attention.wq.weight",
+          "offset": 2711497832,
+          "sha256": "756d44d54104fc322c80322b1a918997a2b5184215f79e1feda8c705761cf3b1",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 655360
+        },
+        {
+          "dtype": "BF16",
+          "file": "consolidated.safetensors",
+          "key": "layers.0.attention.wq.qscale_weight",
+          "offset": 98244,
+          "sha256": "04339635e6d9a4bf4861369096ccb1089c88a7ddfdefbfffebe49c67d8121e58",
+          "shape": [],
+          "size": 2
+        }
+      ],
+      "revision": "6779aca1e788775da2aab1af0a3e568535529962",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.3684849379218478,
+        "relative_l2": 0.1472082726884601
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Small-24B-Base-2501": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 4.5599825637676616e-07,
+        "relative_l2": 3.0625781768064694e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00010.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 2401263256,
+          "sha256": "83861249aa09fa8c5d13839204ec63d7ffec9927161380ae74fc0644aaf75d6d",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "b0a2e4ed093c26997495ae625528f81ea04b749f",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.18417519543199,
+        "relative_l2": 0.1430325865184132
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Small-24B-Instruct-2501": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 3.342842150866332e-07,
+        "relative_l2": 2.9499623513306965e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00010.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 2401263256,
+          "sha256": "4313f4cbd519bc0ff2a10efdbd06b3a5d4e3a3cdc6d18b67f97fe6a67703a451",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "8f4e4ef338fcc155464a42e15580e27a3bc91dd9",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.15410411166737126,
+        "relative_l2": 0.14061689563840288
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Small-3.1-24B-Base-2503": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 3.447568003300816e-07,
+        "relative_l2": 2.880303091257534e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00010.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 2401292776,
+          "sha256": "0342d2e47b9d591c4800d7cef910dcce8043ac0fdd1608957393cfaac9fda533",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "ba6496e3dce1d0bdc93848804b1d4b9d5f3c57bc",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.17895520405962562,
+        "relative_l2": 0.14888147708976457
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Small-3.1-24B-Instruct-2503": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 3.373336092682422e-07,
+        "relative_l2": 2.979405737235035e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00010.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 2401292776,
+          "sha256": "ec2198eaea987f21090e9f247ca78686afc0032980bab9c89f617103f663671d",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "6422280d08bb8453a133c022ef110d6fdef41559",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.1494102851744843,
+        "relative_l2": 0.1395985412430235
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Small-3.2-24B-Instruct-2506": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 3.188974470047512e-07,
+        "relative_l2": 2.8980729408271304e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00010.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 2401292776,
+          "sha256": "67ca47c73942eb499dc0e0635d4e70a5dfd015dfad81f30a2c5ba3fbb101efb2",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "95a6d26c4bfb886c58daf9d3f7332c857cb27b43",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.14289535460497446,
+        "relative_l2": 0.1385725140347643
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Small-4-119B-2603": {
+      "encoding": "F8_E4M3",
+      "fp32": {
+        "max_abs": 5.85771477767949e-07,
+        "relative_l2": 2.636798691867839e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F8_E4M3",
+          "file": "model-00001-of-00003.safetensors",
+          "key": "language_model.model.layers.0.mlp.shared_experts.gate_proj.weight",
+          "offset": 5392135696,
+          "sha256": "3746ccab37c745c404dd5af63a5c7b5796be547b78de25ed7c5626a160ea2e34",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 524288
+        },
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00003.safetensors",
+          "key": "language_model.model.layers.0.mlp.shared_experts.gate_proj.weight_scale_inv",
+          "offset": 2148610646,
+          "sha256": "1f8dc03d51e3ddcc59b608508bba5c34aecac15f1b250390a629a4231ad80a9a",
+          "shape": [],
+          "size": 2
+        }
+      ],
+      "revision": "7ecb947bde3885a67436a956c76681660eb32456",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.32879243562390514,
+        "relative_l2": 0.1070576280960315
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Small-4-119B-2603-NVFP4": {
+      "encoding": "NVFP4",
+      "fp32": {
+        "max_abs": 8.952190715394437e-07,
+        "relative_l2": 2.621215288416645e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "U8",
+          "file": "consolidated-00001-of-00013.safetensors",
+          "key": "layers.0.experts.0.w1.weight_packed",
+          "offset": 845090292,
+          "sha256": "7573e8612105aff452f527ec80cf33e9caeefcffc75a25b9e5c525927c1821de",
+          "shape": [
+            128,
+            2048
+          ],
+          "size": 262144
+        },
+        {
+          "dtype": "F8_E4M3",
+          "file": "consolidated-00001-of-00013.safetensors",
+          "key": "layers.0.experts.0.w1.weight_scale",
+          "offset": 228003316,
+          "sha256": "63abfa27771ecddfe46417f9134a01073bbb444f70df82f08d9278a89119e9a0",
+          "shape": [
+            128,
+            256
+          ],
+          "size": 32768
+        },
+        {
+          "dtype": "F32",
+          "file": "consolidated-00001-of-00013.safetensors",
+          "key": "layers.0.experts.0.w1.weight_global_scale",
+          "offset": 390032,
+          "sha256": "ca87e694da45ae39391ef3f7c3043c21681b305dda2218fa5950c340ce03b807",
+          "shape": [
+            1
+          ],
+          "size": 4
+        }
+      ],
+      "revision": "084d6258f872f17ebb2e0cd77bed0f1d5c1c1a73",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.323761560335726,
+        "relative_l2": 0.09563282301027505
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 1.9318501465193094e-08
+    },
+    "mistralai/Mistral-Small-4-119B-2603-eagle": {
+      "encoding": "F8_E4M3",
+      "fp32": {
+        "max_abs": 4.517814745419457e-06,
+        "relative_l2": 2.688984381773039e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F8_E4M3",
+          "file": "consolidated.safetensors",
+          "key": "layers.0.attention.wq_a.weight",
+          "offset": 53267316,
+          "sha256": "fe0adb3bd7b2f3cab1851352508fcc65856e53adb221276ba61b49ca269e0fa6",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 524288
+        },
+        {
+          "dtype": "BF16",
+          "file": "consolidated.safetensors",
+          "key": "layers.0.attention.wq_a.qscale_weight",
+          "offset": 8514,
+          "sha256": "27e14d2b41b03178ea220560f2cedd22275da3e1b3570f9d5957b7b7d96e850c",
+          "shape": [],
+          "size": 2
+        }
+      ],
+      "revision": "452014facb0bf9f50076ac85507694cb11b38edf",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 1.0378844510642833,
+        "relative_l2": 0.0930411386166262
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mistral-Small-Instruct-2409": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 1.294447824068401e-07,
+        "relative_l2": 2.4213697315858866e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00009.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 1094743960,
+          "sha256": "5b2296e7b7783ef6207597a1680719f5346df52cbda878c0c25fad6e4e7d7dc8",
+          "shape": [
+            128,
+            6144
+          ],
+          "size": 1572864
+        }
+      ],
+      "revision": "4600506f6b13c7ef89e61a54263f4c9bf483de30",
+      "shape": [
+        128,
+        6144
+      ],
+      "w4": {
+        "max_abs": 0.08925216085511084,
+        "relative_l2": 0.14072745164479553
+      },
+      "w4_bytes": 417792,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mixtral-8x22B-Instruct-v0.1": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 2.9325957529025004e-07,
+        "relative_l2": 2.3660683859491999e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00059.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 4718693776,
+          "sha256": "69321b30abdbba5e6676e2f0fc9b681d9c3dfe144a8d4bbd73069d1f5b9fb663",
+          "shape": [
+            128,
+            6144
+          ],
+          "size": 1572864
+        }
+      ],
+      "revision": "cc88a6cc19fbd17d9f1c0ee0b0d70a748dce698d",
+      "shape": [
+        128,
+        6144
+      ],
+      "w4": {
+        "max_abs": 0.17866633727472497,
+        "relative_l2": 0.14288239637455913
+      },
+      "w4_bytes": 417792,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mixtral-8x22B-v0.1": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 2.2892409570762773e-07,
+        "relative_l2": 2.3815978100066146e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00059.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 4910583312,
+          "sha256": "78df2abef8e8f11ac0f415a971679f1a139e29043d5bdba5377749c6b5840336",
+          "shape": [
+            128,
+            6144
+          ],
+          "size": 1572864
+        }
+      ],
+      "revision": "e1cd34ff1747406fb2277635ed25242803009bc2",
+      "shape": [
+        128,
+        6144
+      ],
+      "w4": {
+        "max_abs": 0.15663067322655955,
+        "relative_l2": 0.1402833097681655
+      },
+      "w4_bytes": 417792,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mixtral-8x7B-Instruct-v0.1": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 7.192163147262676e-07,
+        "relative_l2": 2.8645738024201977e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00019.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 3122747760,
+          "sha256": "3ba61d1256b1970eea323e24dda539a2a934cf825bb06beb1dc643a3fd5ec6fb",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 1048576
+        }
+      ],
+      "revision": "602298b38fe326f77cfaa480a57cd0494aaf3bfb",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.32148020695501417,
+        "relative_l2": 0.14798724939869554
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Mixtral-8x7B-v0.1": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 8.181454707045788e-07,
+        "relative_l2": 3.1517756922442785e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00019.safetensors",
+          "key": "model.layers.0.self_attn.q_proj.weight",
+          "offset": 3122747760,
+          "sha256": "71c9d037c4a80c0191cfa2ed372636b7583357cbeaaecfbb5f11931b26f37e94",
+          "shape": [
+            128,
+            4096
+          ],
+          "size": 1048576
+        }
+      ],
+      "revision": "fc7ac94680e38d7348cfa806e51218e6273104b0",
+      "shape": [
+        128,
+        4096
+      ],
+      "w4": {
+        "max_abs": 0.4115102497554196,
+        "relative_l2": 0.15961899562818774
+      },
+      "w4_bytes": 278528,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/NemoChonk-Flash-422B-A24B-Preview": {
+      "encoding": "MXFP4",
+      "fp32": {
+        "max_abs": 3.893875373250921e-07,
+        "relative_l2": 2.3697069588785982e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "U8",
+          "file": "consolidated-00001-of-00013.safetensors",
+          "key": "layers.12.experts.0.w1.weight",
+          "offset": 2623082772,
+          "sha256": "950f22a7f227d92bc4973fd931754ca03550c1b23292a4e8e8d35071c46a1bf1",
+          "shape": [
+            128,
+            768
+          ],
+          "size": 98304
+        },
+        {
+          "dtype": "U8",
+          "file": "consolidated-00001-of-00013.safetensors",
+          "key": "layers.12.experts.0.w1.weight_scale",
+          "offset": 2628587796,
+          "sha256": "018040689fc0690d0b54fc0bbd5e4384ed7a079db966cbe53035b8e0df883412",
+          "shape": [
+            128,
+            48
+          ],
+          "size": 6144
+        }
+      ],
+      "revision": "5941d164b2d55751022d52304750b9878eafac29",
+      "shape": [
+        128,
+        1536
+      ],
+      "w4": {
+        "max_abs": 0.17410466524950152,
+        "relative_l2": 0.0974037380968407
+      },
+      "w4_bytes": 104448,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/NemoChonk-Nano-95B-A7B-Preview": {
+      "encoding": "MXFP4",
+      "fp32": {
+        "max_abs": 6.27984036327689e-07,
+        "relative_l2": 2.5720684120412143e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "U8",
+          "file": "consolidated-00001-of-00004.safetensors",
+          "key": "layers.12.experts.0.w1.weight",
+          "offset": 4373216042,
+          "sha256": "e023e3b1d9bd52cfb891a0711afe54bedce0b3e729c572659571616d3da5e606",
+          "shape": [
+            128,
+            384
+          ],
+          "size": 49152
+        },
+        {
+          "dtype": "U8",
+          "file": "consolidated-00001-of-00004.safetensors",
+          "key": "layers.12.experts.0.w1.weight_scale",
+          "offset": 4374788906,
+          "sha256": "e43e283e2377ab7d9877ca2d6fe3955d5dc7f8bc42f8a98b73a84efeeaa2c87a",
+          "shape": [
+            128,
+            24
+          ],
+          "size": 3072
+        }
+      ],
+      "revision": "001e8a39c5a0559a4da5683056bcc5547f0a2a18",
+      "shape": [
+        128,
+        768
+      ],
+      "w4": {
+        "max_abs": 0.21526421176531585,
+        "relative_l2": 0.09424578584705753
+      },
+      "w4_bytes": 52224,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Pixtral-12B-2409": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 7.043839602705049e-07,
+        "relative_l2": 2.81586473798488e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "consolidated.safetensors",
+          "key": "layers.0.attention.wq.weight",
+          "offset": 52498328,
+          "sha256": "f46afea3d0a7c55e7248b8636c28bd3b73d38da3c7048e844719a78e4f7b07c3",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "a5ca2b7a9421a35ea24411c46e970758b8d3c6a7",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.29948275474991115,
+        "relative_l2": 0.14177224776857505
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Pixtral-12B-Base-2409": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 4.475446736540434e-07,
+        "relative_l2": 2.778293630866e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "consolidated.safetensors",
+          "key": "layers.0.attention.wq.weight",
+          "offset": 52498328,
+          "sha256": "c96a1fd1f4074099785e3ce29d9274b6c270611e1e8938841c48442135898032",
+          "shape": [
+            128,
+            5120
+          ],
+          "size": 1310720
+        }
+      ],
+      "revision": "be6c64aa72fd74f021925615de2e70f1443e0753",
+      "shape": [
+        128,
+        5120
+      ],
+      "w4": {
+        "max_abs": 0.22119772843992758,
+        "relative_l2": 0.13155627461050884
+      },
+      "w4_bytes": 348160,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Pixtral-Large-Instruct-2411": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 1.514825433285294e-07,
+        "relative_l2": 3.6377402279330174e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "consolidated-00001-of-00052.safetensors",
+          "key": "layers.0.attention.wq.weight",
+          "offset": 327157440,
+          "sha256": "bc0c19e3ed17b777f4fa7664731e5f949d24364bc28beb605ca8aea678c27560",
+          "shape": [
+            128,
+            12288
+          ],
+          "size": 3145728
+        }
+      ],
+      "revision": "c1e51f6f11974a1199685d35c62f5a425c2d001e",
+      "shape": [
+        128,
+        12288
+      ],
+      "w4": {
+        "max_abs": 0.07261656599718866,
+        "relative_l2": 0.21423624306601166
+      },
+      "w4_bytes": 835584,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Shieldstral-1.0-3B": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 3.9097039383761967e-07,
+        "relative_l2": 2.507191956929848e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model.safetensors",
+          "key": "language_model.model.layers.0.self_attn.q_proj.weight",
+          "offset": 1006706256,
+          "sha256": "dad696e50722ab372763a12b4dd1efda2f22cb3c055c19336c7fa260c4876411",
+          "shape": [
+            128,
+            3072
+          ],
+          "size": 786432
+        }
+      ],
+      "revision": "2bee23abfda3100a092272f402910449148a4a64",
+      "shape": [
+        128,
+        3072
+      ],
+      "w4": {
+        "max_abs": 0.13954692260724988,
+        "relative_l2": 0.09295663688788613
+      },
+      "w4_bytes": 208896,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Timestral-123M": {
+      "encoding": "F32",
+      "fp32": {
+        "max_abs": 5.011645416885813e-06,
+        "relative_l2": 2.6814677675335823e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F32",
+          "file": "model.safetensors",
+          "key": "transformer.layers.0.attns.0._gate.weight",
+          "offset": 22567504,
+          "sha256": "c14dad0142fb4cc777c9b9e973948016f0eb0e3962fb1d65e5d7a01e8b57d200",
+          "shape": [
+            128,
+            640
+          ],
+          "size": 327680
+        }
+      ],
+      "revision": "5a147287addda85f6acd8da3fb8858fe9af7e8f7",
+      "shape": [
+        128,
+        640
+      ],
+      "w4": {
+        "max_abs": 1.8431682428042686,
+        "relative_l2": 0.11392339964893966
+      },
+      "w4_bytes": 43520,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Timestral-209M": {
+      "encoding": "F32",
+      "fp32": {
+        "max_abs": 7.722932640064073e-06,
+        "relative_l2": 2.641146533252452e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F32",
+          "file": "model.safetensors",
+          "key": "transformer.layers.0.attns.0._gate.weight",
+          "offset": 30226528,
+          "sha256": "98406bd93f499d1c020c56010df85dc2e0963d85fdd65cd139eb14b44a3d5f0c",
+          "shape": [
+            128,
+            768
+          ],
+          "size": 393216
+        }
+      ],
+      "revision": "9874d252ab0aae16f7f7c999f98f98d6ad7d8365",
+      "shape": [
+        128,
+        768
+      ],
+      "w4": {
+        "max_abs": 1.8231888104052718,
+        "relative_l2": 0.1003954576774397
+      },
+      "w4_bytes": 52224,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Timestral-28M": {
+      "encoding": "F32",
+      "fp32": {
+        "max_abs": 1.0004260854401537e-05,
+        "relative_l2": 2.490767799559213e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F32",
+          "file": "model.safetensors",
+          "key": "transformer.layers.0.attns.0._gate.weight",
+          "offset": 10395088,
+          "sha256": "7cb0c54b6397942ca18523bc0e403558ac9022538fea9d893512cbddda851526",
+          "shape": [
+            128,
+            384
+          ],
+          "size": 196608
+        }
+      ],
+      "revision": "49b26409ac87b5935539a5d8ffe7f397b720db47",
+      "shape": [
+        128,
+        384
+      ],
+      "w4": {
+        "max_abs": 3.7839855257327866,
+        "relative_l2": 0.11117099932250551
+      },
+      "w4_bytes": 26112,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Timestral-5M": {
+      "encoding": "F32",
+      "fp32": {
+        "max_abs": 1.0911890896636578e-05,
+        "relative_l2": 2.928545349605978e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "F32",
+          "file": "model.safetensors",
+          "key": "transformer.layers.0.mlp.w3.weight",
+          "offset": 5543864,
+          "sha256": "d04e1a825d831779c5c427559b3d0c42b68b5c38717620364a1cbac45fdb99c1",
+          "shape": [
+            128,
+            512
+          ],
+          "size": 262144
+        }
+      ],
+      "revision": "bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f",
+      "shape": [
+        128,
+        512
+      ],
+      "w4": {
+        "max_abs": 6.691374139113599,
+        "relative_l2": 0.10571705187681259
+      },
+      "w4_bytes": 34816,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Voxtral-4B-TTS-2603": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 1.8452827559301e-06,
+        "relative_l2": 2.5824166493925336e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "consolidated.safetensors",
+          "key": "audio_tokenizer.decoder_blocks.1.layers.0.attention.wq.weight",
+          "offset": 793743768,
+          "sha256": "aa0f2dbbde228be99c6204fc39d7d9390271f841faeb1e209c047cc679982489",
+          "shape": [
+            128,
+            1024
+          ],
+          "size": 262144
+        }
+      ],
+      "revision": "b81be46c3777f88621676791b512bb01dc1cb970",
+      "shape": [
+        128,
+        1024
+      ],
+      "w4": {
+        "max_abs": 0.6500382550873312,
+        "relative_l2": 0.11924902580401549
+      },
+      "w4_bytes": 69632,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Voxtral-Mini-3B-2507": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 9.412310468803753e-07,
+        "relative_l2": 1.988103758156619e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00002.safetensors",
+          "key": "audio_tower.layers.0.self_attn.q_proj.weight",
+          "offset": 51366904,
+          "sha256": "663de3e2ff216ae88906947f6e27046d66db4ae22938326dc4f5b05a632d9212",
+          "shape": [
+            128,
+            1280
+          ],
+          "size": 327680
+        }
+      ],
+      "revision": "3060fe34b35ba5d44202ce9ff3c097642914f8f3",
+      "shape": [
+        128,
+        1280
+      ],
+      "w4": {
+        "max_abs": 0.37751672577432016,
+        "relative_l2": 0.11215659801819498
+      },
+      "w4_bytes": 87040,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Voxtral-Mini-4B-Realtime-2602": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 5.35085117547851e-07,
+        "relative_l2": 2.63195291399626e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model.safetensors",
+          "key": "audio_tower.layers.0.self_attn.q_proj.weight",
+          "offset": 60725824,
+          "sha256": "868b96339c6f4dcc46de8dfb25d29141e0e3bcfa32fe21efcbe0dac819578cde",
+          "shape": [
+            128,
+            1280
+          ],
+          "size": 327680
+        }
+      ],
+      "revision": "8160ae27f7475eb76809dc4ac296817a05fc60e8",
+      "shape": [
+        128,
+        1280
+      ],
+      "w4": {
+        "max_abs": 0.1750259589386829,
+        "relative_l2": 0.09440245159843583
+      },
+      "w4_bytes": 87040,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Voxtral-Mini-4B-Realtime-Arabic": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 6.345025074239175e-07,
+        "relative_l2": 2.617263247130539e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model.safetensors",
+          "key": "audio_tower.layers.0.self_attn.q_proj.weight",
+          "offset": 60725824,
+          "sha256": "34d2727c50361b461e56f982b89f953f48be22a6c5422abfd083274b3e204ac2",
+          "shape": [
+            128,
+            1280
+          ],
+          "size": 327680
+        }
+      ],
+      "revision": "9c6bfcd47a6c5f8937270b8c56f5ceecda8942ef",
+      "shape": [
+        128,
+        1280
+      ],
+      "w4": {
+        "max_abs": 0.17855471166796288,
+        "relative_l2": 0.0880315581056822
+      },
+      "w4_bytes": 87040,
+      "weight_max_abs": 0.0
+    },
+    "mistralai/Voxtral-Small-24B-2507": {
+      "encoding": "BF16",
+      "fp32": {
+        "max_abs": 8.805627691454987e-07,
+        "relative_l2": 2.0841780414445846e-07
+      },
+      "group": 128,
+      "parts": [
+        {
+          "dtype": "BF16",
+          "file": "model-00001-of-00011.safetensors",
+          "key": "audio_tower.layers.0.self_attn.q_proj.weight",
+          "offset": 51353832,
+          "sha256": "c2544e1d236779e5da369b59fe23a75369b30a41fc2308c85971210f6eee136b",
+          "shape": [
+            128,
+            1280
+          ],
+          "size": 327680
+        }
+      ],
+      "revision": "da5b42409f279fdd92febee0511a6c32828569c1",
+      "shape": [
+        128,
+        1280
+      ],
+      "w4": {
+        "max_abs": 0.3898485802530982,
+        "relative_l2": 0.11153559655331542
+      },
+      "w4_bytes": 87040,
+      "weight_max_abs": 0.0
+    }
+  },
+  "torch": "2.16.0+cpu"
+}

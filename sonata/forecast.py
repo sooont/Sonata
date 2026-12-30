@@ -115,7 +115,7 @@ class ForecastModel:
 
     def transform(self, x, used):
         length = x.size(1)
-        first = int(used.any(0).int().argmax())
+        first = used.any(0).int().argmax()
         visible = F.pad(used.cummax(1).values, (0, length - used.size(1)), value=True)
         h = self.head
         for device, blocks in self.stages:
@@ -132,7 +132,9 @@ class ForecastModel:
                 self.config["rope_theta"]
                 ** (torch.arange(0, width, 2, device=device).float() / width)
             )
-            phase = torch.outer((ids - first).float(), F.pad(freq, (0, (h - width) // 2)))
+            phase = torch.outer(
+                (ids - first.to(device)).float(), F.pad(freq, (0, (h - width) // 2))
+            )
             table = phase.cos(), phase.sin(), None
             for attns, scale, up, down in blocks:
                 for axis, weight, proj, gate, out in attns:

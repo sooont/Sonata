@@ -183,17 +183,37 @@ def realtime_prompt(root, path):
     return list(item.tokens), mel, tokenizer, settings.num_delay_tokens
 
 
-def recognize(a, cfg):
+def output_budget(frames, per_token, prefix, requested):
+    # Offline Voxtral counts the supplied prefix toward the audio token limit.
+    if per_token < 1 or frames % per_token:
+        raise ValueError("audio must align to the downsampling clock")
+    available = frames // per_token
+    limit = min(requested, available - prefix)
+    if limit < 1:
+        raise ValueError("audio is shorter than the transcription prefix")
+    return available, limit
+
+
+def finish_reason(eos, produced, prefix, available):
+    """Distinguish an exhausted audio timeline from a short user-supplied cap."""
+    if eos:
+        return "eos"
+    return "audio_end" if prefix + produced == available else "length"
+
+
+@torch.inference_mode()
+def recognize(a, cfg, *, include_ids=False):
     if a.language:
         raise ValueError("Voxtral Realtime uses automatic language detection")
     c = TextConfig(cfg)
     ids, mel, vocab, delay = realtime_prompt(a.checkpoint, a.audio)
     if delay != c.delay:
         raise ValueError("the tokenizer delay differs from the checkpoint")
-    available = mel.shape[-1] // cfg["audio_length_per_tok"]
-    steps = min(a.max_new_tokens, available - len(ids) + 1)
+    available, steps = output_budget(
+        mel.shape[-1], cfg["audio_length_per_tok"], len(ids), a.max_new_tokens
+    )
     length = len(ids) + steps - 1
-    if steps < 1 or length > c.context:
+    if length > c.context:
         raise ValueError("recording outside the supported decoder window")
     dtype, stages = choose(c, a.devices, a.dtype, a.layers, length, a.w4)
     devices = [s.device for s in stages]
@@ -216,9 +236,11 @@ def recognize(a, cfg):
     return {
         "text": vocab.raw.decode([x for x in tokens if x != vocab.eos]),
         "finished": tokens[-1] == vocab.eos,
+        "finish_reason": finish_reason(tokens[-1] == vocab.eos, len(tokens), len(ids), available),
         "audio_tokens": available,
         "delay": delay,
         "output_tokens": len(tokens),
+        **({"token_ids": tokens} if include_ids else {}),
         "dtype": str(dtype),
         "stages": [asdict(s) for s in stages],
     }

@@ -12,12 +12,15 @@ from transformers.models.voxtral_realtime.modeling_voxtral_realtime import (
     VoxtralRealtimeForConditionalGeneration,
 )
 
-from sonata.realtime import AudioClock, CausalSpeech
+from sonata.realtime import AudioClock, CausalSpeech, finish_reason, output_budget
 from sonata.text import TextModel
 
 
 @torch.inference_mode()
 def check():
+    assert finish_reason(False, 46, 39, 85) == "audio_end"
+    assert finish_reason(True, 46, 39, 85) == "eos"
+    assert finish_reason(False, 45, 39, 85) == "length"
     torch.manual_seed(115)
     torch.set_num_threads(2)
     rope = {"rope_type": "default", "rope_theta": 1e6}
@@ -59,6 +62,29 @@ def check():
             input_ids=ids, input_features=x, num_delay_tokens=6, use_cache=False
         ).logits[0]
         expected = oracle.get_audio_features(input_features=x, use_cache=False).pooler_output[0]
+        prefix = ids[:, : max(1, n // 3)]
+        for limit in [1, 64]:
+            available, budget = output_budget(
+                x.shape[-1], config.audio_length_per_tok, prefix.shape[1], limit
+            )
+            assert available == n
+            greedy = oracle.generate(
+                input_ids=prefix,
+                input_features=x,
+                attention_mask=torch.ones_like(prefix),
+                max_new_tokens=limit,
+                num_delay_tokens=6,
+                do_sample=False,
+                pad_token_id=0,
+                eos_token_id=None,
+                use_cache=True,
+            )
+            generated = model.generate(
+                prefix[0].tolist(), max_new_tokens=budget, images=[AudioClock(enc.encode(x))]
+            )
+            want = greedy[0, prefix.size(1) :].tolist()
+            assert len(want) == budget and generated == want, (budget, want, generated)
+            print("budget", n, limit, budget, flush=True)
         for chunk in (1, 3, 17, 128):
             mel = enc.encode(x, chunk)
             torch.testing.assert_close(mel, expected, rtol=1e-5, atol=1e-6)

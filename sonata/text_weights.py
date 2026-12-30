@@ -260,12 +260,19 @@ class Weights:
         if cpu_experts is not None:
             expert_device, expert_dtype = (
                 torch.device("cpu"),
-                torch.float32 if cpu_experts == "packed" else getattr(torch, cpu_experts),
+                torch.float32
+                if cpu_experts in ("packed", "bf16-fma")
+                else getattr(torch, cpu_experts),
             )
             layer["host_dtype"] = expert_dtype
 
-        def expert(name, rows, cols):
-            source = self.source(base + name + ".weight", (rows, cols))
+        def place_expert(source):
+            if cpu_experts == "bf16-fma":
+                from .cpu_bf16 import CPUBF16
+
+                if source.scale is not None:
+                    raise ValueError("bf16-fma requires unquantized weights")
+                return CPUBF16(source.raw)
             if cpu_experts == "packed":
                 from .cpu_fp4 import CPUFP4
 
@@ -277,6 +284,9 @@ class Weights:
                 if pool is not None or defer_experts
                 else source.materialize(expert_device, expert_dtype)
             )
+
+        def expert(name, rows, cols):
+            return place_expert(self.source(base + name + ".weight", (rows, cols)))
 
         if pool is not None:
             layer.update(pool=pool, layer_id=i)
@@ -294,9 +304,14 @@ class Weights:
             if p + "gate_up_proj" in self.data:
                 pair = self.source(p + "gate_up_proj", (e, 2 * w, d))
                 down = self.source(p + "down_proj", (e, d, w))
-                if pool is not None or defer_experts:
+                if pool is not None or defer_experts or cpu_experts == "bf16-fma":
                     layer["experts"] = [
-                        (pair.expert(k, 0), pair.expert(k, 1), down.expert(k)) for k in range(e)
+                        (
+                            place_expert(pair.expert(k, 0)),
+                            place_expert(pair.expert(k, 1)),
+                            place_expert(down.expert(k)),
+                        )
+                        for k in range(e)
                     ]
                 else:
                     gate, up = pair.materialize(expert_device, expert_dtype).chunk(2, dim=1)

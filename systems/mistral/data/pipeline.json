@@ -1,0 +1,240 @@
+{
+  "mixtral": {
+    "capacity": 512,
+    "decoder": "mixtral",
+    "gpus": [
+      "NVIDIA GeForce RTX 4080 SUPER",
+      "NVIDIA GeForce RTX 4080 SUPER"
+    ],
+    "group_size": 128,
+    "history_sha256": "60bb976091d3f0649e180bd82b977d3a374e64546d3f08124f5c132a7d56b0db",
+    "input_sha256": "fdade9d4237fea6279766445397d51c49ba25da0bf73652642c041391e40dd54",
+    "layers": [
+      16,
+      16
+    ],
+    "prompt_lengths": [
+      32,
+      24,
+      23,
+      61
+    ],
+    "runs": [
+      {
+        "groups": 1,
+        "median": 25.644887189104313,
+        "peak_mib": [
+          12354.80517578125,
+          12166.25732421875
+        ],
+        "replay_tps_per_lane": [
+          25.677814440514737,
+          25.644887189104313,
+          25.620914002509462,
+          25.702295796510114,
+          25.586329325671475
+        ],
+        "slots": 4
+      },
+      {
+        "fixed": {
+          "changes": [],
+          "max_abs": 0.75,
+          "max_tv": 0.06028281897306442,
+          "mean_abs": 0.015826353803277016,
+          "mean_tv": 0.0027873399667441845,
+          "positions": 132
+        },
+        "groups": 2,
+        "median": 30.231017073918885,
+        "peak_mib": [
+          12354.80517578125,
+          12182.8828125
+        ],
+        "ragged": {
+          "changes": [],
+          "max_abs": 0.0,
+          "max_tv": 0.0,
+          "mean_abs": 0.0,
+          "mean_tv": 0.0,
+          "positions": 16
+        },
+        "replay_tps_per_lane": [
+          30.24484495364019,
+          30.196225969912675,
+          30.268711864397613,
+          30.231017073918885,
+          30.20566876299853
+        ],
+        "slots": 4
+      },
+      {
+        "fixed": {
+          "changes": [],
+          "max_abs": 5.75,
+          "max_tv": 0.11232050508260727,
+          "mean_abs": 0.03919603303074837,
+          "mean_tv": 0.005564934108406305,
+          "positions": 132
+        },
+        "groups": 4,
+        "median": 31.24729085090639,
+        "peak_mib": [
+          12354.80517578125,
+          12215.6455078125
+        ],
+        "ragged": {
+          "changes": [],
+          "max_abs": 0.28533935546875,
+          "max_tv": 0.026896202936768532,
+          "mean_abs": 0.0032570334151387215,
+          "mean_tv": 0.0016833394765853882,
+          "positions": 16
+        },
+        "replay_tps_per_lane": [
+          31.256487152790623,
+          31.24632740252456,
+          31.24729085090639,
+          31.26387352133869,
+          31.23411251628339
+        ],
+        "slots": 4
+      }
+    ],
+    "split": true,
+    "steps": 32,
+    "synthetic": false,
+    "torch": "2.11.0+cu130"
+  },
+  "synthetic": {
+    "capacity": 256,
+    "decoder": "mixtral",
+    "gpus": [
+      "NVIDIA GeForce RTX 4080 SUPER",
+      "NVIDIA GeForce RTX 4080 SUPER"
+    ],
+    "group_size": 128,
+    "history_sha256": "497d28fe3f66090d320eb44ba71199316cb2e849dfad787eb6827e59b5314753",
+    "input_sha256": "ca4693484e0dda5f16f77de4ae9e7dc5a3f5e16dfb848f6b9b999fdc47900bff",
+    "layers": [
+      2,
+      2
+    ],
+    "prompt_lengths": [
+      7,
+      14,
+      31,
+      25
+    ],
+    "runs": [
+      {
+        "groups": 1,
+        "median": 1948.4043018856569,
+        "peak_mib": [
+          33.3251953125,
+          33.34521484375
+        ],
+        "replay_tps_per_lane": [
+          1944.6671042263854,
+          1949.9148249608022,
+          1948.4043018856569
+        ],
+        "slots": 4
+      },
+      {
+        "fixed": {
+          "changes": [],
+          "max_abs": 0.0,
+          "max_tv": 0.0,
+          "mean_abs": 0.0,
+          "mean_tv": 0.0,
+          "positions": 100
+        },
+        "groups": 2,
+        "median": 1351.3594153105205,
+        "peak_mib": [
+          49.642578125,
+          49.669921875
+        ],
+        "ragged": {
+          "changes": [],
+          "max_abs": 0.0,
+          "max_tv": 0.0,
+          "mean_abs": 0.0,
+          "mean_tv": 0.0,
+          "positions": 16
+        },
+        "replay_tps_per_lane": [
+          1355.074839980849,
+          1351.3594153105205,
+          1351.1517956017367
+        ],
+        "slots": 4
+      },
+      {
+        "fixed": {
+          "changes": [],
+          "max_abs": 0.00390625,
+          "max_tv": 9.06271452549845e-06,
+          "mean_abs": 8.273637064348804e-08,
+          "mean_tv": 1.5388773988433968e-07,
+          "positions": 100
+        },
+        "groups": 3,
+        "median": 1059.6107011627332,
+        "peak_mib": [
+          74.0849609375,
+          74.11181640625
+        ],
+        "ragged": {
+          "changes": [],
+          "max_abs": 0.0001220703125,
+          "max_tv": 1.2863893061876297e-07,
+          "mean_abs": 7.450580596923828e-09,
+          "mean_tv": 8.039933163672686e-09,
+          "positions": 16
+        },
+        "replay_tps_per_lane": [
+          1059.6107011627332,
+          1072.0975725219257,
+          1028.2055252463035
+        ],
+        "slots": 4
+      },
+      {
+        "fixed": {
+          "changes": [],
+          "max_abs": 0.00390625,
+          "max_tv": 9.06271452549845e-06,
+          "mean_abs": 1.525960442450014e-07,
+          "mean_tv": 2.2043052183562395e-07,
+          "positions": 100
+        },
+        "groups": 4,
+        "median": 920.7216460413206,
+        "peak_mib": [
+          106.65234375,
+          106.6787109375
+        ],
+        "ragged": {
+          "changes": [],
+          "max_abs": 0.0001220703125,
+          "max_tv": 1.2863893061876297e-07,
+          "mean_abs": 1.5024852473288774e-08,
+          "mean_tv": 1.1528754839673638e-08,
+          "positions": 16
+        },
+        "replay_tps_per_lane": [
+          920.9193452374411,
+          920.7216460413206,
+          913.9098124090959
+        ],
+        "slots": 4
+      }
+    ],
+    "split": true,
+    "steps": 24,
+    "synthetic": true,
+    "torch": "2.11.0+cu130"
+  }
+}

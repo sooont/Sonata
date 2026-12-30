@@ -2,7 +2,7 @@
 
 **Sonata is an experimental inference engine for machines with more host RAM than GPU memory.** It runs text decoders from local safetensors. You can split layers across devices, compute routed experts on the CPU, stream selected experts onto a GPU or replicate a small model to serve independent chats. A separate backend coordinates GGUF servers.
 
-[中文快速上手](docs/mistral.zh.md) · [Mistral checkpoints and measurements](systems/mistral/README.md) · [Nano CUDA engine](systems/nano/README.md) · [GGUF](systems/GENERAL.md) · [Scheduling experiments](docs/scheduling.zh.md)
+[中文快速上手](docs/mistral.zh.md) · [论文与实验设计](docs/research.zh.md) · [Mistral checkpoints and measurements](systems/mistral/README.md) · [Nano CUDA engine](systems/nano/README.md) · [GGUF](systems/GENERAL.md) · [Scheduling experiments](docs/scheduling.zh.md)
 
 ## Try a text model
 
@@ -11,7 +11,9 @@ Start with a checkout and a clean Python environment. The basic installation and
 ~~~bash
 python -m pip install .
 sonata doctor
+sonata models --summary
 sonata models Ministral
+sonata models --task text --tested
 sonata fit --ram-gib 64 --gpu-gib 16 --slots 4 --tested --fits-only
 sonata fetch Ministral-3-3B-Instruct-2512-BF16 --plan-only
 ~~~
@@ -31,6 +33,10 @@ In another shell, run `sonata chat` or `sonata chat "How does batching work?"`. 
 Use `sonata models --task text --tested` to show full-weight runs and `sonata models --vision-layout` to find checkpoints with a checked image tower. The [catalog](sonata/mistral_models.json) also covers audio, embedding, forecasting and draft checkpoints. A successful layout check verifies tensor names, dimensions and data types. It cannot establish output quality or speed. [Commands and evidence by task](systems/mistral/README.md#other-tasks)
 
 In a four-client test of the [v0.9.0 wheel](https://github.com/sooont/Sonata/releases/tag/v0.9.0) on two RTX 4080 SUPER cards, the 3B and 7B models each passed all 16 short groups. Every response finished naturally and every stream reached 100 visible token/s or more including prompt time. Each card held its own W4 replica. Larger models, expert offload and longer prompts have different costs. [Timings, caps and quality checks](systems/mistral/README.md#four-client-measurements)
+
+## Check a Mistral revision
+
+Use `sonata models --summary` for a count by task. The [Mistral catalog](systems/mistral/README.md#what-has-been-tested) includes 72 pinned public configurations. Each has a file-layout check, a shape-only forward pass and a numeric check on one real matrix slice. Use `--tested` for the smaller set with full weights. Image input has its own filter, `sonata models --task vision --tested`. The [Chinese guide](docs/mistral.zh.md) explains how to read the measurements.
 
 ## Larger sparse models
 
