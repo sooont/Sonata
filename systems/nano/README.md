@@ -4,6 +4,19 @@ This is an experimental single-host **text** engine for the specific [Mistral sn
 
 The native forward pass uses no llama.cpp model context or graph. It reuses the upstream IQ2_XXS grid and sign table at build time. The fitter and numerical tests use ggml as a reference. The optional GGUF exporter uses the pinned upstream converter and chat template. The weights, tokenizer and third-party code retain their own licenses. Get the weights from [Mistral](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) and read the [model license](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md). No weight files or keys are shipped here.
 
+## Four-slot preset
+
+After following [the build steps](#reproduce-the-input-and-build), install the Nano extra from the checkout with `python -m pip install ".[nano]"`. From your private working directory, select the two devices reserved for this run.
+
+~~~bash
+CUDA_VISIBLE_DEVICES=0,1 sonata serve original archive ./libruntime.so \
+  --preset dual-ada --port 8090 --key-file "$HOME/.sonata/access.key"
+~~~
+
+Use `sonata chat --port 8090` in a second shell. The preset reads the included route counts and transfer curves. It targets two 16 GiB RTX 4080 SUPER GPUs. It uses four slots, 16,384 positions per slot, 96-token prompt windows and a 256-token thinking budget. A matched profile offloads 512 experts per partition, skips padded rows and streams prompt work. This setup is opt-in. Other topologies need a fresh placement and measurements.
+
+See [offload measurements](RESULTS.md#host-resident-experts) for the effect on memory, visible throughput and response lengths. Recompute the records offline with `python -B systems/nano/check_results.py` from the repository root.
+
 ## Current scheduler
 
 [Mixed-precision experiments](PRECISION.md) explain how to rank individual routed experts, keep selected source MXFP4 projections, and compare alternative allocations at the same resident byte count.

@@ -1,6 +1,39 @@
 # Sonata
 
-**Sonata is an experimental inference engine for sparse models.** It aims to shorten the time each request waits for other work. A routed expert can start while attention runs, and a consumer waits only for the data it needs. The native Mistral 5 Nano Preview text engine and the general GGUF service use different execution paths.
+**Sonata is an experimental inference engine for machines with more host RAM than GPU memory.** It runs text decoders from local safetensors. You can split layers across devices, compute routed experts on the CPU, stream selected experts onto a GPU or replicate a small model to serve independent chats. A separate backend coordinates GGUF servers.
+
+[中文快速上手](docs/mistral.zh.md) · [Mistral checkpoints and measurements](systems/mistral/README.md) · [Nano CUDA engine](systems/nano/README.md) · [GGUF](systems/GENERAL.md) · [Scheduling experiments](docs/scheduling.zh.md)
+
+## Try a text model
+
+Start with a checkout and a clean Python environment. The basic installation and these checks work offline once the package is installed. They do not need a GPU or model weights.
+
+~~~bash
+python -m pip install .
+sonata doctor
+sonata models Ministral
+sonata fetch Ministral-3-3B-Instruct-2512-BF16 --plan-only
+~~~
+
+For inference, install the PyTorch build for your hardware first. Then install the chat extra. Check the [model card](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-BF16) and license before downloading. This example downloads about 7.17 GiB of weights. A CPU run in FP32 needs additional host RAM.
+
+~~~bash
+python -m pip install ".[chat]"
+sonata fetch Ministral-3-3B-Instruct-2512-BF16 --output models/mini
+sonata doctor models/mini --headers
+sonata generate models/mini --chat --prompt "Explain an LRU cache in two sentences."
+sonata serve-text models/mini --slots 4 --capacity 2048
+~~~
+
+In another shell, run `sonata chat` or `sonata chat "How does batching work?"`. The service binds to loopback, creates a local key and implements a subset of the OpenAI chat API. Use the [tested two-GPU settings](systems/mistral/README.md#two-independent-replicas) for W4 CUDA serving. For heavier checkpoints try [host experts or bounded staging](systems/mistral/README.md#expert-placement).
+
+The [snapshot catalog](sonata/mistral_models.json) distinguishes **generation** on actual weights, **headers** checked without generation, **unsupported** formats and **other-task** models. Passing a shape check alone gives no assurance of accuracy or speed. Vision, speech, training and draft decoding are outside these text paths.
+
+In a short four-client test on two RTX 4080 SUPER cards, the 3B model with W4 and accelerated prefill reached at least 100 **visible** token/s on every stream in 16 of 16 groups. Only four groups also had every response finish before the output cap. The 7B model reached the speed threshold in 14 of 16 groups and passed both criteria in 13. Each card held a full copy. This test does not measure offload performance. [Timings, caps and quality checks](systems/mistral/README.md#four-client-measurements)
+
+## Larger sparse models
+
+The specialized Nano engine overlaps attention and routed work. It includes its own quantizer, kernels and a calibrated [dual Ada preset](systems/nano/README.md#four-slot-preset). Its speed figures below count reasoning differently from the dense chat tests.
 
 [Four-stream comparison](systems/nano/COMPARISON.md) · [Matched weights](systems/nano/RESULTS.md) · [Reproduce the comparison](systems/nano/README.md#matching-w4-weights-across-engines) · [中文原理与实验](systems/nano/guide.zh.md)
 

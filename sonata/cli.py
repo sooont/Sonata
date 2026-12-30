@@ -1,8 +1,9 @@
-"""Command line front end for the scheduler and its first model adapter."""
+"""Command line front end for Sonata inference and scheduling."""
 
 import argparse
 import json
 import sys
+import tempfile
 from pathlib import Path
 
 from .flow import ThreadQueue, parallel_paths
@@ -38,12 +39,95 @@ def demo():
         return {"tasks": [t.key for t in graph.order], "inputs": values, "outputs": outputs}
 
 
+def dual_ada(root, temp):
+    """Measured Nano setup on two 16 GiB Ada GPUs. Never selected automatically."""
+    data = root / "data"
+    times = json.loads((data / "cold_timings.json").read_bytes())
+    if len(times) != 2:
+        raise ValueError("expected one timing curve per device")
+    opts = [
+        "--slots",
+        "4",
+        "--capacity",
+        "16384",
+        "--resources",
+        "early",
+        "--lanes",
+        "--wide-rows",
+        "--fused",
+        "--dense-bits",
+        "4",
+        "--shortlist",
+        "128",
+        "--join-ms",
+        "3",
+        "--hot",
+        "4096",
+        "--cap",
+        "256",
+        "--reasoning-budget",
+        "256",
+        "--overlap-io",
+        "--prompt-window",
+        "96",
+        "--prefix-checkpoints",
+        "2",
+        "--remember",
+        "--merge-gaps",
+        "--offload",
+        "512",
+        "--phase-offload",
+        "--skip-pad-experts",
+        "--overlap-prompts",
+        "--stream-prompts",
+        "--skip-idle-experts",
+    ]
+    opts.extend(("--profile", str(data / "route_joint.json")))
+    for i, values in enumerate(times):
+        path = temp / f"timing{i}.json"
+        path.write_text(json.dumps(values), encoding="ascii")
+        opts.extend(("--cold-timing", str(path)))
+    return opts
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="sonata", description=__doc__)
-    p.add_argument("command", choices=("inspect", "demo", "plan", "calibrate", "bench", "serve"))
+    p.add_argument(
+        "command",
+        choices=(
+            "models",
+            "fetch",
+            "chat",
+            "doctor",
+            "generate",
+            "inspect",
+            "demo",
+            "plan",
+            "calibrate",
+            "bench",
+            "serve",
+            "serve-text",
+        ),
+    )
     args = list(sys.argv[1:] if argv is None else argv)
     command = p.parse_args(args[:1]).command
     rest = args[1:]
+    if command == "fetch":
+        from .fetch import main as fetch
+
+        return fetch(rest)
+    if command == "chat":
+        from .client import main as chat
+
+        return chat(rest)
+    if command == "serve-text":
+        from .service import main as serve_text
+
+        return serve_text(rest)
+    if command in ("doctor", "models", "generate"):
+        from .local import invoke as local_command
+
+        return local_command(command, rest)
     if command in ("inspect", "demo"):
         opt = argparse.ArgumentParser(prog=f"sonata {command}")
         if command == "inspect":
@@ -77,4 +161,28 @@ def main(argv=None):
     p = parser()
     p.prog = f"sonata {command}"
     p.set_defaults(resources="auto", dense_bits=4, fused=True)
-    invoke(p.parse_args(rest))
+    if command == "serve":
+        from .service import key_file
+
+        probe = argparse.ArgumentParser(add_help=False)
+        probe.add_argument(
+            "--preset",
+            choices=["dual-ada"],
+            help="Nano settings measured on two 16 GiB RTX 4080 SUPERs",
+        )
+        p.add_argument(
+            "--preset",
+            choices=["dual-ada"],
+            help="use measured four-slot settings for two 16 GiB RTX 4080 SUPERs",
+        )
+        preset = probe.parse_known_args(rest)[0].preset
+        with tempfile.TemporaryDirectory() as tmp:
+            if preset:
+                import serve
+
+                rest = dual_ada(Path(serve.__file__).parent, Path(tmp)) + rest
+            options = p.parse_args(rest)
+            key_file(options.key_file)
+            invoke(options)
+    else:
+        invoke(p.parse_args(rest))

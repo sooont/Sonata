@@ -215,6 +215,13 @@ def resolve(o, batch):
         not o.direct_cold or (o.wide_rows and (o.phase_offload or o.mapped)),
         "direct cold reads require --wide-rows with --mapped or --phase-offload",
     )
+    require(
+        not o.overlap_cold
+        or (
+            o.wide_rows and (o.phase_offload or o.mapped) and not (o.direct_cold or o.prefetch_cold)
+        ),
+        "overlap needs --wide-rows and staged cold experts without other fetch strategies",
+    )
     topology = discover(o.devices)
     owners = list(topology.ordinals)
     require(owners, "Nano needs a visible CUDA backend for trunk operations")
@@ -330,6 +337,13 @@ def resolve(o, batch):
         "phase_offload": o.phase_offload,
         "direct_cold": o.direct_cold,
         "prefetch_cold": o.prefetch_cold,
+        "overlap_cold": o.overlap_cold,
+        "skip_pad_experts": o.skip_pad_experts,
+        "overlap_prompts": o.overlap_prompts,
+        "stream_prompts": o.stream_prompts,
+        "skip_idle_experts": o.skip_idle_experts,
+        "group_prefill": getattr(o, "group_prefill", False),
+        "prompt_window": getattr(o, "prompt_window", 0),
         "share_experts": o.share_experts,
         "rates_Bps": rates,
         "relay_ns": [[*k, v] for k, v in paths.items()],
@@ -374,17 +388,49 @@ def resolve(o, batch):
         o.core_plan["mx_ranking"] = o.mx_ranking
         o.core_plan["mx_profile_mass"] = coverage
         o.core_plan["mx_additional_bytes"] = len(o.mx_ids) * dims.resident_extra
+    o.transfer_modes = None
+    if o.cold_timing:
+        require(
+            spill
+            and batch == 4
+            and o.profile
+            and len(o.cold_timing) == len(o.devices)
+            and not (o.mx_hot or o.direct_cold or o.overlap_cold or o.prefetch_cold)
+            and (o.phase_offload or o.mapped)
+            and o.wide_rows
+            and o.fused
+            and o.dense_bits == 4
+            and not getattr(o, "sweep", None),
+            "timed placement needs four rows, W4, --phase-offload or --mapped, --wide-rows, a co-routing profile and one timing file per device",
+        )
     if not spill:
         return {}, o.core_lanes
     if o.profile:
         profile = json.loads(o.profile.read_text(encoding="utf-8"))
         if hasattr(o, "kind"):
-            require(profile["kind"] != o.kind, "use a held-out routing profile")
+            require(
+                o.kind not in (profile["kind"], profile.get("observed_on")),
+                "use a held-out routing profile",
+            )
         visits = profile["counts"]
     else:
         # Equal counts provide a deterministic capacity-only fallback.
         visits = {str(i): [1] * 512 for i, _, m in specs if m.endswith("E")}
     targets = [o.assignment[i][0] for i in o.devices]
+    if o.cold_timing:
+        from cold_fit import fit
+
+        times = [json.loads(p.read_text(encoding="ascii")) for p in o.cold_timing]
+        plans = []
+        for target, stage in zip(targets, stages, strict=True):
+            layers = [k for k, _, m in specs if m.endswith("E") and stage.start <= k < stage.stop]
+            ordinal = o.devices.index(target)
+            plans.append((layers, ordinal, o.cold_counts[ordinal]))
+        placement, o.transfer_modes = fit(profile, plans, times)
+        o.core_plan["cold_selection"] = "measured_histograms"
+        o.core_plan["transfer_modes"] = o.transfer_modes
+        o.core_plan["miss_workload"] = profile.get("observed_on", profile["kind"])
+        return placement, o.core_lanes
     placement = plan_profile(
         o.snapshot,
         visits,
@@ -402,13 +448,37 @@ def resolve(o, batch):
 
 def prepare(o, batch):
     o.mx_ids = None
+    o.transfer_modes = None
+    require(
+        not o.skip_idle_experts
+        or (
+            3 <= batch <= 4
+            and (getattr(o, "merge_gaps", False) or getattr(o, "check_prefill", False))
+            and not getattr(o, "collect", None)
+        ),
+        "skip idle experts only for three or four slots with --merge-gaps or --check-prefill",
+    )
+    require(
+        not o.stream_prompts or o.overlap_prompts,
+        "--stream-prompts requires --overlap-prompts",
+    )
+    require(
+        not (o.skip_pad_experts or o.overlap_prompts)
+        or (
+            o.prompt_window
+            and (not hasattr(o, "check_prefill") or o.check_prefill)
+            and not getattr(o, "collect", None)
+        ),
+        "prompt optimizations need an unprofiled window in serve or --check-prefill",
+    )
+    require(not o.cold_timing or o.resources, "--cold-timing requires a resource plan")
     require(
         o.mx_hot or (o.mx_ranking == "frequency" and not o.mx_allocate),
         "provide an --mx-hot upgrade count",
     )
     if o.mx_hot and not o.resources:
         raise ValueError("mixed precision requires a resource plan")
-    if (o.direct_cold or o.prefetch_cold) and not o.resources:
+    if (o.direct_cold or o.prefetch_cold or o.overlap_cold) and not o.resources:
         raise ValueError("cold transfer options require a planned mapping")
     if o.wide_rows and not o.lanes:
         raise ValueError("use --wide-rows together with --lanes")
@@ -448,6 +518,32 @@ def prepare(o, batch):
 
 def options(p):
     p.add_argument(
+        "--skip-idle-experts",
+        action="store_true",
+        help="omit expert projections for empty slots during gap-merged decode",
+    )
+    p.add_argument(
+        "--stream-prompts",
+        action="store_true",
+        help="release the first token for a completed prompt before peers finish prefill",
+    )
+    p.add_argument(
+        "--overlap-prompts",
+        action="store_true",
+        help="pipeline independent captured prompt windows across model stages",
+    )
+    p.add_argument(
+        "--skip-pad-experts",
+        action="store_true",
+        help="skip expert projections for right padding in a captured fresh prompt",
+    )
+    p.add_argument(
+        "--cold-timing",
+        action="append",
+        type=Path,
+        help="per-device bench_cold result, repeat in device order for four-row decode",
+    )
+    p.add_argument(
         "--mx-allocate",
         action="store_true",
         help="optimize the number of promoted experts per layer at a fixed stage budget",
@@ -463,6 +559,11 @@ def options(p):
         type=int,
         default=0,
         help="resident experts per routed layer kept at source MXFP4 precision, ranked by --profile",
+    )
+    p.add_argument(
+        "--overlap-cold",
+        action="store_true",
+        help="fetch each missing expert once and run it concurrently with resident experts",
     )
     p.add_argument(
         "--prefetch-cold",

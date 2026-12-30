@@ -190,7 +190,7 @@ class StageState:
                     b[start:stop].zero_()
             self.pos[start:stop].zero_()
 
-    def forward(self, z, width, capture=False, output=True, start=0, lengths=None):
+    def forward(self, z, width, capture=False, output=True, start=0, lengths=None, idle=()):
         s = self.stage
         n, t = z.shape[:2]
         if (
@@ -217,7 +217,7 @@ class StageState:
                 for a, b in self.cache
             ]
             positions = positions[start:stop]
-        key = (start, n, width)
+        key = (start, n, width, idle)
         with torch.cuda.device(s.index):
             prior = torch.cuda.current_stream()
             s.compute.wait_stream(prior)
@@ -245,11 +245,20 @@ class StageState:
                     if key not in self.graphs:
                         buf = torch.empty_like(z, memory_format=torch.contiguous_format)
                         graph = torch.cuda.CUDAGraph()
-                        with torch.cuda.graph(graph, stream=s.compute):
-                            out = s.run(buf, states, positions, width, True)
-                            positions.add_(1)
-                        self.graphs[key] = (buf, out, graph)
-                    buf, y, g = self.graphs[key]
+                        from prompt_graph import project_valid_rows
+
+                        # Use one immutable mask per captured gap pattern. A
+                        # dummy row may advance its cache, never its experts.
+                        with project_valid_rows(s, n, bool(idle)) as masks:
+                            for device, (_, mask) in masks.items():
+                                for hole in idle:
+                                    mask[hole].fill_(True)
+                                s.compute.wait_stream(torch.cuda.current_stream(device))
+                            with torch.cuda.graph(graph, stream=s.compute):
+                                out = s.run(buf, states, positions, width, True)
+                                positions.add_(1)
+                        self.graphs[key] = (buf, out, graph, masks)
+                    buf, y, g, _ = self.graphs[key]
                     buf.copy_(z)
                     g.replay()
             prior.wait_stream(s.compute)
@@ -288,6 +297,8 @@ class Model:
         share_experts=0,
         direct_cold=False,
         prefetch_cold=False,
+        overlap_cold=False,
+        transfer_modes=None,
         mx_ids=None,
     ):
         started = time.perf_counter()
@@ -379,6 +390,20 @@ class Model:
                     target.moe.wide_rows = wide_rows
                     target.moe.direct_cold = direct_cold
                     target.moe.prefetch = prefetch_cold
+                    target.moe.overlap_cold = overlap_cold
+                    stage.expert_queue = target.moe
+                    if transfer_modes:
+                        for layer in stage.blocks:
+                            if layer.routed and layer.index in transfer_modes:
+                                layer.bank.transfer = transfer_modes[layer.index]
+                    target.moe.split_limit = max(
+                        (
+                            block.bank.cold_count
+                            for block in stage.blocks
+                            if block.routed and (overlap_cold or block.bank.transfer == "overlap")
+                        ),
+                        default=0,
+                    )
                     if lanes:
                         for layer in stage.blocks:
                             if layer.routed and (
@@ -412,6 +437,9 @@ class Model:
             for layer in s.blocks:
                 if layer.routed:
                     layer.recorder = callback
+
+    def offload_stats(self):
+        return [stage.expert_queue.offload_stats() for stage in self.stages]
 
     def context(self, b, capacity, hot=None, remember=False):
         return Context(self, b, capacity, hot, remember)
@@ -458,7 +486,7 @@ class Context:
             s.reset(i, j)
         self.lengths[i:j] = [0] * (j - i)
 
-    def run(self, ids, capture=False, width=None, output=True, start=0, lengths=None):
+    def run(self, ids, capture=False, width=None, output=True, start=0, lengths=None, idle=()):
         """Optionally batch right-padded, fresh prompts in an initial window.
 
         The padded suffix is always in the causal future. The initial window
@@ -477,6 +505,18 @@ class Context:
         ):
             raise ValueError("invalid CPU token matrix")
         stop = start + ids.shape[0]
+        if type(idle) is not tuple or (
+            idle
+            and (
+                not capture
+                or not output
+                or ids.shape[1] != 1
+                or len(ids) > 4
+                or any(type(i) is not int or not 0 < i < len(ids) - 1 for i in idle)
+                or tuple(sorted(set(idle))) != idle
+            )
+        ):
+            raise ValueError("only distinct interior holes in a four-row decode may be idle")
         if lengths is not None:
             if (
                 capture
@@ -504,7 +544,7 @@ class Context:
         z = z.unsqueeze(2).expand(-1, -1, 3, -1).contiguous()
         for part in self.parts:
             z = z.to(part.stage.dev.device)
-            z = part.forward(z, width, capture, output, start, lengths)
+            z = part.forward(z, width, capture, output, start, lengths, idle)
             if capture and self.after_submit and part is self.parts[0]:
                 self.after_submit()
         self.lengths[start:stop] = ends

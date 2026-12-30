@@ -7,6 +7,33 @@ import torch
 from source import require
 
 
+def check_idle(ctx):
+    """Replay each interior gap. Compare every logit that could reach a client."""
+    width = min(512, ctx.capacity)
+    cases = 0
+    for count in range(3, ctx.b + 1):
+        for start in range(ctx.b + 1 - count):
+            for bits in range(1, 1 << (count - 2)):
+                holes = tuple(j + 1 for j in range(count - 2) if bits & (1 << j))
+                live = [i for i in range(count) if i not in holes]
+
+                def run(mask, count=count, start=start, live=live):
+                    ctx.reset()
+                    output = []
+                    for step in range(3):
+                        ids = (torch.arange(count) + step + 1).view(-1, 1)
+                        y = ctx.run(ids, start=start, width=width, capture=True, idle=mask)
+                        output.append(y[live].clone())
+                    return torch.stack(output)
+
+                ref = run(())
+                masked = run(holes)
+                require(torch.equal(ref, masked), "inactive decode row influenced a live request")
+                cases += 1
+    ctx.reset()
+    return cases
+
+
 def verify(model, prompts, o, depth=8):
     lengths = list(map(len, prompts))
     n, t = len(lengths), max(lengths)
@@ -21,18 +48,19 @@ def verify(model, prompts, o, depth=8):
     require(t + depth <= o.capacity, "insufficient capacity")
     with model.context(n, o.capacity, o.hot, o.remember) as ctx:
         piped = getattr(o, "prompt_pipeline", False)
+        overlap = getattr(o, "overlap_prompts", False)
         window = getattr(o, "prompt_window", 0)
         if window:
             from prompt_graph import PromptGraph
 
             require(not piped and t <= window, "incompatible prompt policy")
-            fixed = PromptGraph(ctx, window)
+            fixed = PromptGraph(ctx, window, getattr(o, "skip_pad_experts", False), overlap)
         if piped:
             from prompt_pipe import PromptPipeline
 
             pipeline = PromptPipeline(ctx, t)
 
-        def take(fill, forced):
+        def take(fill, forced, program=None):
             ctx.reset()
             for i in model.devices:
                 torch.cuda.synchronize(i)
@@ -42,7 +70,19 @@ def verify(model, prompts, o, depth=8):
                     [ctx.prefill(torch.tensor([p]), start=i).clone() for i, p in enumerate(prompts)]
                 )
             elif window:
-                logits = torch.cat([fixed.run(i, p, fill) for i, p in enumerate(prompts)])
+                program = fixed if program is None else program
+                if getattr(o, "stream_prompts", False) and program.overlap:
+                    released = {}
+
+                    def ready(slot, scores):
+                        require(slot not in released, "duplicate first-token event")
+                        released[slot] = scores.clone()
+
+                    original = program.run_many(enumerate(prompts), fill, on_ready=ready)
+                    logits = torch.cat([released[i] for i in range(n)])
+                    require(torch.equal(original, logits), "output read before ready")
+                else:
+                    logits = program.run_many(enumerate(prompts), fill)
             elif piped:
                 rows = pipeline.run([(i, p, True) for i, p in enumerate(prompts)])
                 logits = torch.cat([rows[i] for i in range(n)])
@@ -74,6 +114,18 @@ def verify(model, prompts, o, depth=8):
         actual, pred, _ = take(0, ids)
         check, _, _ = take(model.vocab - 1, ids)
         require(torch.equal(actual, check), "repeat or padded token affected an output")
+        masked = window and getattr(o, "skip_pad_experts", False)
+        if overlap:
+            fixed.overlap = False
+            serial, _, _ = take(0, ids)
+            fixed.overlap = True
+            require(torch.equal(actual, serial), "pipelining window graphs changed logits")
+        if masked:
+            ctx.reset()
+            baseline = PromptGraph(ctx, window)
+            complete, _, _ = take(0, ids, baseline)
+            require(torch.equal(actual, complete), "skipping padded experts changed logits")
+            del baseline
         if piped:
             require(torch.equal(actual, ref), "overlapping prompts changed valid logits")
         rel = (actual - ref).norm(dim=-1) / ref.norm(dim=-1).clamp_min(1e-9)
@@ -96,12 +148,17 @@ def verify(model, prompts, o, depth=8):
                         "device_span_ms": begin.elapsed_time(end),
                     }
                 )
+        idle = check_idle(ctx) if getattr(o, "skip_idle_experts", False) else 0
         return {
+            **({"idle_patterns_equal": idle} if idle else {}),
             "prompt_spans": spans,
             "lengths": lengths,
             "continuation": depth,
             "mode": "window" if window else "pipeline" if piped else "coalesce",
             "window": window,
+            **({"masked_logits_equal": True} if masked else {}),
+            **({"overlap_logits_equal": True} if overlap else {}),
+            **({"release_equal": True} if getattr(o, "stream_prompts", False) else {}),
             "all_pad_logits_equal": None if piped else True,
             "full_logits_equal": torch.equal(actual, ref),
             "greedy_equal": int((pred == ids).sum()),

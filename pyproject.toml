@@ -1,15 +1,26 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "sonata-inference"
-version = "0.9.0.dev0"
+version = "0.9.0"
 description = "Asynchronous coordination for inference across heterogeneous execution cores"
 requires-python = ">=3.10"
 readme = "README.md"
-license = {file = "LICENSE"}
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = []
+
+[project.optional-dependencies]
+text = ["torch>=2.5", "safetensors>=0.5", "tokenizers>=0.21"]
+chat = ["torch>=2.5", "safetensors>=0.5", "tokenizers>=0.22", "transformers>=5.7,<6", "mistral-common>=1.11,<2", "huggingface-hub>=1.0"]
+nano = ["torch>=2.5", "numpy>=1.26", "mistral-common==1.13.1", "huggingface-hub>=0.34"]
+
+[project.urls]
+Repository = "https://github.com/sooont/Sonata"
+Documentation = "https://github.com/sooont/Sonata/tree/main/systems/mistral"
+Issues = "https://github.com/sooont/Sonata/issues"
 
 [project.scripts]
 sonata = "sonata.cli:main"
@@ -19,7 +30,8 @@ packages = ["sonata", "sonata.nano"]
 package-dir = {"sonata.nano" = "systems/nano"}
 
 [tool.setuptools.package-data]
-"sonata.nano" = ["*.cpp", "*.cu", "*.hpp", "*.sh", "source.json", "data/prompts.json"]
+"sonata" = ["mistral_models.json"]
+"sonata.nano" = ["*.cpp", "*.cu", "*.hpp", "*.sh", "source.json", "data/prompts.json", "data/route_prompts.json", "data/route_profile.json", "data/route_joint.json", "data/transfer_prompts.json", "data/cold_timings.json"]
 
 [tool.ruff]
 line-length = 100

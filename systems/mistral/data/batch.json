@@ -1,0 +1,126 @@
+{
+  "mistralai/Ministral-3-3B-Instruct-2512-BF16": {
+    "revision": "ef287ce8b4b5f858eaf679e9d6402265beb8624f",
+    "runs": [
+      {
+        "batch": {
+          "changes": [
+            {
+              "actual": 2000,
+              "lane": 0,
+              "margin": 0.0,
+              "reference": 1096,
+              "step": 30,
+              "tv": 0.016842810437083244
+            },
+            {
+              "actual": 3953,
+              "lane": 0,
+              "margin": 0.0625,
+              "reference": 21388,
+              "step": 42,
+              "tv": 0.019071530550718307
+            }
+          ],
+          "masked_storage_equal": true,
+          "max_abs": 0.32421875,
+          "max_tv": 0.03153923153877258,
+          "mean_abs": 0.01782696507871151,
+          "mean_tv": 0.0069673191756010056,
+          "positions": 192
+        },
+        "batch_vs_graph": {
+          "changes": [
+            {
+              "actual": 38771,
+              "lane": 2,
+              "margin": 0.0,
+              "reference": 38093,
+              "step": 35,
+              "tv": 0.025450998917222023
+            },
+            {
+              "actual": 21388,
+              "lane": 0,
+              "margin": 0.0,
+              "reference": 3953,
+              "step": 42,
+              "tv": 0.013281040824949741
+            }
+          ],
+          "max_abs": 0.40625,
+          "max_tv": 0.05781833827495575,
+          "mean_abs": 0.013303160667419434,
+          "mean_tv": 0.00526094064116478,
+          "positions": 192
+        },
+        "devices": "cuda:0",
+        "dtype": "bfloat16",
+        "graph": {
+          "changes": [
+            {
+              "actual": 2000,
+              "lane": 0,
+              "margin": 0.0,
+              "reference": 1096,
+              "step": 30,
+              "tv": 0.01583108678460121
+            },
+            {
+              "actual": 38771,
+              "lane": 2,
+              "margin": 0.0,
+              "reference": 38093,
+              "step": 35,
+              "tv": 0.025602305307984352
+            }
+          ],
+          "masked_storage_equal": true,
+          "max_abs": 0.37646484375,
+          "max_tv": 0.06313486397266388,
+          "mean_abs": 0.017635757103562355,
+          "mean_tv": 0.006876984611153603,
+          "positions": 192
+        },
+        "input_sha256": "6169aae6a826891b5ba12ce7a8c8958266146e8e40608b4894cc4e76023a3bc4",
+        "tokens": 48,
+        "torch": "2.11.0+cu130",
+        "vocab": 131072
+      },
+      {
+        "batch": {
+          "changes": [],
+          "masked_storage_equal": true,
+          "max_abs": 0.00014972686767578125,
+          "max_tv": 3.7998079278622754e-06,
+          "mean_abs": 2.1921794086665614e-06,
+          "mean_tv": 7.726533226559695e-07,
+          "positions": 192
+        },
+        "batch_vs_graph": {
+          "changes": [],
+          "max_abs": 3.9577484130859375e-05,
+          "max_tv": 3.04917239191127e-06,
+          "mean_abs": 1.6681824490660802e-06,
+          "mean_tv": 5.400804070632148e-07,
+          "positions": 192
+        },
+        "devices": "cuda:0,cuda:1",
+        "dtype": "float32",
+        "graph": {
+          "changes": [],
+          "masked_storage_equal": true,
+          "max_abs": 0.00011169910430908203,
+          "max_tv": 4.275522314856062e-06,
+          "mean_abs": 2.147513214367791e-06,
+          "mean_tv": 8.086028060461103e-07,
+          "positions": 192
+        },
+        "input_sha256": "6169aae6a826891b5ba12ce7a8c8958266146e8e40608b4894cc4e76023a3bc4",
+        "tokens": 48,
+        "torch": "2.11.0+cu130",
+        "vocab": 131072
+      }
+    ]
+  }
+}

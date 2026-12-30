@@ -244,6 +244,228 @@ def precision(calibration, held):
     return results
 
 
+def cold(cases):
+    """Recreate the host placement from counts, co-routing histograms and timings."""
+    from cold_fit import fit
+
+    profiles = [
+        read(name)
+        for name in ("cohorts.json", "cohorts_calibration.json", "cohorts_evaluation.json")
+    ]
+    timing = read("cold_timings.json")
+    profile = profiles[0]
+    require(
+        all(p["counts"] == profile["counts"] and p["kind"] == profile["kind"] for p in profiles)
+        and [p.get("observed_on", p["kind"]) for p in profiles] == ["fresh", "stagger", "chat"]
+        and profile["counts"] == read("precision.json")["counts"]
+        and len(timing) == 2,
+        "different calibration input",
+    )
+    keys = sorted(map(int, profile["counts"]))
+    for profile in profiles:
+        for k in keys:
+            for width, bins in profile["histogram"][str(k)].items():
+                require(
+                    all(0 <= u <= m <= min(4 * u, 40) for m, u, _ in bins)
+                    and sum(n for _, _, n in bins) == profile["samples"]
+                    and 0 <= int(width) < 512,
+                    "invalid joint miss histogram",
+                )
+    profile = read("route_profile.json")
+    pilot = read("route_pilot.json")
+    texts = read("route_prompts.json")
+    daily = read("prompts.json")["daily"]
+    transfer = read("transfer_prompts.json")["daily"]
+    corpus = [*texts["rank"], *texts["validate"], *daily, *transfer]
+    require(
+        [len(x) for x in (texts["rank"], texts["validate"], daily)] == [48, 16, 32]
+        and len({t.strip() for t in corpus}) == len(corpus) == 128
+        and profile["kind"] == "route_rank"
+        and profile["observed_on"] == "route_validation"
+        and pilot["kind"] == "daily",
+        "route calibration and test prompts must be disjoint",
+    )
+    for label in ("rank", "validate"):
+        split = profile["splits"][label]
+        data = json.dumps(texts[label], ensure_ascii=False).encode()
+        require(
+            hashlib.sha256(data).hexdigest() == split["prompts_sha256"]
+            and len(split["steps"]) * 4 == len(texts[label])
+            and all(type(x) is int and 0 < x <= 512 for x in split["steps"]),
+            "calibration prompts or step counts changed",
+        )
+    total = sum(profile["splits"]["rank"]["steps"])
+    require(
+        all(sum(a) == 40 * total for a in profile["counts"].values())
+        and profile["samples"] == sum(profile["splits"]["validate"]["steps"]),
+        "wrong route sample counts",
+    )
+    joint = read("route_joint.json")
+    require(
+        joint["kind"] == "route_joint_rank"
+        and joint["observed_on"] == "route_joint_validation"
+        and joint["samples"] == profile["samples"],
+        "joint route profile mismatch",
+    )
+    for label in ("rank", "validate"):
+        split = joint["splits"][label]
+        baseline = profile["splits"][label]
+        counts = joint["prefill"][label]
+        require(
+            all(split[k] == v for k, v in baseline.items())
+            and set(counts) == set(profile["counts"])
+            and split["prefill_tokens"] > 0
+            and all(
+                len(row) == 512
+                and all(type(v) is int and v >= 0 for v in row)
+                and sum(row) == split["prefill_tokens"] * 10
+                for row in counts.values()
+            ),
+            "incorrect prefill visit counts",
+        )
+    for k, row in profile["counts"].items():
+        require(
+            joint["counts"][k]
+            == [a + b for a, b in zip(row, joint["prefill"]["rank"][k], strict=True)],
+            "joint ranking may use only rank prompts",
+        )
+    sources = {
+        "fresh": profiles[0],
+        "stagger": profiles[1],
+        "route_validation": profile,
+        "route_joint_validation": joint,
+    }
+
+    def placement(source, counts):
+        groups = [
+            ([k for k in keys if k // 20 == stage], 1 - stage, counts[1 - stage])
+            for stage in range(2)
+        ]
+        return fit(source, groups, timing)
+
+    for name, item in cases.items():
+        if not item.get("transfer_modes"):
+            continue
+        require(
+            item["batch"] == 4
+            and item["phase_offload"] != item["mapped"]
+            and item["kind"] == "chat"
+            and item["stages"] == [20, 20]
+            and item["core_assignment"] == [[1, "early"], [0, "early"]],
+            "unexpected calibration target",
+        )
+        workload = item.get("miss_workload", "fresh")
+        require(workload in sources, "invalid split")
+        indices, modes = placement(sources[workload], item["cold_counts"])
+        require(
+            {str(k): 512 - len(v) for k, v in indices.items()} == item["cold_by_block"]
+            and {str(k): v for k, v in modes.items()} == item["transfer_modes"],
+            f"incorrect placement in {name}",
+        )
+        if name in ("c69gpu", "c69phase") or item.get("skip_pad_experts"):
+            ref = cases["basehot64"]["trials"][0]
+            require(
+                all(
+                    row["generated_sha256"] == ref["generated_sha256"]
+                    and row["steps"] == ref["steps"]
+                    and row["prompts"] == ref["prompts"]
+                    for row in item["trials"]
+                ),
+                "a fixed-work trial changed",
+            )
+        if item.get("skip_pad_experts"):
+            check = item["prefill_check"]
+            require(
+                check["masked_logits_equal"]
+                and check["all_pad_logits_equal"]
+                and (not item.get("overlap_prompts") or check["overlap_logits_equal"]),
+                "prompt graph changed logits",
+            )
+        if item.get("skip_idle_experts"):
+            require(item["prefill_check"]["idle_patterns_equal"] == 5, "missing idle replay")
+        if item.get("stream_prompts"):
+            require(item["prefill_check"]["release_equal"], "missing prompt release check")
+        print("Timed placement", name, sum(item["cold_counts"]), len(modes), "banks")
+
+    sources["daily"] = pilot  # Four test prompts were used in this exploratory fit.
+    records = read("offload_daily.json")
+    fitted = {}
+    digests = [
+        hashlib.sha256(json.dumps(texts, ensure_ascii=False).encode()).hexdigest()
+        for texts in (daily, transfer)
+    ]
+    for name, record in records.items():
+        http(record)
+        holdout = name.startswith("holdout")
+        control = records["holdout_resident" if holdout else "resident"]
+        daily_report(record, control["trials"], digests[int(holdout)])
+        conf = record["configuration"]
+        budget, key = conf["each"], conf["miss_workload"]
+        if budget:
+            if (key, budget) not in fitted:
+                _, modes = placement(sources[key], [budget, budget])
+                fitted[key, budget] = {str(k): v for k, v in modes.items()}
+            require(conf["transfer_modes"] == fitted[key, budget], "incorrect transfer policy")
+        else:
+            require(not conf["transfer_modes"] and not key, "expected resident placement")
+    print("Offload reports", len(records), "with", len(records) * 32, "requests")
+
+
+def daily_report(record, original, digest):
+    from offload_report import summary as offload_summary
+
+    conf = record["configuration"]
+    phase = conf["strategy"] == "phase"
+    require(
+        record["set"] == "daily"
+        and record["prompts_sha256"] == digest
+        and len(record["trials"]) == 8
+        and record["limit"] == 2048
+        and not record["fixed"]
+        and not record["pinned"]
+        and not record["delays"]
+        and (conf["strategy"] == "resident") == (conf["each"] == 0)
+        and conf["strategy"] in ("resident", "phase", "mapped")
+        and len(conf["live_mib"]) == 2
+        and min(conf["live_mib"]) > 0
+        and conf["host_threads"] == ([18, 18] if phase else [])
+        and 8 <= conf["window"] <= 256
+        and not conf["reuse_cold"]
+        and (not conf["stream_prompts"] or conf["overlap_prompts"])
+        and record["summary"] == offload_summary(record),
+        "inconsistent daily benchmark",
+    )
+    if conf["counters"]:
+        require(
+            phase
+            and len(conf["counters"]) == 2
+            and all(
+                c["calls"] > 0 and c["cold"] >= 0 and c["bind_errors"] == 0
+                for c in conf["counters"]
+            ),
+            "invalid CPU expert counters",
+        )
+    for i, row in enumerate(record["trials"]):
+        require(
+            row["prompt"] == original[i]["prompt"]
+            and row["peak"] == 4
+            and row["seeds"] == list(range(770 + 4 * i, 774 + 4 * i))
+            and row["cache_n"] == [0] * 4
+            and row["effective_budget"] == [256] * 4
+            and row["finish"] == ["stop"] * 4
+            and row["after_all_bodies_s"] > 0,
+            "not the same concurrent, cold-prefix workload",
+        )
+        require(len(row["elapsed_s"]) == 4, "incomplete durations")
+        for j, seconds in enumerate(row["elapsed_s"]):
+            require(
+                0 < row["ttft_s"][j] <= row["first_content_s"][j] < seconds
+                and abs(row["completion"][j] / seconds - row["e2e_tps"][j]) < 5.1e-6
+                and 0 < row["p95_gap_ms"][j] <= row["maximum_gap_ms"][j],
+                "inconsistent duration or token rate",
+            )
+
+
 def main():
     prompts = read("prompts.json")
     cases = read("runs.json")
@@ -287,6 +509,7 @@ def main():
             and math.isclose(hits / seen, run["mx_profile_mass"]),
             f"wrong byte count or coverage in {name}",
         )
+    cold(cases)
     seen = set()
     requests = 0
     for filename in ("portable.json", "portable_io.json"):

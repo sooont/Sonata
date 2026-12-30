@@ -256,6 +256,20 @@ def native(d):
         **({"mx_widths": plan["mx_widths"]} if plan.get("mx_widths") else {}),
         **({"direct_cold": True} if plan.get("direct_cold") else {}),
         **({"prefetch_cold": True} if plan.get("prefetch_cold") else {}),
+        **({"overlap_cold": True} if plan.get("overlap_cold") else {}),
+        **({"transfer_modes": plan["transfer_modes"]} if plan.get("transfer_modes") else {}),
+        **({"miss_workload": plan["miss_workload"]} if plan.get("miss_workload") else {}),
+        **{
+            k: True
+            for k in (
+                "skip_pad_experts",
+                "overlap_prompts",
+                "stream_prompts",
+                "skip_idle_experts",
+                "reuse_cold",
+            )
+            if plan.get(k)
+        },
         **(
             {k: plan[k] for k in ("mx_hot", "mx_profile_mass", "mx_additional_bytes")}
             if plan.get("mx_hot")

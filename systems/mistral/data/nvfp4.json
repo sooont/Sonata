@@ -1,0 +1,95 @@
+{
+  "runs": [
+    {
+      "dtype": "torch.bfloat16",
+      "expert": 0,
+      "id": "mistralai/Mistral-Small-4-119B-2603-NVFP4",
+      "input_sha256": "cf42b7130dd9f0e9e62dbe46c94ab63f71cbea7217e97ec515d42b6886bc4607",
+      "layer": 0,
+      "max_abs": 0.0,
+      "mismatches": 0,
+      "projection": "w1",
+      "shape": [
+        8,
+        4096
+      ],
+      "values": 32768
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "expert": 0,
+      "id": "mistralai/Mistral-Small-4-119B-2603-NVFP4",
+      "input_sha256": "233763a4abfe9a8adf1301a0cb5dd6646cf1cbe7db69a395296c7856933c6594",
+      "layer": 0,
+      "max_abs": 0.0,
+      "mismatches": 0,
+      "projection": "w2",
+      "shape": [
+        8,
+        2048
+      ],
+      "values": 16384
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "expert": 0,
+      "id": "mistralai/Mistral-Small-4-119B-2603-NVFP4",
+      "input_sha256": "cec8099314f8cb60a0e3bd0d413152575fb47baf4f7dcfa6b66cea83cf7b78bd",
+      "layer": 0,
+      "max_abs": 0.0,
+      "mismatches": 0,
+      "projection": "w3",
+      "shape": [
+        8,
+        4096
+      ],
+      "values": 32768
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "expert": 0,
+      "id": "mistralai/Mistral-Large-3-675B-Instruct-2512-NVFP4",
+      "input_sha256": "48bf50ea9527f4d5a0510d47c94d40d2b4e45e5a1b67162ef9056265f4898a6d",
+      "layer": 10,
+      "max_abs": 0.0,
+      "mismatches": 0,
+      "projection": "w1",
+      "shape": [
+        8,
+        7168
+      ],
+      "values": 57344
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "expert": 0,
+      "id": "mistralai/Mistral-Large-3-675B-Instruct-2512-NVFP4",
+      "input_sha256": "97a37cedfd67d72c3eefb1a2bdb3d7179e0cf0341632580bdb32a034a306a1ec",
+      "layer": 10,
+      "max_abs": 0.0,
+      "mismatches": 0,
+      "projection": "w2",
+      "shape": [
+        8,
+        4096
+      ],
+      "values": 32768
+    },
+    {
+      "dtype": "torch.bfloat16",
+      "expert": 0,
+      "id": "mistralai/Mistral-Large-3-675B-Instruct-2512-NVFP4",
+      "input_sha256": "4f3011ff21db81c43d18e284b4d53f1f559ea533c60e3e3b4eb151f1ab1f0ac7",
+      "layer": 10,
+      "max_abs": 0.0,
+      "mismatches": 0,
+      "projection": "w3",
+      "shape": [
+        8,
+        7168
+      ],
+      "values": 57344
+    }
+  ],
+  "version": "0.21.0"
+}

@@ -1,4 +1,4 @@
-name: Sonata scheduler
+name: Sonata inference
 on: [push, pull_request]
 permissions:
   contents: read
@@ -19,8 +19,12 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Check placement and async execution
         run: python -B -m unittest discover -s tests -p test_sonata.py -v
+      - name: Check the model registry and placement budgets
+        run: python -B -m unittest discover -s tests -p test_mistral.py -v
       - name: Recompute published metrics
-        run: python -B systems/nano/check_results.py
+        run: |
+          python -B systems/nano/check_results.py
+          python -B systems/mistral/verify.py
       - name: Build and install the wheel
         run: python -m pip install --no-deps .
       - name: Check the installed entry point outside the checkout
@@ -28,5 +32,29 @@ jobs:
         run: |
           sonata inspect --host-only
           sonata demo
+          sonata doctor
+          sonata models mixtral
+          sonata fetch Ministral-3-3B-Instruct-2512-BF16 --plan-only
+          sonata serve-text --help
+          sonata chat --help
           sonata calibrate --help
           python -I -c "from importlib.resources import files; assert (files('sonata.nano') / 'data' / 'prompts.json').is_file()"
+  text:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Install CPU reference and Sonata
+        run: |
+          python -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install '.[text]' transformers==5.7.0
+      - name: Compare tiny decoders without downloading weights
+        env:
+          HF_HUB_OFFLINE: '1'
+          OMP_NUM_THREADS: '2'
+        run: |
+          python -B -m unittest discover -s tests -p test_mistral.py -v
+          python -B systems/mistral/check_parity.py

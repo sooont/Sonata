@@ -40,6 +40,49 @@ def problem(n, size=4096):
     return cores, stages, SHAPE, 1, rates, links
 
 
+class Transfer(unittest.TestCase):
+    def test_service_curves(self):
+        from sonata.offload import ServiceCurve
+
+        times = {(0, 0): 10, (1, 1): 14, (4, 4): 26, (4, 1): 17}
+        for reuse in (False, True):
+            curve = ServiceCurve(times, reuse=reuse)
+            self.assertEqual(curve(4, 1), 17)
+            self.assertAlmostEqual(curve(2, 2), 18)
+            self.assertAlmostEqual(curve(3, 1), 16 if reuse else 22)
+            for pair in [(5, 2), (4, 5), (2, 0), (1.0, 1), (-1, 0)]:
+                with self.assertRaises(ValueError):
+                    curve(*pair)
+        for extra in [{(0, 1): 5}, {(1, 1): float("nan")}, {(2, 1): -1}]:
+            with self.assertRaises(ValueError):
+                ServiceCurve(times | extra)
+
+    def test_bank_dispatch(self):
+        from sonata.offload import ServiceCurve, place_banks
+
+        stage = ServiceCurve({(0, 0): 10, (1, 1): 13, (4, 4): 22})
+        parallel = ServiceCurve({(0, 0): 12, (1, 1): 14, (4, 4): 25, (4, 1): 16}, reuse=True)
+        curves = {"stage": stage, "split": parallel}
+        common = {0: [[0, 0, 2]], 16: [[0, 0, 1], [1, 1, 1]]}
+        rows = [common | {32: [[4, 1, 2]]}, common | {32: [[4, 4, 2]]}]
+
+        def plan(budget):
+            return place_banks(rows, budget, 10, curves, 2, 16)
+
+        p = plan(48)
+        self.assertEqual([i.entries for i in p], [32, 16])
+        self.assertEqual([i.policy for i in p], ["split", "stage"])
+        self.assertEqual(sum(i.time for i in p), 27.5)
+        self.assertEqual([i.entries for i in plan(32)], [16, 16])
+        self.assertEqual([i.policy for i in plan(0)], ["resident", "resident"])
+        for b in [17, 80]:
+            with self.assertRaises(ValueError):
+                plan(b)
+        for bad in [[[1, 2, 2]], [[1, 1, 1]], [[0, 0, -1], [1, 1, 3]]]:
+            with self.assertRaises(ValueError):
+                place_banks([{1: bad}], 1, 10, curves, 2)
+
+
 class Placement(unittest.TestCase):
     def test_layer_budget(self):
         from sonata.precision import allocate_widths

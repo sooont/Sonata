@@ -194,6 +194,7 @@ class Block:
         self.side = side
         self.relay = relay
         self.recorder = None
+        self.prompt_masks = None
         self.trace = None
         self.flow = None
         self.routed = pattern.endswith("E")
@@ -277,6 +278,10 @@ class Block:
             coef = coef * (3.16 / coef.sum(-1, keepdim=True).clamp_min(1e-4))
             ids = top.int()
         latent = reduce(z, out=out)
+        if self.prompt_masks is not None:
+            # This branch is captured only for an initial, right-padded
+            # prompt. A negative id has no CPU or device projection.
+            ids.masked_fill_(self.prompt_masks[ids.device][1], -1)
         if self.recorder is not None:
             self.recorder(self.index, ids)
             if hasattr(self.recorder, "observe"):

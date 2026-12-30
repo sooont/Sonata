@@ -148,7 +148,13 @@ def bridge(ctx, jobs):
     ids = [[0] for _ in range(n)]
     for j in jobs:
         ids[j.index - start][0] = j.prev
-    scores = ctx.run(torch.tensor(ids, dtype=torch.long), start=start, capture=True, width=width)
+    options = {}
+    if getattr(ctx, "skip_idle_experts", False):
+        active = {j.index - start for j in jobs}
+        options["idle"] = tuple(i for i in range(n) if i not in active)
+    scores = ctx.run(
+        torch.tensor(ids, dtype=torch.long), start=start, capture=True, width=width, **options
+    )
     return torch.stack([scores[j.index - start] for j in jobs])
 
 
@@ -163,6 +169,7 @@ def tick(
     fixed=None,
     checkpoints=None,
     merge_gaps=False,
+    stream_prompts=False,
 ):
     # At most one bounded prefill chunk per request per iteration.
     # Existing decode requests are advanced before any new prompt.
@@ -197,6 +204,7 @@ def tick(
             if not together(scheduler, ctx, group, chunk):
                 pending.extend(group)
         arriving = pending
+    windows = []
     for job in arriving:
         if job.canceled.is_set():
             scheduler.finish(job)
@@ -215,6 +223,9 @@ def tick(
                 and job.checkpoint_at is None
                 and 4 < len(job.prompt) <= fixed.size
             ):
+                if fixed.overlap:
+                    windows.append(job)
+                    continue
                 logits = fixed.run(job.index, job.prompt)
                 job.prompt_cursor = len(job.prompt)
                 deliver(scheduler, [job], logits)
@@ -228,6 +239,24 @@ def tick(
             checkpoints.commit(job.index, job.prompt, end)
         if last:
             deliver(scheduler, [job], logits)
+    if windows:
+        rows = [(job.index, job.prompt) for job in windows]
+        if stream_prompts:
+            pending = {job.index: job for job in windows}
+
+            def ready(slot, logits):
+                job = pending.pop(slot)
+                job.prompt_cursor = len(job.prompt)
+                deliver(scheduler, [job], logits)
+
+            fixed.run_many(rows, on_ready=ready)
+            if pending:
+                raise RuntimeError("incomplete prompt wave")
+        else:
+            logits = fixed.run_many(rows)
+            for job in windows:
+                job.prompt_cursor = len(job.prompt)
+            deliver(scheduler, windows, logits)
 
 
 def pipeline_tick(scheduler, ctx, jobs, pipe, outbox=None):
@@ -314,6 +343,8 @@ def serve(o):
         wide_rows=o.wide_rows,
         direct_cold=o.direct_cold,
         prefetch_cold=o.prefetch_cold,
+        overlap_cold=o.overlap_cold,
+        transfer_modes=o.transfer_modes,
         mx_ids=o.mx_ids,
         assignment=o.assignment,
         selectors=o.selectors,
@@ -339,6 +370,7 @@ def serve(o):
 
     try:
         with model.context(o.slots, o.capacity, o.hot, o.remember) as ctx:
+            ctx.skip_idle_experts = o.skip_idle_experts
             outbox = Outbox() if o.overlap_io else None
             if outbox is not None:
                 ctx.after_submit = outbox.flush
@@ -354,7 +386,7 @@ def serve(o):
             if o.prompt_window:
                 from prompt_graph import PromptGraph
 
-                fixed = PromptGraph(ctx, o.prompt_window)
+                fixed = PromptGraph(ctx, o.prompt_window, o.skip_pad_experts, o.overlap_prompts)
             if o.prompt_pipeline:
                 from prompt_pipe import PromptPipeline
 
@@ -365,6 +397,7 @@ def serve(o):
                 pipe = DecodePipeline(ctx)
             for n in sorted({1, o.slots}):
                 prime(ctx, n)
+            before = model.offload_stats()
             signal.signal(signal.SIGTERM, stop)
             signal.signal(signal.SIGINT, stop)
             with listen(app, o.port, o.key_file):
@@ -382,7 +415,14 @@ def serve(o):
                             fixed,
                             checkpoints,
                             o.merge_gaps,
+                            o.stream_prompts,
                         )
+                if any(before):
+                    counters = [
+                        {k: v - prev.get(k, 0) for k, v in now.items()}
+                        for prev, now in zip(before, model.offload_stats(), strict=True)
+                    ]
+                    print("offload counters", counters, flush=True)
                 if sampler:
                     print("nucleus", sampler.rows, "full sorts", sampler.fallbacks, flush=True)
                     if sampler.filter:

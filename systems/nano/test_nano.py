@@ -91,6 +91,156 @@ def make(app, index, content="abc", limit=4, stream=False):
 
 
 class TestNano(unittest.TestCase):
+    def test_calibration_splits(self):
+        from route_calibration import DATA, corpus
+
+        daily = json.loads((DATA / "prompts.json").read_text(encoding="utf-8"))["daily"]
+        data = corpus(DATA / "route_prompts.json", daily)
+        self.assertEqual([len(data[k]) for k in ("rank", "validate")], [48, 16])
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "overlap.json"
+            for text in [daily[2], data["rank"][0], "  ", 3]:
+                data["validate"][1] = text
+                path.write_text(json.dumps(data), encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    corpus(path, daily)
+
+    def test_prompt_visits_are_separate_from_validation(self):
+        from route_calibration import DecodeRows, summarize
+
+        recorder = DecodeRows(True)
+        lengths = [7, 9, 8, 12]
+        for i in range(28):
+            for size in lengths:
+                recorder(i, torch.arange(10, dtype=torch.int32).repeat(size, 1))
+            recorder(i, torch.arange(10, 20, dtype=torch.int32).repeat(4, 1))
+        rank = recorder.take(1)
+        visits = recorder.take_prompts(lengths)
+        self.assertFalse(recorder.prompts)
+        self.assertEqual(visits["0"].sum(), sum(lengths) * 10)
+        unseen = {k: np.roll(v, 32) for k, v in visits.items()}
+        report = summarize(
+            {"rank": [rank], "validate": [rank]},
+            {"rank": list("abcd"), "validate": list("efgh")},
+            {"rank": visits, "validate": unseen},
+        )
+        self.assertEqual(report["counts"]["6"][:10], [36] * 10)
+        self.assertEqual(report["counts"]["6"][10:20], [4] * 10)
+        self.assertEqual(report["counts"]["6"][32:42], [0] * 10)
+        self.assertEqual(report["splits"]["rank"]["prefill_tokens"], 36)
+        with self.assertRaises(ValueError):
+            recorder.take_prompts(lengths)
+
+    def test_route_collection_replay(self):
+        from route_calibration import DecodeRows, summarize
+
+        log = DecodeRows()
+        rows = torch.arange(40, dtype=torch.int32).view(4, 10)
+        for i in range(28):
+            log(i, rows[:1])
+            log(i, rows)
+            log(i, rows + 10)
+        rank = log.take(2)
+        for i in range(28):
+            log(i, rows + 472)
+        validate = log.take(1)
+        self.assertEqual(rank["3"][0, 0, 0], 0)
+        self.assertEqual(validate["3"][0, 0, 0], 472)
+        sets = {"rank": [rank], "validate": [validate]}
+        texts = {"rank": list("abcd"), "validate": list("efgh")}
+        report = summarize(sets, texts)
+        self.assertEqual(report["samples"], 1)
+        self.assertEqual(report["counts"]["3"][11], 2)
+        self.assertEqual(report["counts"]["3"][500], 0)
+        self.assertEqual(report["histogram"]["3"]["16"], [[16, 16, 1]])
+        self.assertEqual(report["splits"]["rank"]["steps"], [2])
+        validate.pop("1")
+        with self.assertRaises(ValueError):
+            summarize(sets, texts)
+
+    def test_timed_placement(self):
+        from cold_fit import MODES, fit
+        from source import MANIFEST
+
+        def device(best):
+            table = []
+            for m in (0, 40):
+                times = {}
+                for policy in MODES:
+                    cost = 12 if policy == best else 30
+                    times[policy] = {"median_us": cost, "p95_us": cost, "samples_us": [cost] * 8}
+                table.append({"misses": m, "distinct": m, "equal": True, "timings": times})
+            return {"format": "sonata.cold.v1", "batch": 4, "top": 10, "repeats": 8, "cases": table}
+
+        profile = {
+            "format": "sonata.nano.misses.v1",
+            "revision": MANIFEST["revision"],
+            "samples": 10,
+            "counts": {str(k): [1] * 512 for k in [3, 38]},
+            "histogram": {
+                str(k): {str(i): [[0, 0, 10]] for i in range(0, 512, 16)} for k in (3, 38)
+            },
+        }
+        stages = [([3], 1, 32), ([38], 0, 64)]
+        times = [device("stage"), device("overlap")]
+        keep, modes = fit(profile, stages, times)
+        self.assertEqual(modes, {3: "overlap", 38: "stage"})
+        self.assertEqual(keep[3], list(range(480)))
+        self.assertEqual(keep[38], list(range(448)))
+        times[0]["cases"][0]["equal"] = False
+        with self.assertRaises(ValueError):
+            fit(profile, stages, times)
+
+    def test_cohort_summary(self):
+        from cohorts import Cohorts, distribution
+
+        counts = np.ones(512, np.int64)
+        rows = np.array([[[511, 510, *range(8)]] * 4, np.arange(40).reshape(4, 10)])
+        d = distribution(counts, rows, (0, 1, 2, 480))
+        self.assertEqual(d["0"], [[0, 0, 2]])
+        self.assertEqual(d["1"], [[0, 0, 1], [4, 1, 1]])
+        self.assertEqual(d["2"], [[0, 0, 1], [8, 2, 1]])
+        self.assertEqual(d["480"], [[8, 2, 1], [8, 8, 1]])
+        with self.assertRaises(ValueError):
+            distribution(counts, np.zeros_like(rows))
+        rep = Cohorts()
+        for _ in range(11):
+            rep(5, torch.from_numpy(rows[0]))
+        rep(5, torch.zeros(7, 10, dtype=torch.int32))
+        out = rep.finish("chat", 8, "test")
+        self.assertEqual(out["samples"], 11)
+        self.assertEqual(sum(out["counts"]["5"]), 510)
+        self.assertEqual(out["histogram"]["5"]["0"], [[0, 0, 11]])
+        second = Cohorts()
+        for _ in range(11):
+            second(5, torch.from_numpy(rows[1]))
+        with self.assertRaises(ValueError):
+            second.finish("chat", 8, "test", out)
+        checked = second.finish("fresh", 8, "test", out)
+        self.assertEqual(checked["counts"], out["counts"])
+        self.assertEqual(checked["kind"], "chat")
+        self.assertEqual(checked["observed_on"], "fresh")
+        self.assertNotEqual(out["histogram"], checked["histogram"])
+
+    def test_miss_batches(self):
+        from bench_cold import SHAPES, pattern, statistics_us
+
+        rng = np.random.default_rng(6)
+        for missing, unique in SHAPES:
+            data = pattern(rng, missing, unique)
+            self.assertEqual(data.shape, (4, 10))
+            self.assertEqual(data.dtype, np.int32)
+            self.assertTrue(np.all((data >= 0) & (data < 512)))
+            self.assertTrue(all(len(set(row)) == 10 for row in data))
+            cold = data[data >= 384]
+            self.assertEqual(len(cold), missing)
+            self.assertEqual(len(set(cold)), unique)
+        with self.assertRaises(ValueError):
+            pattern(rng, 7, 3)
+        samples = list(range(1, 21))
+        self.assertEqual(statistics_us(samples)["p95_us"], 19)
+        self.assertEqual(statistics_us(samples)["median_us"], 10.5)
+
     def test_weighted_residual(self):
         import sys
 
@@ -644,6 +794,117 @@ class TestNano(unittest.TestCase):
                 total += follow
             self.assertEqual("".join(want), obj["choices"][0]["message"]["content"])
             self.assertEqual(ctx.lengths[i], len(job.prompt) + job.limit - 1)
+
+    def test_decode_holes(self):
+        from types import SimpleNamespace
+
+        from serve import bridge
+
+        ctx = Context()
+        ctx.skip_idle_experts = True
+        calls = []
+        run = ctx.run
+
+        def record(*args, idle=(), **kwargs):
+            calls.append(idle)
+            return run(*args, **kwargs)
+
+        ctx.run = record
+        jobs = [SimpleNamespace(index=i, prev=i + 10) for i in (0, 2, 3)]
+        self.assertEqual(bridge(ctx, jobs).argmax(-1).tolist(), [90, 92, 93])
+        self.assertEqual(bridge(ctx, [jobs[0], jobs[2]]).argmax(-1).tolist(), [100, 106])
+        self.assertEqual(calls, [(1,), (1, 2)])
+        self.assertEqual(ctx.lengths, [2] * 4)
+        self.assertIsNone(bridge(ctx, jobs[1:]))
+
+    def test_prompt_mask_scope(self):
+        from types import SimpleNamespace
+
+        from prompt_graph import project_valid_rows
+
+        cpu = torch.device("cpu")
+        layer = SimpleNamespace(
+            routed=True,
+            recorder=None,
+            prompt_masks=None,
+            controls=[SimpleNamespace(device=cpu)],
+        )
+        stage = SimpleNamespace(blocks=[layer, SimpleNamespace(routed=False)])
+        with (
+            self.assertRaisesRegex(RuntimeError, "capture test"),
+            project_valid_rows(stage, 13, True) as masks,
+        ):
+            self.assertIs(layer.prompt_masks, masks)
+            rows, mask = masks[cpu]
+            torch.ge(rows, 8, out=mask)
+            self.assertEqual(mask.flatten().tolist(), [False] * 8 + [True] * 5)
+            with self.assertRaises(ValueError), project_valid_rows(stage, 13, True):
+                pass
+            raise RuntimeError("capture test")
+        self.assertIsNone(layer.prompt_masks)
+        layer.recorder = object()
+        with self.assertRaises(ValueError), project_valid_rows(stage, 13, True):
+            pass
+
+    def test_prompt_wave_checks_all_slots_before_writing(self):
+        from prompt_graph import PromptGraph
+
+        ctx = Context()
+        ctx.vocab = 128
+        ctx.lengths[1] = 6
+        graph = PromptGraph.__new__(PromptGraph)
+        graph.ctx, graph.size, graph.overlap, graph.bridges = ctx, 8, True, []
+        graph.run = lambda i, p, fill: ctx.run(torch.tensor([p]), start=i)
+        for case in [
+            [],
+            [(2, [3]), (2, [4])],
+            [(0, [1]), (1, [1])],
+            [(0, [2]), (3, [128])],
+            [(0, [2]), (4, [2])],
+            [(0, [1]), (2, [0] * 9)],
+        ]:
+            with self.assertRaises(ValueError):
+                graph.run_many(case)
+            self.assertFalse(ctx.calls)
+        scores = graph.run_many([(3, [4, 1]), (0, [3])])
+        self.assertEqual(scores.argmax(-1).tolist(), [85, 83])
+        self.assertEqual(ctx.lengths, [1, 6, 0, 2])
+
+    def test_prompt_wave_mixed_lengths(self):
+        from types import SimpleNamespace
+
+        results = []
+        for overlap, streaming in [(False, False), (True, False), (True, True)]:
+            app = Scheduler(4, 1024, Vocab(), "demo")
+            ctx = Context()
+            jobs = [make(app, i, chr(65 + i) * n, limit=7) for i, n in enumerate((6, 24, 3, 9))]
+            groups = []
+
+            def many(pairs, ctx=ctx, groups=groups, on_ready=None):
+                pairs = list(pairs)
+                groups.append([i for i, _ in pairs])
+                rows = [ctx.run(torch.tensor([p]), start=i) for i, p in pairs]
+                if on_ready:
+                    for (i, _), row in reversed(list(zip(pairs, rows, strict=True))):
+                        on_ready(i, row)
+                return torch.cat(rows)
+
+            fixed = SimpleNamespace(size=12, overlap=True, run_many=many)
+            for j in jobs:
+                self.assertTrue(app.assign(j))
+            while any(app.jobs):
+                tick(
+                    app,
+                    ctx,
+                    app.batch(),
+                    12,
+                    fixed=fixed if overlap else None,
+                    stream_prompts=streaming,
+                )
+            self.assertEqual(groups, [[0, 3]] if overlap else [])
+            results.append([next(response(j, app.alias))["choices"] for j in jobs])
+        self.assertEqual(results[0], results[1])
+        self.assertEqual(results[0], results[2])
 
     def test_prefill(self):
         for chunk in (16, 8):

@@ -217,6 +217,23 @@ def main(o):
     else:
         prompt = encode(o.snapshot, o.questions, o.kind, o.batch)
     profile = Profile() if o.collect else None
+    require(not o.order_from or o.collect_groups, "--order-from requires --collect-groups")
+    if o.collect_groups:
+        from cohorts import Cohorts
+
+        require(
+            o.collect
+            and o.eager
+            and not place
+            and not o.mx_hot
+            and o.batch == 4
+            and o.trials == 1
+            and o.steps <= 8189
+            and min(map(len, prompt)) > 4
+            and max(map(len, prompt)) <= o.cap,
+            "use one eager resident four-way run with unchunked prompts for co-selection",
+        )
+        profile = Cohorts()
     if o.collect_errors or o.score_upgrades:
         from precision_fit import ErrorProfile
 
@@ -256,6 +273,8 @@ def main(o):
         wide_rows=o.wide_rows,
         direct_cold=o.direct_cold,
         prefetch_cold=o.prefetch_cold,
+        overlap_cold=o.overlap_cold,
+        transfer_modes=o.transfer_modes,
         mx_ids=o.mx_ids,
         assignment=o.assignment,
         selectors=o.selectors,
@@ -280,7 +299,17 @@ def main(o):
         for batch, dest in zip(batches, paths, strict=True):
             data = run_group(model, prompt[:batch], o, profile)
             if profile is not None and not (o.collect_errors or o.score_upgrades):
-                write(o.collect, {"kind": o.kind, "counts": profile.result()})
+                if o.collect_groups:
+                    from source import MANIFEST
+
+                    order = (
+                        json.loads(o.order_from.read_text(encoding="ascii"))
+                        if o.order_from
+                        else None
+                    )
+                    write(o.collect, profile.finish(o.kind, o.steps, MANIFEST["revision"], order))
+                else:
+                    write(o.collect, {"kind": o.kind, "counts": profile.result()})
             record = {
                 "kind": o.kind,
                 "core_plan": o.core_plan,
@@ -472,7 +501,15 @@ def parser():
         help="skip repeated digests only for a previously checked immutable snapshot and archive",
     )
     p.add_argument("--collect", type=Path, help="write aggregate routing counts")
+    p.add_argument(
+        "--order-from", type=Path, help="evaluate a previous cold order on a different workload"
+    )
     target = p.add_mutually_exclusive_group()
+    target.add_argument(
+        "--collect-groups",
+        action="store_true",
+        help="include aggregate miss and reuse histograms for four-stream calibration",
+    )
     target.add_argument(
         "--collect-errors",
         action="store_true",

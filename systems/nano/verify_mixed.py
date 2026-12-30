@@ -6,7 +6,7 @@ from pathlib import Path
 
 import torch
 from codec import LEVELS
-from cuda_exec import Bank
+from cuda_exec import Bank, CUDAExperts
 from graph import Store
 from mixed import promote
 from native import Device
@@ -104,6 +104,14 @@ def run(o):
             expected = anchor[:n] + weights[:n, :1] * ref[:n]
             torch.testing.assert_close(take(weights), expected, rtol=1e-5, atol=1e-5)
         print("verified width", n, flush=True)
+    overlap = CUDAExperts(o.library, dev.device, max_tokens=4)
+    overlap.wide_rows = overlap.overlap_cold = True
+    for n in range(1, 5):
+        actual = overlap.project(bank, x[:n], choices[:n], weights[:n])
+        expected = cuda.project(bank, x[:n], choices[:n], weights[:n])
+        require(torch.equal(actual, expected), "mixed split differs from direct access")
+    overlap.close()
+    print("mixed split verified", flush=True)
     # Calibration asks the same kernels for the ten unreduced contributions.
     # Test those against the ordinary weighted sum in the same FMA order.
     from precision_fit import reference_bank

@@ -1,0 +1,221 @@
+"""Autoregressive text inference over local Mistral-family Hugging Face safetensors."""
+
+from concurrent.futures import FIRST_COMPLETED, wait
+from contextlib import ExitStack
+from functools import partial
+
+import torch
+from torch.nn import functional as F
+
+from .flow import Program, Task, ThreadQueue
+from .mistral import TextConfig, read_config
+from .text_ops import Cache, Positions, block, norm
+from .text_weights import Weights, checkpoint
+
+
+def partition(depth, devices, counts=None):
+    if not devices or len(devices) > depth:
+        raise ValueError("each stage needs at least one layer")
+    if counts is None:
+        q, r = divmod(depth, len(devices))
+        counts = [q + (i < r) for i in range(len(devices))]
+    if (
+        len(counts) != len(devices)
+        or any(type(x) is not int or x < 1 for x in counts)
+        or sum(counts) != depth
+    ):
+        raise ValueError(f"give one positive layer count per device totaling {depth}")
+    offset = 0
+    for device, count in zip(devices, counts, strict=True):
+        yield device, range(offset, offset + count)
+        offset += count
+
+
+class TextModel:
+    """Keep all layers and their KV on the owning stage. Only activations cross stage boundaries."""
+
+    @classmethod
+    def load(cls, path, **options):
+        config = TextConfig(read_config(path))
+        with checkpoint(path) as data:
+            return cls(config, data, **options)
+
+    @torch.inference_mode()
+    def __init__(
+        self,
+        config,
+        tensors,
+        *,
+        devices=("cpu",),
+        counts=None,
+        dtype=torch.float32,
+        w4=0,
+        expert_cache_mib=None,
+        cpu_experts=None,
+        fast_prefill=False,
+    ):
+        if dtype not in (torch.float32, torch.bfloat16, torch.float16):
+            raise ValueError("select float32, bfloat16 or float16")
+        self.config = c = config if isinstance(config, TextConfig) else TextConfig(config)
+        self.dtype = dtype
+        if isinstance(devices, str):
+            devices = (devices,)
+        self.stages = list(partition(c.layers, [torch.device(d) for d in devices], counts))
+        if fast_prefill and not w4:
+            raise ValueError("fast prefill requires --w4")
+        if c.recurrent and w4:
+            raise ValueError("Mamba 2 needs floating-point weights")
+        from .text_plan import cpu_weight_bytes, expert_slots
+
+        self.host_expert_bytes = cpu_weight_bytes(c, cpu_experts, expert_cache_mib, w4)
+
+        slots = expert_slots(c, 4 if dtype == torch.float32 else 2, expert_cache_mib, w4)
+        self.pools = []
+        self.positions = [] if c.recurrent else [Positions(c, d) for d, _ in self.stages]
+        weights = Weights(tensors, c, dtype)
+        self.embed = weights.embedding(self.stages[0][0])
+        self.layers = []
+        if w4 and (
+            w4 not in (32, 64, 128, 256)
+            or dtype != torch.bfloat16
+            or any(d.type != "cuda" for d, _ in self.stages)
+        ):
+            raise ValueError("W4 requires group 32/64/128/256, BF16 activations and CUDA stages")
+        for d, ids in self.stages:
+            if fast_prefill:
+                try:
+                    from .int4tiles import validate
+                except ImportError as exc:
+                    raise ValueError(
+                        "fast prefill needs Triton. Omit --fast-prefill or install a matching build."
+                    ) from exc
+                validate(d, w4)
+            pool = None
+            if slots and ids.stop > c.dense:
+                from .experts import ExpertCache
+
+                pool = ExpertCache(d, dtype, slots)
+                self.pools.append(pool)
+            for i in ids:
+                layer = weights.layer(i, d, pool, cpu_experts)
+                if w4:
+                    from .w4 import pack_layer
+
+                    layer = pack_layer(layer, w4, fast_prefill)
+                    layer["fast_prefill"] = fast_prefill
+                self.layers.append(layer)
+        self.final, self.head = weights.final(self.stages[-1][0], self.embed)
+
+    def expert_stats(self):
+        return [p.stats() for p in self.pools]
+
+    def close(self):
+        for pool in self.pools:
+            pool.close()
+
+    def cache(self, capacity=None):
+        limit = self.config.context if capacity is None else capacity
+        if limit > self.config.context:
+            raise ValueError("capacity exceeds model context")
+        return Cache(limit, self.config.layers)
+
+    def _validate(self, tokens, cache):
+        if not len(tokens) or len(tokens) + cache.length > cache.capacity:
+            raise ValueError("empty input or insufficient context for this request")
+        if any(type(x) is not int or x < 0 or x >= self.config.vocab for x in tokens):
+            raise ValueError("token ID outside the vocabulary")
+
+    @torch.inference_mode()
+    def _stage(self, n, x, cache, last_only):
+        d, ids = self.stages[n]
+        if n == 0:
+            x = F.embedding(torch.tensor(x, device=d, dtype=torch.long), self.embed)
+        else:
+            x = x.to(d)
+        end = cache.length + x.shape[0]
+        if self.config.recurrent:
+            from .mamba import update
+
+            for i in ids:
+                x = update(self.config, i, self.layers[i], x, cache)
+        else:
+            table = self.positions[n].table(cache.length, end, self.dtype)
+            for i in ids:
+                x = block(self.config, i, self.layers[i], x, cache, table)
+        if n == len(self.stages) - 1:
+            if last_only:
+                x = x[-1:]
+            x = F.linear(norm(x, self.final, self.config.eps).to(self.dtype), self.head)
+            cache.length = end
+        return x
+
+    def forward(self, tokens, cache=None, *, last_only=False):
+        cache = self.cache() if cache is None else cache
+        self._validate(tokens, cache)
+        x = tokens
+        for i in range(len(self.stages)):
+            x = self._stage(i, x, cache, last_only)
+        return x
+
+    @torch.inference_mode()
+    def _dispatch(self, i, *args):
+        # A future must represent completed work, including kernels queued by the host.
+        tokens, cache = args[-2:]
+        x = self._stage(i, args[0] if i else tokens, cache, True)
+        d = self.stages[i][0]
+        if i == len(self.stages) - 1:
+            return int(x[0].argmax().item())
+        if d.type == "cuda":
+            torch.cuda.current_stream(d).synchronize()
+        return x
+
+    def generate_many(self, prompts, *, max_new_tokens=32, stop=(), chunk_size=256, on_token=None):
+        """Greedy decoding. Interleave different requests and prefill chunks between stages."""
+        if min(max_new_tokens, chunk_size) < 1:
+            raise ValueError("max_new_tokens and chunk_size must be positive")
+        prompts = [list(p) for p in prompts]
+        caches = [self.cache(len(p) + max_new_tokens - 1) for p in prompts]
+        for p, c in zip(prompts, caches, strict=True):
+            self._validate(p, c)
+        result = [[] for p in prompts]
+        stops = set(stop)
+        # A queue per device lets independent requests occupy different stages.
+        with ExitStack() as stack:
+            ops, queues, tasks = {}, {}, []
+            for i, (d, _) in enumerate(self.stages):
+                lane = str(d)
+                if lane not in queues:
+                    queues[lane] = stack.enter_context(ThreadQueue(lane))
+                name = f"stage{i}"
+                tasks.append(Task(name, name, lane, (tasks[-1].key,) if tasks else ()))
+                ops[name] = partial(self._dispatch, i)
+            program = Program(tasks, tasks[-1].key).bind(queues, ops)
+            active = {}
+
+            def submit(j):
+                c = caches[j]
+                batch = (
+                    prompts[j][c.length : c.length + chunk_size]
+                    if c.length < len(prompts[j])
+                    else result[j][-1:]
+                )
+                active[program.submit(batch, c)] = j
+
+            for j in range(len(prompts)):
+                submit(j)
+            while active:
+                done, _ = wait(active, return_when=FIRST_COMPLETED)
+                for future in done:
+                    j = active.pop(future)
+                    token = future.result()
+                    if caches[j].length >= len(prompts[j]):
+                        result[j].append(token)
+                        if on_token is not None:
+                            on_token(j, token)
+                        if len(result[j]) == max_new_tokens or token in stops:
+                            continue
+                    submit(j)
+        return result
+
+    def generate(self, prompt, **kwargs):
+        return self.generate_many([prompt], **kwargs)[0]

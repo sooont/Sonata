@@ -33,7 +33,10 @@ class CUDAExperts:
         self.wide_rows = False
         self.direct_cold = False
         self.prefetch = False
-        self.fetch = None
+        self.overlap_cold = False
+        self.fetches = {}
+        self.split_storage = None
+        self.split_limit = 512
         self.second = None
         self.pool = None
         self.staging = None
@@ -82,15 +85,21 @@ class CUDAExperts:
         return self.pool
 
     def close(self):
-        if self.fetch:
+        if self.fetches:
             with torch.cuda.device(self.device):
                 torch.cuda.synchronize(self.device)
-                self.lib.pr_fetch_destroy(self.fetch)
-                self.fetch = None
-                self.second = None
+                for handle in self.fetches.values():
+                    self.lib.pr_fetch_destroy(handle)
+                self.fetches.clear()
+                self.second = self.split_storage = None
+                self.staging = None
         if self.pool is not None:
             self.pool.close()
             self.pool = None
+
+    def offload_stats(self):
+        """Read counters only at a measurement boundary, outside graph capture."""
+        return self.pool.stats() if self.pool else {}
 
     def project(self, bank, x, ids, coefficients, out=None, per_route=False):
         n = x.shape[0]
@@ -129,29 +138,62 @@ class CUDAExperts:
                 if self.pool or bank.pinned or bank.table is None or not self.approximate:
                     raise ValueError("a shard must be a partial resident IQ2 bank")
             elif bank.pinned and (self.pool is None or n <= 4):
-                if n > 4:
-                    for i in range(0, n, 4):
-                        y[i : i + 4].copy_(
-                            self.project(
-                                bank, x[i : i + 4], ids[i : i + 4], coefficients[i : i + 4]
-                            )
+                split = self.overlap_cold or bank.transfer == "overlap"
+                prefetch = self.prefetch or bank.transfer == "prefetch"
+                direct = self.direct_cold and wide
+                if split and (not wide or prefetch or direct):
+                    raise ValueError("split dispatch needs a wide staged top-ten bank")
+                rows = min(256, self.capacity) if self.pool is None else 4
+                chunk = rows if split else 4
+                if n > chunk:
+                    for i in range(0, n, chunk):
+                        segment = slice(i, i + chunk)
+                        self.project(
+                            bank, x[segment], ids[segment], coefficients[segment], y[segment]
                         )
                     return y
-                direct = self.direct_cold and wide
                 if not direct and self.staging is None:
                     if torch.cuda.is_current_stream_capturing():
                         raise RuntimeError("warm up before capture")
-                    self.staging = torch.empty((40, 811008), dtype=torch.uint8, device=self.device)
+                    # A mixed strategy queue can see a non-split bank first.
+                    # Size it for the largest split bank, bounded by the packet.
+                    slots = (
+                        max(40, min(self.split_limit, rows * 10))
+                        if self.overlap_cold or bank.transfer
+                        else 40
+                    )
+                    self.staging = torch.empty(
+                        (slots, 811008), dtype=torch.uint8, device=self.device
+                    )
                 remote = (*bank.aliases, None if direct else self.staging.data_ptr())
-                if self.prefetch and not direct:
-                    if self.fetch is None:
+                if (prefetch or split) and not direct:
+                    if split and min(n * 10, bank.cold_count) > len(self.staging):
+                        raise ValueError("cold bank exceeds configured split capacity")
+                    if split not in self.fetches:
                         if torch.cuda.is_current_stream_capturing():
                             raise RuntimeError("warm up prefetch before capture")
-                        self.second = torch.empty_like(self.staging)
-                        self.fetch = self.lib.pr_fetch_create()
-                        if not self.fetch:
+                        if self.second is None:
+                            self.second = torch.empty_like(self.staging)
+                        if split:
+                            size = self.lib.pr_split_scratch
+                            size.argtypes, size.restype = [I], ct.c_size_t
+                            self.split_storage = torch.empty(
+                                size(rows), dtype=torch.uint8, device=self.device
+                            )
+                            create = self.lib.pr_split_create_v2
+                            create.argtypes, create.restype = [I, I, P, ct.c_size_t], P
+                            handle = create(
+                                rows,
+                                len(self.staging),
+                                self.split_storage.data_ptr(),
+                                self.split_storage.numel(),
+                            )
+                        else:
+                            handle = self.lib.pr_fetch_create()
+                        if not handle:
                             raise RuntimeError("could not create a cold transfer stream")
-                    copy = (self.fetch, self.second.data_ptr())
+                        self.fetches[split] = handle
+                    copy = (self.fetches[split], self.second.data_ptr())
             elif bank.table is not None and bank.cold_count:
                 if self.pool is None or not self.approximate:
                     raise RuntimeError("partial GPU placement needs CPU pool and Q8 activations")
@@ -200,6 +242,7 @@ class Bank:
         self.table = None
         self.mx = []
         self.cold_count = 0
+        self.transfer = None
         if subset is not None:
             subset = np.asarray(subset, dtype=np.int64)
             if (
