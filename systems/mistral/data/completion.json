@@ -1,0 +1,38 @@
+{
+  "device": "cpu",
+  "dtype": "float32",
+  "max_new_tokens": 8,
+  "model": "mistralai/Mamba-Codestral-7B-v0.1",
+  "rows": [
+    {
+      "characters": 17,
+      "finish": "length",
+      "generated": 8,
+      "prompt_tokens": 6,
+      "seconds": 25.31045599700883
+    },
+    {
+      "characters": 17,
+      "finish": "length",
+      "generated": 8,
+      "prompt_tokens": 8,
+      "seconds": 25.30959700793028
+    },
+    {
+      "characters": 16,
+      "finish": "length",
+      "generated": 8,
+      "prompt_tokens": 8,
+      "seconds": 25.309674045071006
+    },
+    {
+      "characters": 17,
+      "finish": "length",
+      "generated": 8,
+      "prompt_tokens": 7,
+      "seconds": 25.308609877945855
+    }
+  ],
+  "slots": 4,
+  "threads": 8
+}

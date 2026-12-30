@@ -99,3 +99,53 @@ class ExpertCache:
                 if entry.consumed is not None:
                     entry.consumed.synchronize()
             self.cache.clear()
+
+
+def dispatch(w, x, picks, weights, project, *, fp32=False):
+    """One routing decision transfer per layer, shared by eager and paged experts.
+
+    topk returns distinct experts for each token. Each expert's rows remain
+    in token order. Cache hits can execute first without reordering the sum.
+    """
+    one = len(picks) == 1
+    if one:
+        columns = {expert: j for j, expert in enumerate(picks[0].tolist())}
+        ids = sorted(columns)
+    elif picks.device.type == "cpu":
+        # CPU nonzero needs no device synchronization or Python token loop.
+        ids = picks.unique().tolist()
+        routes = {i: torch.where(picks == i) for i in ids}
+    else:
+        groups = {}
+        for row, chosen in enumerate(picks.tolist()):
+            for col, expert in enumerate(chosen):
+                groups.setdefault(expert, []).append((row, col))
+        ids = sorted(groups)
+        positions = torch.tensor(
+            [loc for expert in ids for loc in groups[expert]], device=x.device, dtype=torch.long
+        )
+        slices = positions.split([len(groups[i]) for i in ids])
+        routes = {i: v.unbind(1) for i, v in zip(ids, slices, strict=True)}
+    group = w["experts"]
+    selected = (
+        w["pool"].selected(w["layer_id"], group, ids)
+        if "pool" in w
+        else ((i, group[i]) for i in ids)
+    )
+    result = torch.zeros_like(x, dtype=torch.float32 if fp32 else x.dtype)
+    pending = {}
+    for i, matrices in selected:
+        if one:
+            value, scale = x, weights[:, columns[i], None]
+        else:
+            row, col = routes[i]
+            value, scale = x.index_select(0, row), weights[row, col, None]
+        part = project(value, matrices)
+        del matrices
+        pending[i] = part.to(result.dtype) * scale
+    for i in ids:
+        if one:
+            result.add_(pending.pop(i))
+        else:
+            result.index_add_(0, routes[i][0], pending.pop(i))
+    return result

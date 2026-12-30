@@ -53,16 +53,26 @@ class TextModel:
         expert_cache_mib=None,
         cpu_experts=None,
         fast_prefill=False,
+        routed_w4=False,
+        latent_kv=False,
     ):
         if dtype not in (torch.float32, torch.bfloat16, torch.float16):
             raise ValueError("select float32, bfloat16 or float16")
-        self.config = c = config if isinstance(config, TextConfig) else TextConfig(config)
+        c = config if isinstance(config, TextConfig) else TextConfig(config)
+        self.config = c = c.with_latent_kv(latent_kv)
+        if c.latent_kv and w4:
+            raise ValueError("latent KV requires the unpacked KV projection")
         self.dtype = dtype
         if isinstance(devices, str):
             devices = (devices,)
         self.stages = list(partition(c.layers, [torch.device(d) for d in devices], counts))
+        self.routed_w4 = routed_w4
+        if routed_w4 and not (w4 and c.experts):
+            raise ValueError("--routed-w4 requires a routed model and --w4")
         if fast_prefill and not w4:
             raise ValueError("fast prefill requires --w4")
+        if c.hybrid and w4:
+            raise ValueError("Mistral 5 uses MXFP4 expert weights")
         if c.recurrent and w4:
             raise ValueError("Mamba 2 needs floating-point weights")
         from .text_plan import cpu_weight_bytes, expert_slots
@@ -71,10 +81,19 @@ class TextModel:
 
         slots = expert_slots(c, 4 if dtype == torch.float32 else 2, expert_cache_mib, w4)
         self.pools = []
-        self.positions = [] if c.recurrent else [Positions(c, d) for d, _ in self.stages]
+        self.positions = (
+            [] if c.recurrent or c.hybrid else [Positions(c, d) for d, _ in self.stages]
+        )
         weights = Weights(tensors, c, dtype)
         self.embed = weights.embedding(self.stages[0][0])
         self.layers = []
+        if c.hybrid:
+            self.readout = weights.readout(self.stages[-1][0])
+        if c.indexed:
+            if w4:
+                raise ValueError("Large 4 does not support W4 repacking")
+            for pos, (device, _) in zip(self.positions, self.stages, strict=True):
+                pos.freq *= weights.alpha(device).exp()
         if w4 and (
             w4 not in (32, 64, 128, 256)
             or dtype != torch.bfloat16
@@ -82,13 +101,11 @@ class TextModel:
         ):
             raise ValueError("W4 requires group 32/64/128/256, BF16 activations and CUDA stages")
         for d, ids in self.stages:
-            if fast_prefill:
+            if fast_prefill or routed_w4:
                 try:
                     from .int4tiles import validate
                 except ImportError as exc:
-                    raise ValueError(
-                        "fast prefill needs Triton. Omit --fast-prefill or install a matching build."
-                    ) from exc
+                    raise ValueError("W4 kernel options need a matching Triton build.") from exc
                 validate(d, w4)
             pool = None
             if slots and ids.stop > c.dense:
@@ -97,11 +114,11 @@ class TextModel:
                 pool = ExpertCache(d, dtype, slots)
                 self.pools.append(pool)
             for i in ids:
-                layer = weights.layer(i, d, pool, cpu_experts)
+                layer = weights.layer(i, d, pool, cpu_experts, defer_experts=bool(w4))
                 if w4:
                     from .w4 import pack_layer
 
-                    layer = pack_layer(layer, w4, fast_prefill)
+                    layer = pack_layer(layer, w4, fast_prefill, routed=routed_w4)
                     layer["fast_prefill"] = fast_prefill
                 self.layers.append(layer)
         self.final, self.head = weights.final(self.stages[-1][0], self.embed)
@@ -130,10 +147,19 @@ class TextModel:
         d, ids = self.stages[n]
         if n == 0:
             x = F.embedding(torch.tensor(x, device=d, dtype=torch.long), self.embed)
+            if cache.image is not None:
+                cache.image.apply(x, cache.length)
         else:
             x = x.to(d)
         end = cache.length + x.shape[0]
-        if self.config.recurrent:
+        if self.config.hybrid:
+            from .hybrid import block as hybrid_block
+
+            if n == 0:
+                x = x[:, None, :].expand(-1, self.config.streams, -1)
+            for i in ids:
+                x = hybrid_block(self.config, i, self.layers[i], x, cache)
+        elif self.config.recurrent:
             from .mamba import update
 
             for i in ids:
@@ -143,9 +169,18 @@ class TextModel:
             for i in ids:
                 x = block(self.config, i, self.layers[i], x, cache, table)
         if n == len(self.stages) - 1:
-            if last_only:
+            if last_only and not cache.capture_hidden:
                 x = x[-1:]
-            x = F.linear(norm(x, self.final, self.config.eps).to(self.dtype), self.head)
+            if self.config.hybrid:
+                x = (x.float() * self.readout[:, None]).sum(1)
+            x = norm(x, self.final, self.config.eps).to(self.dtype)
+            if cache.capture_hidden:
+                cache.hidden = x
+                if last_only:
+                    x = x[-1:]
+            x = F.linear(x, self.head)
+            if self.config.indexed:
+                x = (x / self.config.cap).tanh() * self.config.cap
             cache.length = end
         return x
 
@@ -169,12 +204,17 @@ class TextModel:
             torch.cuda.current_stream(d).synchronize()
         return x
 
-    def generate_many(self, prompts, *, max_new_tokens=32, stop=(), chunk_size=256, on_token=None):
+    def generate_many(
+        self, prompts, *, max_new_tokens=32, stop=(), chunk_size=256, on_token=None, images=None
+    ):
         """Greedy decoding. Interleave different requests and prefill chunks between stages."""
         if min(max_new_tokens, chunk_size) < 1:
             raise ValueError("max_new_tokens and chunk_size must be positive")
         prompts = [list(p) for p in prompts]
         caches = [self.cache(len(p) + max_new_tokens - 1) for p in prompts]
+        if images is not None:
+            for image, cache in zip(images, caches, strict=True):
+                cache.image = image
         for p, c in zip(prompts, caches, strict=True):
             self._validate(p, c)
         result = [[] for p in prompts]

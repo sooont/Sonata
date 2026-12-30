@@ -5,6 +5,7 @@ import math
 import torch
 from torch.nn import functional as F
 
+from .experts import dispatch
 from .w4 import linear
 
 
@@ -69,6 +70,9 @@ class Cache:
         self.capacity = capacity
         self.length = 0
         self.slots = [None] * depth
+        self.image = None
+        self.capture_hidden = False
+        self.hidden = None
 
     def append(self, idx, k, v):
         start = self.length
@@ -124,7 +128,26 @@ def projections(c, w, x, table):
     return q, k, v
 
 
+def latent_attention(c, w, x, i, cache, table):
+    from .indexed import attend
+
+    query = norm(linear(x, w["q_a"]), w["q_norm"], c.eps) if c.q_rank else x
+    q = linear(query, w["q"]).view(-1, c.heads, c.head).transpose(0, 1)
+    q = torch.cat((q[..., : c.plain], rotate(q[..., c.plain :], table, c.interleave)), -1)
+    if table[2] is not None:
+        q = q * table[2]
+    kv = linear(x, w["kv_a"])
+    z = norm(kv[:, : c.kv_rank], w["kv_norm"], c.eps)
+    kr = rotate(kv[:, c.kv_rank :], table, c.interleave)
+    latent = torch.cat((z, kr), -1)
+    bank, _ = cache.append(i, latent[None], x.new_empty(1, len(x), 0))
+    y = attend(c, q, bank[0], None, c.rotary, w["kv"])
+    return linear(y, w["out"])
+
+
 def attention(c, w, x, i, cache, table):
+    if c.latent_kv:
+        return latent_attention(c, w, x, i, cache, table)
     q, k, v = projections(c, w, x, table)
     start = cache.length
     steps = x.shape[0]
@@ -174,11 +197,14 @@ def feed_forward(c, w, x):
         return linear(F.silu(gate) * up, w["down"])
     if "ffn" in w:
         return swiglu(x, w["ffn"])
-    scores = linear(x, w["gate"])
+    scores = F.linear(x.float(), w["gate"].float()) if c.indexed else linear(x, w["gate"])
     if c.family == "mixtral":
         scores = scores.float()
     weights, picks = scores.softmax(-1).topk(c.top, dim=-1, sorted=c.family == "mixtral")
     weights = (weights / weights.sum(-1, keepdim=True) * c.multiplier).to(x.dtype)
+    if "routed" in w and x.shape[0] <= 16:
+        result = w["routed"](x, picks, weights)
+        return result + swiglu(x, w["shared"]) if "shared" in w else result
     # For host execution only activations, selected IDs and scores cross devices.
     # The shared branch can run on the accelerator during the CPU projections.
     original = x
@@ -188,25 +214,7 @@ def feed_forward(c, w, x):
         picks, weights = picks.cpu(), weights.to(device="cpu", dtype=x.dtype)
         if "shared" in w:
             shared = swiglu(original, w["shared"])
-    routed = torch.zeros_like(x)
-    # One dispatch per selected expert, preserving the indices of every token it handles.
-    ids = picks.unique().tolist()
-    experts = w["experts"]
-    selected = (
-        w["pool"].selected(w["layer_id"], experts, ids)
-        if "pool" in w
-        else ((i, experts[i]) for i in ids)
-    )
-    pending = {}
-    for i, matrices in selected:
-        row, col = torch.where(picks == i)
-        part = swiglu(x.index_select(0, row), matrices)
-        del matrices
-        pending[i] = (row, part * weights[row, col, None])
-    # Changing the work order must not change rounding in the weighted sum.
-    for i in ids:
-        row, part = pending.pop(i)
-        routed.index_add_(0, row, part)
+    routed = dispatch(w, x, picks, weights, swiglu)
     routed = routed.to(device=original.device, dtype=original.dtype)
     if "shared" in w:
         routed += shared if shared is not None else swiglu(x, w["shared"])
@@ -214,5 +222,13 @@ def feed_forward(c, w, x):
 
 
 def block(c, i, w, x, cache, table):
-    x = x + attention(c, w, norm(x, w["pre"], c.eps), i, cache, table)
-    return x + feed_forward(c, w, norm(x, w["post"], c.eps))
+    operation = attention
+    if c.indexed:
+        from .indexed import indexed_attention
+
+        operation = indexed_attention
+    x = x + operation(c, w, norm(x, w["pre"], c.eps), i, cache, table)
+    h = norm(x, w["post"], c.eps)
+    if "delay_gain" in w:
+        h = h * w["delay_gain"]
+    return x + feed_forward(c, w, h)

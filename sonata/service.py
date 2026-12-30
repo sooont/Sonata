@@ -76,10 +76,40 @@ class TextVocab(Vocabulary):
             return b""
         if hasattr(self.raw, "id_to_byte_piece"):
             return self.raw.id_to_byte_piece(token)
-        piece = self.raw.id_to_piece(token)
-        if re.fullmatch(r"<0x[0-9A-Fa-f]{2}>", piece):
-            return bytes.fromhex(piece[3:5])
-        return piece.replace("▁", " ").encode("utf8")
+        return sentencepiece_bytes(self.raw.id_to_piece(token))
+
+
+def sentencepiece_bytes(piece):
+    if re.fullmatch(r"<0x[0-9A-Fa-f]{2}>", piece):
+        return bytes.fromhex(piece[3:5])
+    return piece.replace("▁", " ").encode("utf8")
+
+
+class CodeVocab(Vocabulary):
+    """Mamba-Codestral uses the HF tokenizer's BOS and SentencePiece byte fallback."""
+
+    def __init__(self, root):
+        from tokenizers import Tokenizer
+
+        self.raw = Tokenizer.from_file(str(root / "tokenizer.json"))
+        self.size = self.raw.get_vocab_size()
+        self.eos = self.raw.token_to_id("</s>")
+        if self.eos is None or self.raw.token_to_id("<s>") is None:
+            raise ValueError("expected a Mamba-Codestral tokenizer with BOS and EOS")
+        self.enter = self.leave = -1
+
+    def chat(self, messages, effort):
+        raise ValueError("Mamba-Codestral is a completion model. Use /v1/completions.")
+
+    def encode(self, text, bos=True):
+        if not isinstance(text, str):
+            raise TypeError("expected text")
+        return self.raw.encode(text, add_special_tokens=bos).ids
+
+    def bytes(self, token):
+        if token == self.eos:
+            return b""
+        return sentencepiece_bytes(self.raw.id_to_token(token))
 
 
 class Admission(Scheduler):
@@ -245,19 +275,24 @@ def own(app, lane, runner, chunk, stop, ready):
 def run(args):
     import torch
 
-    from .mistral import TextConfig, read_config
+    from .mistral import TextConfig, classify, read_config
     from .slots import Slots
     from .text import TextModel
     from .text_plan import choose
 
     root = args.checkpoint
     src = native_tokenizer(root)
-    if not src:
-        raise ValueError("serve-text requires the official tekken.json or tokenizer.model file")
-    vocab = TextVocab(src)
-    c = TextConfig(read_config(root))
+    cfg = read_config(root)
+    info = classify(cfg)
+    if info["route"] != "text":
+        raise ValueError(info.get("reason", "serve-text requires a text decoder"))
+    c = TextConfig(cfg).with_latent_kv(args.latent_kv)
     if c.recurrent:
-        raise ValueError("Use sonata generate for Mamba-Codestral code completion.")
+        vocab = CodeVocab(root)
+    elif src:
+        vocab = TextVocab(src)
+    else:
+        raise ValueError("serve-text requires the official tekken.json or tokenizer.model file")
     if vocab.size != c.vocab:
         raise ValueError("tokenizer vocabulary size does not match text weights")
     if (
@@ -295,6 +330,7 @@ def run(args):
             args.w4,
             args.expert_cache_mib,
             args.cpu_experts,
+            sequences=width,
         )
         model = TextModel.load(
             root,
@@ -304,6 +340,8 @@ def run(args):
             w4=args.w4,
             expert_cache_mib=args.expert_cache_mib,
             cpu_experts=args.cpu_experts,
+            routed_w4=args.routed_w4,
+            latent_kv=args.latent_kv,
             fast_prefill=args.fast_prefill,
         )
         runner = Slots(
@@ -380,11 +418,21 @@ def main(argv=None):
         help="limit routed experts per stage and load selected weights on demand",
     )
     p.add_argument(
+        "--latent-kv",
+        action="store_true",
+        help="keep compact Mistral 4 key/value states between steps",
+    )
+    p.add_argument(
         "--cpu-experts",
-        choices=["float32", "bfloat16"],
-        help="compute routed projections in host memory",
+        choices=["float32", "bfloat16", "packed"],
+        help="compute routed projections in RAM. packed reads MXFP4 or NVFP4 on Linux with g++",
     )
     p.add_argument("--w4", type=int, choices=(32, 64, 128, 256), default=0)
+    p.add_argument(
+        "--routed-w4",
+        action="store_true",
+        help="device-side W4 expert dispatch for up to 16 decode rows (Triton)",
+    )
     p.add_argument(
         "--fast-prefill", action="store_true", help="optional CUDA W4 prompt kernels (Triton)"
     )

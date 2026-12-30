@@ -96,12 +96,15 @@ class Source:
 
 
 class Weights:
-    def __init__(self, tensors, config, dtype):
+    def __init__(self, tensors, config, dtype, *, draft=False):
         if config.original:
             tensors = Original(tensors, config.block_fp8)
         self.data = tensors
         self.config = config
         self.dtype = dtype
+        if draft:
+            self.root = "model."
+            return
         if config.recurrent:
             self.root = "backbone."
             return
@@ -125,6 +128,17 @@ class Weights:
         if name not in self.data:
             raise ValueError(f"missing tensor {name}")
         raw = self.data[name]
+        if self.config.modelopt and raw.dtype == torch.uint8:
+            from .nvfp4 import validate
+
+            local = self.data[name + "_scale"]
+            global_scale = self.data[name + "_scale_2"]
+            if global_scale.ndim != 0:
+                raise ValueError("expected a scalar ModelOpt scale")
+            # ModelOpt stores a multiplicative scale. The packed reader divides.
+            g = global_scale.reshape(1).reciprocal()
+            validate(raw, local, g, shape)
+            return Source(raw, local, g)
         if tuple(raw.shape) != tuple(shape):
             raise ValueError(f"{name} shape {tuple(raw.shape)}, expected {tuple(shape)}")
         if raw.dtype in (torch.float16, torch.bfloat16, torch.float32):
@@ -136,6 +150,8 @@ class Weights:
             raise ValueError(f"missing scale {key}")
         scale = self.data[key]
         if self.config.block_fp8:
+            if self.config.modelopt and scale.ndim == 4 and scale.shape[1::2] == (1, 1):
+                scale = scale[:, 0, :, 0]
             if raw.ndim != 2 or scale.shape != tuple((n + 127) // 128 for n in shape):
                 raise ValueError("expected one FP8 scale per 128 x 128 block")
         elif scale.numel() != 1 and (raw.ndim != 3 or scale.numel() != shape[0]):
@@ -149,6 +165,18 @@ class Weights:
         c = self.config
         name = "embeddings.weight" if c.recurrent else "embed_tokens.weight"
         return self.read(self.root + name, (c.vocab, c.dim), device)
+
+    def readout(self, device):
+        return (
+            self.source("archive.wide_residual_readout.read_logit", (self.config.streams,))
+            .materialize(device, torch.float32)
+            .sigmoid()
+        )
+
+    def alpha(self, device):
+        return self.source("archive.lerope.alpha", (self.config.rotary // 2,)).materialize(
+            device, torch.float32
+        )
 
     def final(self, device, embed):
         c = self.config
@@ -166,8 +194,12 @@ class Weights:
             head = self.read(name, (c.vocab, c.dim), device)
         return norm, head
 
-    def layer(self, i, device, pool=None, cpu_experts=None):
+    def layer(self, i, device, pool=None, cpu_experts=None, *, defer_experts=False):
         c = self.config
+        if c.hybrid:
+            from .hybrid_weights import layer
+
+            return layer(self, i, device, pool, cpu_experts)
         if c.recurrent:
             from .mamba import layer
 
@@ -192,6 +224,10 @@ class Weights:
             "post": get("post_attention_layernorm", c.dim),
             "out": att("o_proj", c.dim, c.heads * c.value),
         }
+        if c.delay is not None:
+            from .realtime import delay_gain
+
+            layer["delay_gain"] = delay_gain(get, c.dim, c.delay)
         if c.q_rank:
             layer.update(
                 q_a=att("q_a_proj", c.q_rank, c.dim),
@@ -200,7 +236,11 @@ class Weights:
             )
         else:
             layer["q"] = att("q_proj", c.heads * c.head, c.dim)
-        if c.kv_rank:
+        if c.indexed:
+            from .indexed import load_layer
+
+            layer.update(load_layer(self, i, device))
+        elif c.kv_rank:
             layer.update(
                 kv_a=att("kv_a_proj_with_mqa", c.kv_rank + c.rotary, c.dim),
                 kv_norm=att("kv_a_layernorm", c.kv_rank),
@@ -218,12 +258,25 @@ class Weights:
 
         expert_device, expert_dtype = device, self.dtype
         if cpu_experts is not None:
-            expert_device, expert_dtype = torch.device("cpu"), getattr(torch, cpu_experts)
+            expert_device, expert_dtype = (
+                torch.device("cpu"),
+                torch.float32 if cpu_experts == "packed" else getattr(torch, cpu_experts),
+            )
             layer["host_dtype"] = expert_dtype
 
         def expert(name, rows, cols):
             source = self.source(base + name + ".weight", (rows, cols))
-            return source if pool is not None else source.materialize(expert_device, expert_dtype)
+            if cpu_experts == "packed":
+                from .cpu_fp4 import CPUFP4
+
+                if source.global_scale is None:
+                    raise ValueError("expected NVFP4 routed expert")
+                return CPUFP4(source.raw, source.scale, source.global_scale)
+            return (
+                source
+                if pool is not None or defer_experts
+                else source.materialize(expert_device, expert_dtype)
+            )
 
         if pool is not None:
             layer.update(pool=pool, layer_id=i)
@@ -241,7 +294,7 @@ class Weights:
             if p + "gate_up_proj" in self.data:
                 pair = self.source(p + "gate_up_proj", (e, 2 * w, d))
                 down = self.source(p + "down_proj", (e, d, w))
-                if pool is not None:
+                if pool is not None or defer_experts:
                     layer["experts"] = [
                         (pair.expert(k, 0), pair.expert(k, 1), down.expert(k)) for k in range(e)
                     ]

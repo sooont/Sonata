@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 
 from sonata.audit import audit
 from sonata.local import catalog
-from sonata.mistral import classify
+from sonata.mistral import CHECKPOINT_ROUTES, classify
 
 
 def read_url(url, header=False):
@@ -76,7 +76,7 @@ def check(row, cache, online):
         raise ValueError("configuration digest mismatch")
     config = json.loads(raw)
     info = classify(config)
-    if row["route"] == "text":
+    if row["route"] in CHECKPOINT_ROUTES:
         stem = "model" if row["format"] == "hf" else "consolidated"
         count = row["shards"]
         files = (
@@ -114,12 +114,18 @@ def main():
     if not rows:
         p.error("no matching catalog entry")
     total = 0
+    others = {}
+    vision = 0
     for row in rows:
         checked = check(row, a.cache, a.online)
         print(row["id"], row["route"], checked, flush=True)
-        total += checked
+        if row["route"] == "text":
+            total += checked
+        elif checked:
+            others[row["route"]] = others.get(row["route"], 0) + checked
+        vision += row.get("vision_checked", 0)
     print(
-        f"{len(rows)} configs, {sum(i.get('shards', 0) for i in rows)} headers, {total} text tensors"
+        f"{len(rows)} configs, {sum(i.get('shards', 0) for i in rows)} headers, {total} text tensors, {vision} vision tensors, auxiliary counts {others}"
     )
 
 

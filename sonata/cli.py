@@ -96,10 +96,15 @@ def main(argv=None):
         "command",
         choices=(
             "models",
+            "fit",
             "fetch",
             "chat",
             "doctor",
             "generate",
+            "forecast",
+            "embed",
+            "transcribe",
+            "speak",
             "inspect",
             "demo",
             "plan",
@@ -112,6 +117,38 @@ def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     command = p.parse_args(args[:1]).command
     rest = args[1:]
+    if command == "speak":
+        try:
+            from .synthesis import main as speak
+
+            return speak(rest)
+        except ModuleNotFoundError as e:
+            p.error(f"Missing {e.name}. Install sonata-inference[audio].")
+    if command == "transcribe":
+        try:
+            from .speech import main as transcribe
+
+            return transcribe(rest)
+        except ModuleNotFoundError as e:
+            p.error(f"Missing {e.name}. Install sonata-inference[audio].")
+    if command == "embed":
+        try:
+            from .embed import main as embed
+
+            return embed(rest)
+        except ModuleNotFoundError as e:
+            p.error(f"Missing {e.name}. Install sonata-inference[embed].")
+    if command == "forecast":
+        try:
+            from .forecast import main as forecast
+
+            return forecast(rest)
+        except ModuleNotFoundError as e:
+            p.error(f"Missing {e.name}. Install sonata-inference[text].")
+    if command == "fit":
+        from .fit import main as fit
+
+        return fit(rest)
     if command == "fetch":
         from .fetch import main as fetch
 

@@ -71,10 +71,10 @@ class Packed:
 
 
 def linear(x, w):
-    return w(x) if isinstance(w, Packed) else F.linear(x, w)
+    return F.linear(x, w) if isinstance(w, torch.Tensor) else w(x)
 
 
-def pack_layer(w, group, fast_prefill=False):
+def pack_layer(w, group, fast_prefill=False, *, routed=False):
     """Preserve norms and router precision. Each layer is packed before reading the next."""
 
     def pack(x):
@@ -94,5 +94,22 @@ def pack_layer(w, group, fast_prefill=False):
     if "shared" in w:
         w["shared"] = tuple(map(pack, w["shared"]))
     if "experts" in w:
-        w["experts"] = [tuple(map(pack, parts)) for parts in w["experts"]]
+        # Pack one matrix at a time. The last stage need not fit a BF16
+        # copy of an entire expert layer alongside the W4 model.
+        from .text_weights import Source
+
+        def expert(matrix):
+            if isinstance(matrix, Source):
+                matrix = matrix.materialize(w["gate"].device, torch.bfloat16)
+            return pack(matrix)
+
+        sources = w.pop("experts")
+        stream = (tuple(map(expert, parts)) for parts in sources)
+        if routed:
+            from .routed import Routed
+
+            w["routed"] = Routed(stream, len(sources))
+            w["experts"] = w["routed"].views
+        else:
+            w["experts"] = list(stream)
     return w

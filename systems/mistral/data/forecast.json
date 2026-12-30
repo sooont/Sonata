@@ -1,0 +1,322 @@
+{
+  "mistralai/Timestral-123M": {
+    "revision": "5a147287addda85f6acd8da3fb8858fe9af7e8f7",
+    "runs": [
+      {
+        "devices": [
+          "cpu",
+          "cpu"
+        ],
+        "reference_commit": "a534bdbd244d64f3d9d743f46c7bf6fc330ed4ff",
+        "runs": [
+          {
+            "context": 33,
+            "horizon": 8,
+            "max_abs": 0.0,
+            "mean_abs": 0.0,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              1,
+              8,
+              21
+            ]
+          },
+          {
+            "context": 353,
+            "horizon": 96,
+            "max_abs": 0.0,
+            "mean_abs": 0.0,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              1,
+              96,
+              21
+            ]
+          },
+          {
+            "context": 353,
+            "horizon": 72,
+            "max_abs": 1.1920928955078125e-07,
+            "mean_abs": 8.089530434407521e-11,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              3,
+              72,
+              21
+            ]
+          },
+          {
+            "context": 130,
+            "horizon": 32,
+            "max_abs": 0.0,
+            "mean_abs": 0.0,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              1,
+              32,
+              21
+            ]
+          },
+          {
+            "context": 14,
+            "horizon": 1056,
+            "max_abs": 0.0020751953125,
+            "mean_abs": 1.8939915946702968e-07,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              1,
+              1056,
+              21
+            ]
+          }
+        ],
+        "torch": "2.11.0+cu130"
+      }
+    ]
+  },
+  "mistralai/Timestral-209M": {
+    "revision": "9874d252ab0aae16f7f7c999f98f98d6ad7d8365",
+    "runs": [
+      {
+        "devices": [
+          "cpu",
+          "cpu"
+        ],
+        "reference_commit": "a534bdbd244d64f3d9d743f46c7bf6fc330ed4ff",
+        "runs": [
+          {
+            "context": 33,
+            "horizon": 8,
+            "max_abs": 0.0,
+            "mean_abs": 0.0,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              1,
+              8,
+              21
+            ]
+          },
+          {
+            "context": 353,
+            "horizon": 96,
+            "max_abs": 0.0,
+            "mean_abs": 0.0,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              1,
+              96,
+              21
+            ]
+          },
+          {
+            "context": 353,
+            "horizon": 72,
+            "max_abs": 1.1175870895385742e-08,
+            "mean_abs": 4.2257017329738744e-11,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              3,
+              72,
+              21
+            ]
+          },
+          {
+            "context": 130,
+            "horizon": 32,
+            "max_abs": 0.0,
+            "mean_abs": 0.0,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              1,
+              32,
+              21
+            ]
+          },
+          {
+            "context": 14,
+            "horizon": 1056,
+            "max_abs": 0.0001068115234375,
+            "mean_abs": 9.58412229579153e-08,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              1,
+              1056,
+              21
+            ]
+          }
+        ],
+        "torch": "2.11.0+cu130"
+      }
+    ]
+  },
+  "mistralai/Timestral-28M": {
+    "revision": "49b26409ac87b5935539a5d8ffe7f397b720db47",
+    "runs": [
+      {
+        "devices": [
+          "cpu",
+          "cpu"
+        ],
+        "reference_commit": "a534bdbd244d64f3d9d743f46c7bf6fc330ed4ff",
+        "runs": [
+          {
+            "context": 33,
+            "horizon": 8,
+            "max_abs": 9.5367431640625e-07,
+            "mean_abs": 5.676632941487014e-09,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              1,
+              8,
+              21
+            ]
+          },
+          {
+            "context": 353,
+            "horizon": 96,
+            "max_abs": 9.5367431640625e-07,
+            "mean_abs": 9.461055272552699e-10,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              1,
+              96,
+              21
+            ]
+          },
+          {
+            "context": 353,
+            "horizon": 72,
+            "max_abs": 9.5367431640625e-07,
+            "mean_abs": 2.9250118993573437e-10,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              3,
+              72,
+              21
+            ]
+          },
+          {
+            "context": 130,
+            "horizon": 32,
+            "max_abs": 0.0,
+            "mean_abs": 0.0,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              1,
+              32,
+              21
+            ]
+          },
+          {
+            "context": 14,
+            "horizon": 1056,
+            "max_abs": 0.00018310546875,
+            "mean_abs": 6.046575151685829e-08,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              1,
+              1056,
+              21
+            ]
+          }
+        ],
+        "torch": "2.11.0+cu130"
+      }
+    ]
+  },
+  "mistralai/Timestral-5M": {
+    "revision": "bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f",
+    "runs": [
+      {
+        "devices": [
+          "cpu",
+          "cpu"
+        ],
+        "reference_commit": "a534bdbd244d64f3d9d743f46c7bf6fc330ed4ff",
+        "runs": [
+          {
+            "context": 33,
+            "horizon": 8,
+            "max_abs": 0.0,
+            "mean_abs": 0.0,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              1,
+              8,
+              21
+            ]
+          },
+          {
+            "context": 353,
+            "horizon": 96,
+            "max_abs": 0.0,
+            "mean_abs": 0.0,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              1,
+              96,
+              21
+            ]
+          },
+          {
+            "context": 353,
+            "horizon": 72,
+            "max_abs": 9.5367431640625e-07,
+            "mean_abs": 3.9082928560141283e-10,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              3,
+              72,
+              21
+            ]
+          },
+          {
+            "context": 130,
+            "horizon": 32,
+            "max_abs": 0.0,
+            "mean_abs": 0.0,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              1,
+              32,
+              21
+            ]
+          },
+          {
+            "context": 14,
+            "horizon": 1056,
+            "max_abs": 0.000213623046875,
+            "mean_abs": 9.009806944959564e-08,
+            "median_max_abs": 0.0,
+            "monotone": true,
+            "shape": [
+              1,
+              1056,
+              21
+            ]
+          }
+        ],
+        "torch": "2.11.0+cu130"
+      }
+    ]
+  }
+}

@@ -8,7 +8,7 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
-from .mistral import TextConfig, classify, inspect_path, read_config
+from .mistral import CHECKPOINT_ROUTES, TextConfig, classify, inspect_path, read_config
 
 
 def catalog():
@@ -23,17 +23,58 @@ def models(argv):
         "match", nargs="?", default="", help="case-insensitive name or decoder substring"
     )
     p.add_argument("--json", action="store_true")
+    p.add_argument("--task", choices=sorted(CHECKPOINT_ROUTES), help="show one task")
+    p.add_argument(
+        "--tested", action="store_true", help="require a recorded full-weight run for this task"
+    )
+    p.add_argument(
+        "--max-weight-gib",
+        type=float,
+        metavar="GiB",
+        help="maximum total checkpoint tensor file size on disk",
+    )
+    p.add_argument(
+        "--vision-layout",
+        action="store_true",
+        help="require an audited image tower on a text checkpoint",
+    )
     args = p.parse_args(argv)
-    hits = [v for v in catalog() if args.match.lower() in (v["id"] + " " + v["decoder"]).lower()]
+    if args.max_weight_gib is not None and not args.max_weight_gib > 0:
+        p.error("--max-weight-gib must be positive")
+    hits = []
+    for v in catalog():
+        if args.match.casefold() not in (v["id"] + " " + v["decoder"]).casefold():
+            continue
+        if args.task and v["route"] != args.task:
+            continue
+        if args.tested and v["evidence"] != "generation" and not v["evidence"].endswith("-run"):
+            continue
+        if (
+            args.max_weight_gib is not None
+            and v.get("weight_bytes", float("inf")) > args.max_weight_gib * 2**30
+        ):
+            continue
+        if args.vision_layout and not v.get("vision_checked"):
+            continue
+        hits.append(v)
     if args.json:
         print(json.dumps(hits, indent=2))
         return
-    print(f"{'Official repository':<59} {'Decoder':<20} Evidence")
+    print(f"{'Official repository':<58} {'Task':<9} {'Decoder':<21} {'GiB':>7}  Evidence")
     for row in hits:
-        print(f"{row['id']:<59} {row['decoder']:<20} {row['evidence']}")
-    print(
-        f"{len(hits)} entries. Headers verify shapes only. Text generation excludes vision/audio."
-    )
+        size = row.get("weight_bytes", 0) / 2**30
+        print(
+            f"{row['id']:<58} {row['route']:<9} {row['decoder']:<21} {size:>7.2f}  {row['evidence']}"
+        )
+    print(f"{len(hits)} entries. GiB measures weight files on disk. Headers verify layout only.")
+    if any(x.get("vision_checked") for x in hits):
+        print(
+            "Text generation evidence does not certify image quality. See the image probes in systems/mistral."
+        )
+    if any(x["route"] == "draft" for x in hits):
+        print(
+            "Each draft needs a matching main checkpoint. Run models --task draft --json for target IDs."
+        )
 
 
 def doctor(argv):
@@ -41,7 +82,7 @@ def doctor(argv):
         prog="sonata doctor", description="Check local dependencies and files."
     )
     p.add_argument("checkpoint", type=Path, nargs="?")
-    p.add_argument("--headers", action="store_true", help="also validate local text weight headers")
+    p.add_argument("--headers", action="store_true", help="also validate local weight headers")
     args = p.parse_args(argv)
     if args.headers and (not args.checkpoint or not args.checkpoint.is_dir()):
         p.error("--headers needs a checkpoint directory")
@@ -82,15 +123,15 @@ def doctor(argv):
     if args.checkpoint:
         item = out["checkpoint"] = inspect_path(args.checkpoint)
         if args.headers:
-            if item["route"] != "text":
-                p.error("header audit is available for portable text checkpoints only")
+            if item["route"] not in CHECKPOINT_ROUTES:
+                p.error("header audit is available for supported checkpoints only")
             if not item["missing_shards"]:
                 from .audit import audit_local
 
                 item["headers"] = audit_local(args.checkpoint)
     print(json.dumps(out, indent=2))
     if args.checkpoint and (
-        item["route"] not in ("nano", "text")
+        item["route"] not in CHECKPOINT_ROUTES
         or item.get("missing_shards")
         or (args.headers and "torch_error" in out)
     ):
@@ -119,7 +160,6 @@ def tokenize(root, prompts, chat):
     native = native_tokenizer(root)
     if not path.is_file() and native is None:
         raise ValueError("missing tokenizer.json or official Mistral tokenizer")
-    tok = Tokenizer.from_file(str(path)) if path.is_file() else None
     inner = cfg.get("text_config", cfg)
 
     def special(name, default):
@@ -129,7 +169,13 @@ def tokenize(root, prompts, chat):
     if (root / "generation_config.json").is_file():
         stop = read_config(root / "generation_config.json").get("eos_token_id", stop)
     stops = stop if isinstance(stop, list) else [stop]
-    if tok is None:
+    # SentencePiece snapshots can contain a tokenizer.json with different
+    # leading-space behavior. Match the serving adapter when available.
+    if (
+        native is not None
+        and cfg.get("model_type") != "mamba2"
+        and (chat or not path.is_file() or importlib.util.find_spec("mistral_common"))
+    ):
         from .service import TextVocab
 
         adapter = TextVocab(native)
@@ -142,18 +188,9 @@ def tokenize(root, prompts, chat):
             adapter.chat([{"role": "user", "content": p}], None) if chat else adapter.encode(p)
             for p in prompts
         ]
-        return inputs, [adapter.eos], Decoder()
-    if chat and native is not None:
-        from mistral_common.protocol.instruct.messages import UserMessage
-        from mistral_common.protocol.instruct.request import ChatCompletionRequest
-        from mistral_common.tokens.tokenizers.mistral import MistralTokenizer
-
-        mistral = MistralTokenizer.from_file(str(native))
-
-        def encode(prompt):
-            request = ChatCompletionRequest(messages=[UserMessage(content=prompt)])
-            return list(mistral.encode_chat_completion(request).tokens)
-    elif chat:
+        return inputs, list(dict.fromkeys([adapter.eos, *stops])), Decoder()
+    tok = Tokenizer.from_file(str(path))
+    if chat:
         from transformers import AutoTokenizer
 
         fmt = AutoTokenizer.from_pretrained(
@@ -182,11 +219,17 @@ def generate(argv):
     p.add_argument("checkpoint", type=Path)
     p.add_argument("--prompt", action="append", required=True, help="repeat for concurrent prompts")
     p.add_argument("--chat", action="store_true", help="use the checkpoint's local chat template")
+    p.add_argument("--image", type=Path, help="one local image with a single chat prompt (queued)")
     p.add_argument("--devices", default="auto", help="auto, cpu, cuda:0, or e.g. cuda:0,cpu,cuda:1")
     p.add_argument("--layers", type=int, nargs="+", help="number of layers per explicit device")
     p.add_argument("--dtype", choices=["auto", "float32", "float16", "bfloat16"], default="auto")
     p.add_argument("--max-new-tokens", type=int, default=64)
     p.add_argument("--chunk", type=int, default=256, help="prefill chunk size")
+    p.add_argument(
+        "--routed-w4",
+        action="store_true",
+        help="device-side W4 expert dispatch for up to 16 decode rows (Triton)",
+    )
     p.add_argument(
         "--fast-prefill", action="store_true", help="optional CUDA W4 prompt kernels (Triton)"
     )
@@ -205,10 +248,18 @@ def generate(argv):
         help="per-stage budget for active routed experts, backed by local weights",
     )
     p.add_argument(
-        "--cpu-experts",
-        choices=["float32", "bfloat16"],
-        help="compute routed projections in host memory",
+        "--latent-kv",
+        action="store_true",
+        help="keep compact Mistral 4 key/value states between steps",
     )
+    p.add_argument(
+        "--cpu-experts",
+        choices=["float32", "bfloat16", "packed"],
+        help="compute routed projections in RAM. packed reads MXFP4 or NVFP4 on Linux with g++",
+    )
+    p.add_argument("--draft", type=Path, help="matching local Mistral EAGLE checkpoint")
+    p.add_argument("--draft-device", default="cpu", help="device for EAGLE, e.g. cpu or cuda:0")
+    p.add_argument("--draft-tokens", type=int, default=2, help="EAGLE lookahead per verification")
     p.add_argument("--plan-only", action="store_true")
     p.add_argument(
         "--execution",
@@ -233,8 +284,28 @@ def generate(argv):
 
     if a.threads:
         torch.set_num_threads(a.threads)
-    inputs, stops, tok = tokenize(a.checkpoint, a.prompt, a.chat)
-    c = TextConfig(cfg)
+    c = TextConfig(cfg).with_latent_kv(a.latent_kv)
+    if a.draft:
+        if (
+            a.image
+            or len(a.prompt) != 1
+            or a.execution not in ("auto", "queued")
+            or not 1 <= a.draft_tokens <= 16
+        ):
+            p.error("--draft requires one text prompt, queued execution and 1 to 16 proposals")
+        a.execution = "queued"
+    if a.image:
+        from .vision import image_prompt
+
+        if len(a.prompt) != 1 or a.execution not in ("auto", "queued"):
+            p.error("--image requires one prompt and queued execution")
+        if not (cfg.get("vision_config") or cfg.get("vision_encoder")):
+            p.error("the selected model has no vision encoder")
+        ids, pixels, adapter = image_prompt(a.checkpoint, a.image, a.prompt[0])
+        inputs, stops, tok = [ids], [adapter.eos], adapter.raw
+        a.execution = "queued"
+    else:
+        inputs, stops, tok = tokenize(a.checkpoint, a.prompt, a.chat)
     lengths = [len(x) + a.max_new_tokens - 1 for x in inputs]
     if max(lengths) > c.context:
         p.error("prompt plus generation exceeds the model context")
@@ -246,14 +317,18 @@ def generate(argv):
             if len(inputs) > 1 and max(lengths) * len(inputs) <= 2 * sum(lengths)
             else "queued"
         )
-    if c.recurrent:
+    if c.individual_cache:
         if a.execution not in ("auto", "queued"):
-            p.error("Mamba 2 supports queued inference")
+            p.error(f"{c.family} supports queued inference")
         mode = "queued"
     tokens = sum(lengths) if mode == "queued" else max(lengths) * len(lengths)
     if c.recurrent:
         tokens = len(inputs)
-    if c.experts and mode in ("graph", "replicas"):
+    if a.routed_w4 and not (c.experts and a.w4):
+        p.error("--routed-w4 requires a routed model and --w4")
+    if c.experts and (
+        mode == "replicas" or (mode == "graph" and not (a.routed_w4 and len(inputs) <= 16))
+    ):
         p.error("use queued or batch execution for data-dependent expert routing")
     if mode == "replicas":
         if a.expert_cache_mib is not None:
@@ -283,19 +358,67 @@ def generate(argv):
             parts.extend(shards)
     else:
         dtype, parts = choose(
-            c, a.devices, a.dtype, a.layers, tokens, a.w4, a.expert_cache_mib, a.cpu_experts
+            c,
+            a.devices,
+            a.dtype,
+            a.layers,
+            tokens,
+            a.w4,
+            a.expert_cache_mib,
+            a.cpu_experts,
+            sequences=len(inputs),
         )
     report = {"decoder": c.family, "dtype": str(dtype), "stages": [asdict(p) for p in parts]}
     report["execution"] = mode
+    if c.latent_kv:
+        report["latent_kv"] = True
+        report["kv_bytes_per_token"] = c.describe()["kv_bytes_per_token_bf16"] * (
+            2 if dtype == torch.float32 else 1
+        )
     if a.fast_prefill and not a.w4:
         p.error("--fast-prefill requires --w4")
     report["fast_prefill"] = a.fast_prefill
+    report["routed_w4"] = a.routed_w4
     report["w4_group"] = a.w4 or None
     report["expert_cache_mib"] = a.expert_cache_mib
     report["host_expert_bytes"] = host
+    report["file_backed_experts"] = a.cpu_experts == "packed"
+    if a.draft:
+        from .draft import Draft, footprint, speculative, validate
+        from .hardware import _host_budget
+
+        draft_params = read_config(a.draft)
+        validate(draft_params, c)
+        if a.draft_device not in ["cpu", *(f"cuda:{i}" for i in range(torch.cuda.device_count()))]:
+            p.error("invalid draft device")
+        draft_bytes = footprint(draft_params, dtype, max(lengths))
+        occupied = sum(s.bytes for s in parts if s.device == a.draft_device)
+        free = (
+            _host_budget() - host
+            if a.draft_device == "cpu"
+            else torch.cuda.mem_get_info(a.draft_device)[0]
+        )
+        if draft_bytes + occupied > free * 9 // 10:
+            p.error("insufficient combined target and draft budget on the selected draft device")
+        report["draft"] = {
+            "device": a.draft_device,
+            "bytes": draft_bytes,
+            "lookahead": a.draft_tokens,
+        }
+    if a.image:
+        report["image_shape"] = list(pixels.shape)
+        report["vision_device"] = parts[0].device
+        report["vision_memory_in_stage_estimate"] = False
     if a.plan_only:
         print(json.dumps(report, indent=2))
         return
+    extra = {}
+    if a.image:
+        from .vision import project
+
+        image = project(a.checkpoint, inputs[0], pixels, parts[0].device, dtype)
+        report["image_tokens"] = len(image.positions)
+        extra["images"] = [image]
     if not a.json:
         print(json.dumps(report), file=sys.stderr)
     if mode == "replicas":
@@ -319,6 +442,8 @@ def generate(argv):
             w4=a.w4,
             expert_cache_mib=a.expert_cache_mib,
             cpu_experts=a.cpu_experts,
+            routed_w4=a.routed_w4,
+            latent_kv=a.latent_kv,
             fast_prefill=a.fast_prefill,
         )
         if mode != "queued":
@@ -326,16 +451,32 @@ def generate(argv):
 
             net = TextBatch(net, len(inputs), max(lengths), capture=mode == "graph")
     try:
-        outputs = net.generate_many(
-            inputs, max_new_tokens=a.max_new_tokens, stop=stops, chunk_size=a.chunk
-        )
+        if a.draft:
+            draft = Draft.load(a.draft, net, a.draft_device)
+            out, stats = speculative(
+                net, draft, inputs[0], a.max_new_tokens, stops, a.chunk, a.draft_tokens
+            )
+            report["draft"].update(stats)
+            outputs = [out]
+        else:
+            outputs = net.generate_many(
+                inputs, max_new_tokens=a.max_new_tokens, stop=stops, chunk_size=a.chunk, **extra
+            )
     finally:
         if a.expert_cache_mib is not None:
             model = net if mode == "queued" else net.model
             report["expert_cache"] = model.expert_stats()
             model.close()
     report["outputs"] = [
-        {"text": tok.decode(ids, skip_special_tokens=True), "token_ids": ids} for ids in outputs
+        {
+            "text": (
+                tok.decode([i for i in ids if i not in stops])
+                if a.image
+                else tok.decode(ids, skip_special_tokens=True)
+            ),
+            "token_ids": ids,
+        }
+        for ids in outputs
     ]
     if a.json:
         print(json.dumps(report, ensure_ascii=False))

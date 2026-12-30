@@ -20,8 +20,8 @@ def candidate(p):
     )
 
 
-def convert(p):
-    if not candidate(p):
+def convert(p, *, draft=False):
+    if not draft and not candidate(p):
         raise ValueError("unsupported original checkpoint")
     t = {
         "model_type": "mistral",
@@ -92,11 +92,11 @@ def convert(p):
             routed_scaling_factor=moe["routed_scale"],
             rope_interleave=True,
         )
-    elif p.get("kv_lora_rank"):
+    elif p.get("kv_lora_rank") and not draft:
         raise ValueError("unexpected MLA in a dense checkpoint")
     if p.get("yarn"):
         yarn = p["yarn"]
-        if yarn.get("apply_scale") is not False:
+        if not draft and yarn.get("apply_scale") is not False:
             raise ValueError("unsupported YaRN gain")
         t["rope_parameters"] = {
             "rope_type": "yarn",
@@ -104,7 +104,7 @@ def convert(p):
             "beta_fast": yarn["beta"],
             "beta_slow": yarn["alpha"],
             "mscale": 1,
-            "mscale_all_dim": 1,
+            "mscale_all_dim": 0 if yarn.get("apply_scale") else 1,
             "rope_theta": p["rope_theta"],
             "original_max_position_embeddings": yarn["original_max_position_embeddings"],
             "llama_4_scaling_beta": (p.get("llama_4_scaling") or {}).get("beta", 0),
@@ -137,6 +137,8 @@ _PROJ = {"gate_proj": "w1", "down_proj": "w2", "up_proj": "w3"}
 
 
 def original_name(key):
+    if key.startswith("archive."):
+        return key.removeprefix("archive.")
     if key in _DIRECT:
         return _DIRECT[key]
     m = re.fullmatch(r"model\.(layers\.\d+\.)(.+)\.weight", key)
@@ -157,15 +159,17 @@ class Original:
         self.block = block
 
     def key(self, name):
-        for suffix in ("_packed", "_global_scale", "_scale"):
+        for suffix in ("_packed", "_global_scale", "_scale", "_scale_2"):
             if name.endswith(".weight" + suffix):
                 raw = original_name(name.removesuffix(suffix))
                 return raw + suffix if raw else None
         if name.endswith(".weight_scale_inv"):
             raw = original_name(name.removesuffix("_scale_inv"))
             if raw:
-                return raw.removesuffix("weight") + (
-                    "weight_scale" if self.block else "qscale_weight"
+                return (
+                    raw + "_scale"
+                    if self.block and raw + "_scale" in self.source
+                    else raw.removesuffix("weight") + "qscale_weight"
                 )
         return original_name(name)
 

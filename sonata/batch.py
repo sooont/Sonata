@@ -14,6 +14,8 @@ class _Part:
     """All rows share physical time, but each has a different start offset and rotary position."""
 
     def __init__(self, model, index, rows, limit, capture, *, split_kv=False):
+        if model.config.individual_cache:
+            raise ValueError(f"{model.config.family} requires queued inference")
         self.model = model
         self.index = index
         self.split_kv = split_kv
@@ -136,7 +138,7 @@ class TextBatch:
             raise ValueError("Mamba 2 uses the queued runner")
         if rows < 1 or capacity < 1 or capacity > model.config.context:
             raise ValueError("invalid slot or token capacity")
-        if capture and model.config.experts:
+        if capture and model.config.experts and not (model.routed_w4 and rows <= 16):
             raise ValueError("dynamic expert selection requires eager batches")
         if capture and not any(d.type == "cuda" for d, _ in model.stages):
             raise ValueError("CUDA graph mode requires at least one CUDA stage")

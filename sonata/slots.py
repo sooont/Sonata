@@ -105,7 +105,7 @@ class Slots:
             raise ValueError("invalid slot count or context")
         c = model.config
         if split_kv and (
-            c.recurrent
+            c.individual_cache
             or c.head != 128
             or c.value != 128
             or not 1 < c.heads // c.kv <= 16
@@ -129,7 +129,7 @@ class Slots:
             raise ValueError("prompt buckets require one dense stage per replica")
         if any(type(v) is not int or not 1 <= v <= capacity for v in prompt_buckets):
             raise ValueError("invalid prompt bucket")
-        if model.config.recurrent:
+        if model.config.individual_cache:
             return
         for n, (_, layers) in enumerate(model.stages):
             part = _Part(
@@ -137,7 +137,7 @@ class Slots:
                 n,
                 count,
                 capacity + 1,
-                capture and not model.config.experts,
+                capture and (not model.config.experts or (model.routed_w4 and count <= 16)),
                 split_kv=split_kv,
             )
             for i, buf in zip(layers, part.kv, strict=True):
@@ -170,7 +170,7 @@ class Slots:
         cache = self.caches[slot]
         if reset:
             cache.length = 0
-            if self.model.config.recurrent:
+            if self.model.config.individual_cache:
                 cache.slots = [None] * self.model.config.layers
         return self.model.forward(ids, cache, last_only=True)
 
@@ -191,7 +191,7 @@ class Slots:
             tokens[i] = token
             positions[i] = pos
             high = max(high, pos + 1)
-        if self.model.config.recurrent:
+        if self.model.config.individual_cache:
             return torch.cat(
                 [self.model.forward([token], self.caches[i], last_only=True) for i, token in items]
             )

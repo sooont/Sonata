@@ -1,0 +1,2484 @@
+{
+  "mistralai/Codestral-22B-v0.1": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "146eb69fee5ff9a93a248ad53f2c5fa79eef281b017be66d4f7fe2eab2cfd8a3",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "71c3c7714ddd534860ff7f697801da0058409ee4a5bdd85a6b72526888832123",
+      "generation_config.json": "b4669f1b8f4185324bd9b12a69e85a1ad2289bc48111ef739cfaaea3bba6b0a9",
+      "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+      "tokenizer.json": "5bbd20ebc1349f5e40b5e585330c6eb100810586de46ea22c830f7861eaa1fcc",
+      "tokenizer.model": "9addc8bdce5988448ae81b729336f43a81262160ae8da760674badab9d4c7d33",
+      "tokenizer.model.v3": "9addc8bdce5988448ae81b729336f43a81262160ae8da760674badab9d4c7d33",
+      "tokenizer_config.json": "118dd5d630698769e1c82699ad3afc960fb701cf4fd43aff6a08ad725af37675"
+    },
+    "model_vocabulary": 32768,
+    "multi_length": 32,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "c4573af4010711ca9304d134ad805ec636aafdbcf11113e8c120ae9156bae65b",
+    "revision": "28b1c1a51dabe9d86ca8c41420ada1984632498f",
+    "source": "tokenizer.model.v3",
+    "valid_ids": true,
+    "vocabulary": 32768
+  },
+  "mistralai/Devstral-2-123B-Instruct-2512": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "8e05d88ba5d5a6af2159e5f1cdc6a72074d1144c0059bafd28c10dac973010df",
+      "config.json": "d40a3780cfd0477ddbd34c6dbc21505f039727c683f1f888be121dca2fa19a4b",
+      "generation_config.json": "1256c96a85a946ee4995fbbd661c6fc0cfb3b1173e0d145cbe65ddafb983d353",
+      "tekken.json": "6ef8c9319fa10cc90fb7ccf646fba03e766400106c23bf67d2a18233e0f52ec8",
+      "tokenizer.json": "99cf274236c60277fcfad861a5a1007518687ad06ba8938760f50b55ffa0b1ef",
+      "tokenizer_config.json": "611aa4c29a3315e50b4216b5caca03f2dd4e5eba4c318289df4d827a32aa458e"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "9e1ea36ef022e0eeee598f0edbd27a54b8e09334",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Devstral-Small-2-24B-Instruct-2512": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "9fba11fc7a30628a56b8fdb633f8eeb8c56ce9bd6ba20959f6e63a2dff8e5ed2",
+      "config.json": "8d570ae877badd9ff5442afdc726385aba07f5757ba875a7491bde9549457e72",
+      "generation_config.json": "c5ee59a086c5504838db2a66cafdf04d10aac11cb021dd4e92a15946645c2dda",
+      "tekken.json": "600bb27946565481ecf51ba8aee252e49b9a68507866080ac9c30185bb312843",
+      "tokenizer.json": "99cf274236c60277fcfad861a5a1007518687ad06ba8938760f50b55ffa0b1ef",
+      "tokenizer_config.json": "b4888324bec5bc9317e00d45f634f830cde556cfc878999ff2d8e578963c9b14"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "d9ff3a2e073c5593f4d4fef4513eb067e862839f",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Devstral-Small-2505": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "1cc8c0ff7a35a6dd6a3995eea5b6d480691636841982f1d19d303239da6c86e3",
+      "generation_config.json": "46a6e46680317fe06de9a5e1b2bcc4cf2965245b4994dab4600ba4be4860f1b8",
+      "tekken.json": "c4b90a968dbc67ef3975129d0b78a2e3cbb6bea340ab9205f22e8a0308b1ffc5"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "c2a9d81a2989af566682b4cecc828c84556076c5",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Devstral-Small-2507": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "868bdb4e07afca5d86dc0a874f11ede7ff586b1aaa6e3edfc2e82ec3ad771a1b",
+      "generation_config.json": "86acf1e8f5d32e7c25ce501b6d9b6152f4eaf8659e5cea9907ad58d50ba4cc47",
+      "tekken.json": "839c48629ff570bd664586800aa3ee17ee628f56efc7fd8e145cc01467a1c188"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "bd165ab26cebbcc2eea2c4ecbfc07f3ac42b3c39",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Leanstral-1.5-119B-A6B": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "1acab959fb9fef40be4eb639c8c4f2dfa502e3805decda8cc8713490966b9632",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "ee1b8417a51ec32e0d44e4387b5d1e4e45252b3e59ebaf6c0f787262ed32d687",
+      "params.json": "93f5e26c0d88ccf6f46f3a6e7794f1c9e082f66e43980688dcde1a6ca973d0c9",
+      "tekken.json": "b1272b956bd6edd2d2c674c76896c7661308c9e723997b0afb55ecb429cb5dc7",
+      "tokenizer.json": "2ba5b3330fd84d5376fcca797cfb3b42eee6241ce23e3271e6fb2a115a8751bd",
+      "tokenizer_config.json": "98e7ddc8beb9776d8735be0e1d15ab8a903d279a0d0ccf917b494a81cde51ffb"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 43,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "bd2ed6eadc8dcf9dc9a1f206c17388bcf558c8b9",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Leanstral-2603": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "1acab959fb9fef40be4eb639c8c4f2dfa502e3805decda8cc8713490966b9632",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "ee1b8417a51ec32e0d44e4387b5d1e4e45252b3e59ebaf6c0f787262ed32d687",
+      "params.json": "d18e00ba8bd5722364cb629ea541c56b3b49ff0780f35a203b04c87291fbd535",
+      "tekken.json": "b1272b956bd6edd2d2c674c76896c7661308c9e723997b0afb55ecb429cb5dc7",
+      "tokenizer.json": "2ba5b3330fd84d5376fcca797cfb3b42eee6241ce23e3271e6fb2a115a8751bd",
+      "tokenizer_config.json": "98e7ddc8beb9776d8735be0e1d15ab8a903d279a0d0ccf917b494a81cde51ffb"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 43,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "3725fd3caf15b4ac765b4fa6f75352dc064492c2",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Magistral-Small-2506": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "92fee9e7d530377df3510b8ec683cccbb8c93d59ecdb1cd7fb6012d924214126",
+      "generation_config.json": "e3ad524b57740347c31ac7bd416181d31fd70b625378f9e73886469f5a264c73",
+      "tekken.json": "85a515798166e759a4cded03b01373dd6bf3c4e801c4e03a989169ddc09cac08"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "ad2fce5b4113139e1877dcadfd826c9262ad8e8c",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Magistral-Small-2507": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "ab25eb9aa14094c059cb744848bec87cf8682bed7eb6d82e91ad2ae9309b93cc",
+      "generation_config.json": "0805b167d9e608d9ce79597306a0a9a5d74813f88542a0a720216edcb9d45781",
+      "tekken.json": "93a2d5af491c61f0b8f5233a1c0b91e5edb7332bf6000038f06a9b3ab92bfe8d"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "b3583a426ca23186681c4297926dfe9219be6161",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Magistral-Small-2509": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "c1684445dc6f3d92415403e6790d909970da46059c6a90909466ad783d069182",
+      "generation_config.json": "5969a7e1a879e1faf398b5ef7c159bb37bdfe564966a82b7c039b8f1a144aa09",
+      "tekken.json": "05e051a32ae9d6333459da0083d36507116334fc85378321cfb32dfff7187531"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "a31cc96ab10cf19bc42c628fedf1e359e0853c49",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mamba-Codestral-7B-v0.1": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "a94d3844139645f0e22ff98f1696329e811655421fd0a81076e2efee9fa828a7",
+      "generation_config.json": "2167df92f41e94836fa1ed12a7d0f30c5a826822b6894fb60dce65f7224b403a",
+      "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+      "tokenizer.json": "f9fb70f3b36291190d91add421a062b42ef517d43cdd2e1f32ca19e84096b4ca",
+      "tokenizer.model": "59f95e28944c062244741268596badc900df86c7f5ded05088d2da22a7379e06",
+      "tokenizer.model.v3": "59f95e28944c062244741268596badc900df86c7f5ded05088d2da22a7379e06",
+      "tokenizer_config.json": "c9b9bc491a0c198f87a7925e65657eda7544f4dbd218ffae0731bcedd03e0cae"
+    },
+    "model_vocabulary": 32768,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "c4573af4010711ca9304d134ad805ec636aafdbcf11113e8c120ae9156bae65b",
+    "revision": "4f086c08c1e0f07bdc50ca25125dbbf7475d21da",
+    "source": "tokenizer.json",
+    "valid_ids": true,
+    "vocabulary": 32768
+  },
+  "mistralai/Mathstral-7B-v0.1": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "146eb69fee5ff9a93a248ad53f2c5fa79eef281b017be66d4f7fe2eab2cfd8a3",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "f84c13c65a872bdbb774877f7df6980ff6ff70f894d35ec15ec898c5ac8bfb92",
+      "generation_config.json": "c052c7f6082ca59fbee5478371f6dd18cbd9ec059b657f8081ff165deb9ea0fa",
+      "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+      "tokenizer.json": "9af882e8e5c737c2062f6ae3dfdf113622400951677c9514a3219b25de42d0a7",
+      "tokenizer.model": "59f95e28944c062244741268596badc900df86c7f5ded05088d2da22a7379e06",
+      "tokenizer.model.v3": "59f95e28944c062244741268596badc900df86c7f5ded05088d2da22a7379e06",
+      "tokenizer_config.json": "37cdc88f98be26a84712dc72d779016a71b3cb808a1db648ac9e05ad106f8b45"
+    },
+    "model_vocabulary": 32768,
+    "multi_length": 32,
+    "previous_raw_equal": [
+      false,
+      false,
+      false,
+      false
+    ],
+    "previous_raw_sha256": "4aadc2c283387cbc4dd0bf13d66773f9f5f0633e29f61da687840b1eb16f1386",
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "c4573af4010711ca9304d134ad805ec636aafdbcf11113e8c120ae9156bae65b",
+    "revision": "ec3a48484ef241dfe03282edcb0f25e564923823",
+    "source": "tokenizer.model.v3",
+    "valid_ids": true,
+    "vocabulary": 32768
+  },
+  "mistralai/Ministral-3-14B-Base-2512": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "b1897778395bb1795489a048ebde2e6d216eee21014ce9c18193d15f097454a6",
+      "generation_config.json": "e0923390059f84a9180b00e5501778acc45ea9856cd7f2fd68208b360927c677",
+      "special_tokens_map.json": "486a0ad6c426d698f63d5332a78923f0529789f6f0a32fbc86433cd7dcc14693",
+      "tekken.json": "e29d19ea32eb7e26e6c0572d57cb7f9eca0f4420e0e0fe6ae1cf3be94da1c0d6",
+      "tokenizer.json": "577575622324b2e099e2648be26bdeb5e5815ffe66d7004e9e3ddbf421db6bf1",
+      "tokenizer_config.json": "f3a437d1214f6b61c8eae19d1256b0ebbf567793f6dcc1f63f4a30b829f85235"
+    },
+    "model_vocabulary": 131072,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "5b0ceedbb42dff466ae60b258ba296f32da51384",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Ministral-3-14B-Instruct-2512": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "17fc5d68ccf26cfaabcd1de8c00d57b2ab3a232c13c6b4db628a5a9e700a2f3c",
+      "config.json": "fc51295bdc0b39c015c9c3ca5d649de183eae73a23b8cbab1a0e055be8d5fa04",
+      "generation_config.json": "e0923390059f84a9180b00e5501778acc45ea9856cd7f2fd68208b360927c677",
+      "tekken.json": "600bb27946565481ecf51ba8aee252e49b9a68507866080ac9c30185bb312843",
+      "tokenizer.json": "99cf274236c60277fcfad861a5a1007518687ad06ba8938760f50b55ffa0b1ef",
+      "tokenizer_config.json": "b4888324bec5bc9317e00d45f634f830cde556cfc878999ff2d8e578963c9b14"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "d5c22c88d8d86ab6a1eb7a0a804720a111810dee",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Ministral-3-14B-Instruct-2512-BF16": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "17fc5d68ccf26cfaabcd1de8c00d57b2ab3a232c13c6b4db628a5a9e700a2f3c",
+      "config.json": "b1897778395bb1795489a048ebde2e6d216eee21014ce9c18193d15f097454a6",
+      "generation_config.json": "e0923390059f84a9180b00e5501778acc45ea9856cd7f2fd68208b360927c677",
+      "special_tokens_map.json": "0a5c981e8c5c6f8886ee007a6d4543a0be6b221cb9ca32a8709384a4c6fc8cbb",
+      "tekken.json": "600bb27946565481ecf51ba8aee252e49b9a68507866080ac9c30185bb312843",
+      "tokenizer.json": "d5f6046775b112f0e2d456ee9dba450684ab964fe5c4e231599bdc6773028135",
+      "tokenizer_config.json": "9ea1ba673223b06cbb2ad13af6c01b44aa45f2a17da7c7da7829048f325b41cc"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "e4cc03482199411cf0051723b3303e2c6a93c8b6",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Ministral-3-14B-Reasoning-2512": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "8f73d82f061c3b8fd3ea131f30444290cf30d5e7d05e49abc030d5cd75099492",
+      "config.json": "b1897778395bb1795489a048ebde2e6d216eee21014ce9c18193d15f097454a6",
+      "generation_config.json": "e0923390059f84a9180b00e5501778acc45ea9856cd7f2fd68208b360927c677",
+      "special_tokens_map.json": "486a0ad6c426d698f63d5332a78923f0529789f6f0a32fbc86433cd7dcc14693",
+      "tekken.json": "e29d19ea32eb7e26e6c0572d57cb7f9eca0f4420e0e0fe6ae1cf3be94da1c0d6",
+      "tokenizer.json": "577575622324b2e099e2648be26bdeb5e5815ffe66d7004e9e3ddbf421db6bf1",
+      "tokenizer_config.json": "9173dff2cc1cd902e26bc9fc2ff89a9e02044a68ffc1d6260a0b5b15b740dd60"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "5d85865c0abc856c74b7e34088d66660f3d6db40",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Ministral-3-3B-Base-2512": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "c89d1a0b4f237d2892ce911d1fe03e9e5a4834579f7149ebc715a4c3fa564214",
+      "generation_config.json": "e0923390059f84a9180b00e5501778acc45ea9856cd7f2fd68208b360927c677",
+      "special_tokens_map.json": "486a0ad6c426d698f63d5332a78923f0529789f6f0a32fbc86433cd7dcc14693",
+      "tekken.json": "e29d19ea32eb7e26e6c0572d57cb7f9eca0f4420e0e0fe6ae1cf3be94da1c0d6",
+      "tokenizer.json": "577575622324b2e099e2648be26bdeb5e5815ffe66d7004e9e3ddbf421db6bf1",
+      "tokenizer_config.json": "f3a437d1214f6b61c8eae19d1256b0ebbf567793f6dcc1f63f4a30b829f85235"
+    },
+    "model_vocabulary": 131072,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "6f9c4b12a95b139af68670a6713616b757923735",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Ministral-3-3B-Instruct-2512": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "cd8b19160e8547fc2530c40d191959144bd5c47a5f399628b413366f271416b1",
+      "config.json": "a9c3658d7bb45ab5be77e660d483a9d3f8a3d54bda2c69a1c576bdfefbc16be6",
+      "generation_config.json": "e0923390059f84a9180b00e5501778acc45ea9856cd7f2fd68208b360927c677",
+      "tekken.json": "600bb27946565481ecf51ba8aee252e49b9a68507866080ac9c30185bb312843",
+      "tokenizer.json": "99cf274236c60277fcfad861a5a1007518687ad06ba8938760f50b55ffa0b1ef",
+      "tokenizer_config.json": "b4888324bec5bc9317e00d45f634f830cde556cfc878999ff2d8e578963c9b14"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "d07744a1b69c36ce86636d90ac03c7ca710d40d4",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Ministral-3-3B-Instruct-2512-BF16": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "cd8b19160e8547fc2530c40d191959144bd5c47a5f399628b413366f271416b1",
+      "config.json": "c89d1a0b4f237d2892ce911d1fe03e9e5a4834579f7149ebc715a4c3fa564214",
+      "generation_config.json": "e0923390059f84a9180b00e5501778acc45ea9856cd7f2fd68208b360927c677",
+      "special_tokens_map.json": "0a5c981e8c5c6f8886ee007a6d4543a0be6b221cb9ca32a8709384a4c6fc8cbb",
+      "tekken.json": "600bb27946565481ecf51ba8aee252e49b9a68507866080ac9c30185bb312843",
+      "tokenizer.json": "d5f6046775b112f0e2d456ee9dba450684ab964fe5c4e231599bdc6773028135",
+      "tokenizer_config.json": "9ea1ba673223b06cbb2ad13af6c01b44aa45f2a17da7c7da7829048f325b41cc"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "ef287ce8b4b5f858eaf679e9d6402265beb8624f",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Ministral-3-3B-Reasoning-2512": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "8f73d82f061c3b8fd3ea131f30444290cf30d5e7d05e49abc030d5cd75099492",
+      "config.json": "c89d1a0b4f237d2892ce911d1fe03e9e5a4834579f7149ebc715a4c3fa564214",
+      "generation_config.json": "e0923390059f84a9180b00e5501778acc45ea9856cd7f2fd68208b360927c677",
+      "special_tokens_map.json": "486a0ad6c426d698f63d5332a78923f0529789f6f0a32fbc86433cd7dcc14693",
+      "tekken.json": "e29d19ea32eb7e26e6c0572d57cb7f9eca0f4420e0e0fe6ae1cf3be94da1c0d6",
+      "tokenizer.json": "577575622324b2e099e2648be26bdeb5e5815ffe66d7004e9e3ddbf421db6bf1",
+      "tokenizer_config.json": "9173dff2cc1cd902e26bc9fc2ff89a9e02044a68ffc1d6260a0b5b15b740dd60"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "e050096d628a3d9f2bd6ee4123ffe09c252edfab",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Ministral-3-8B-Base-2512": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "5aae04beb9f2a9949eb1df870cf47ba292012a066bdcdcb115a9ac43425f8086",
+      "generation_config.json": "e0923390059f84a9180b00e5501778acc45ea9856cd7f2fd68208b360927c677",
+      "special_tokens_map.json": "486a0ad6c426d698f63d5332a78923f0529789f6f0a32fbc86433cd7dcc14693",
+      "tekken.json": "e29d19ea32eb7e26e6c0572d57cb7f9eca0f4420e0e0fe6ae1cf3be94da1c0d6",
+      "tokenizer.json": "577575622324b2e099e2648be26bdeb5e5815ffe66d7004e9e3ddbf421db6bf1",
+      "tokenizer_config.json": "f3a437d1214f6b61c8eae19d1256b0ebbf567793f6dcc1f63f4a30b829f85235"
+    },
+    "model_vocabulary": 131072,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "d4883f9b36aa2e5d775730d3fdba3d30de51a8ef",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Ministral-3-8B-Instruct-2512": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "338c134a61cf54e1d250a8f6c2e974c788c14ae97dd6e7b2491d5446ec472490",
+      "config.json": "196c38570bb4bc8168a59cc0189c9a9b9974be8dcca6b46dfc109dbd250c01aa",
+      "generation_config.json": "e0923390059f84a9180b00e5501778acc45ea9856cd7f2fd68208b360927c677",
+      "tekken.json": "600bb27946565481ecf51ba8aee252e49b9a68507866080ac9c30185bb312843",
+      "tokenizer.json": "99cf274236c60277fcfad861a5a1007518687ad06ba8938760f50b55ffa0b1ef",
+      "tokenizer_config.json": "b4888324bec5bc9317e00d45f634f830cde556cfc878999ff2d8e578963c9b14"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "d2ff65a33fc5f72d77a65a2bc366feefd44ca320",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Ministral-3-8B-Instruct-2512-BF16": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "338c134a61cf54e1d250a8f6c2e974c788c14ae97dd6e7b2491d5446ec472490",
+      "config.json": "3953b565385881fe1e80980fa8f797ffef5dbcc170851b5f90d60ddcb1905f58",
+      "generation_config.json": "e0923390059f84a9180b00e5501778acc45ea9856cd7f2fd68208b360927c677",
+      "special_tokens_map.json": "0a5c981e8c5c6f8886ee007a6d4543a0be6b221cb9ca32a8709384a4c6fc8cbb",
+      "tekken.json": "600bb27946565481ecf51ba8aee252e49b9a68507866080ac9c30185bb312843",
+      "tokenizer.json": "d5f6046775b112f0e2d456ee9dba450684ab964fe5c4e231599bdc6773028135",
+      "tokenizer_config.json": "9ea1ba673223b06cbb2ad13af6c01b44aa45f2a17da7c7da7829048f325b41cc"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "fb3313d27dd71163eb24636a1845883489b542f2",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Ministral-3-8B-Reasoning-2512": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "8f73d82f061c3b8fd3ea131f30444290cf30d5e7d05e49abc030d5cd75099492",
+      "config.json": "5aae04beb9f2a9949eb1df870cf47ba292012a066bdcdcb115a9ac43425f8086",
+      "generation_config.json": "e0923390059f84a9180b00e5501778acc45ea9856cd7f2fd68208b360927c677",
+      "special_tokens_map.json": "486a0ad6c426d698f63d5332a78923f0529789f6f0a32fbc86433cd7dcc14693",
+      "tekken.json": "e29d19ea32eb7e26e6c0572d57cb7f9eca0f4420e0e0fe6ae1cf3be94da1c0d6",
+      "tokenizer.json": "577575622324b2e099e2648be26bdeb5e5815ffe66d7004e9e3ddbf421db6bf1",
+      "tokenizer_config.json": "9173dff2cc1cd902e26bc9fc2ff89a9e02044a68ffc1d6260a0b5b15b740dd60"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "f92c85ca4ef2ea45cb3f5ac7445ff8243a997460",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Ministral-8B-Instruct-2410": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "c675c1d724fdf951ba97b7241da3b1dab23371ab6af069f20c4001eaa0ce1dd6",
+      "generation_config.json": "8a23263756ef95ff6dd37ee2e5320c0074b0b7c8cc59a52ec3a4bf0feb619a11",
+      "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+      "tekken.json": "eccd1665d2e477697c33cb7f0daa6f6dfefc57a0a6bceb66d4be52952f827516",
+      "tokenizer.json": "d7edbeaf20dd7f571b5dd1c54d9ace4f9b6299127cc7ba2afb14a6d51a4a79a4",
+      "tokenizer_config.json": "7cf3f858feed324a6890898d95c208796b1a946e9841ee45e035ef84e9dc3699"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "2f494a194c5b980dfb9772cb92d26cbb671fce5a",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mistral-7B-Instruct-v0.1": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "2c0cc8f31fcd046c634865a11613f6a532d436f1acf3e2311a4b99a4135e4b4b",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "51f3f1e6ff53e0063ec18036401512c5f72ae2af2f443a166d558001db3057cc",
+      "config.json": "cf25cdf4719f181d1d1d371973285d9afe9afde0d0c6a6fd48de857555ce1e0d",
+      "generation_config.json": "afcf2a1da583dbeb66bb367a759713901e23ce19ed83ed8f5a21b0e877addd5b",
+      "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+      "tokenizer.json": "11c08db21487c885d8c792180f0be237f6a261b89a46f128a6a80a3aa4bd1720",
+      "tokenizer.model": "dadfd56d766715c61d2ef780a525ab43b8e6da4de6865bda3d95fdef5e134055",
+      "tokenizer_config.json": "9adb75efada72e6fc4cb654e2935fdd4e19a3b4968b15c305dc5a0f72e713d9e"
+    },
+    "model_vocabulary": 32000,
+    "multi_length": 42,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "ce00a6fb723bb9134d3979dc51add126679acbd30706109f8115b5b03b3a2c0f",
+    "revision": "b1e7b9fc50d01ccbe4a30510386aba6f6adb1806",
+    "source": "tokenizer.model",
+    "valid_ids": true,
+    "vocabulary": 32000
+  },
+  "mistralai/Mistral-7B-Instruct-v0.2": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "2c0cc8f31fcd046c634865a11613f6a532d436f1acf3e2311a4b99a4135e4b4b",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "51f3f1e6ff53e0063ec18036401512c5f72ae2af2f443a166d558001db3057cc",
+      "config.json": "2e97da1b1d2b7e7669f0991c186904538c27d4ea56c4fc74e89215e2b2013922",
+      "generation_config.json": "104f69e9625993a0839aff79b17f7a0aa73b0954ef8f7e7665aa50b5ef1d4454",
+      "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+      "tokenizer.json": "11c08db21487c885d8c792180f0be237f6a261b89a46f128a6a80a3aa4bd1720",
+      "tokenizer.model": "dadfd56d766715c61d2ef780a525ab43b8e6da4de6865bda3d95fdef5e134055",
+      "tokenizer_config.json": "9adb75efada72e6fc4cb654e2935fdd4e19a3b4968b15c305dc5a0f72e713d9e"
+    },
+    "model_vocabulary": 32000,
+    "multi_length": 42,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "ce00a6fb723bb9134d3979dc51add126679acbd30706109f8115b5b03b3a2c0f",
+    "revision": "f34bdf28eac2f42ef39caa783a0790ca99ba9bc8",
+    "source": "tokenizer.model",
+    "valid_ids": true,
+    "vocabulary": 32000
+  },
+  "mistralai/Mistral-7B-Instruct-v0.3": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "146eb69fee5ff9a93a248ad53f2c5fa79eef281b017be66d4f7fe2eab2cfd8a3",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "affafc6478ec0fd07a32f0ca57aa2fc57743f4d17d6730f86a96ac24d1507f99",
+      "generation_config.json": "b4669f1b8f4185324bd9b12a69e85a1ad2289bc48111ef739cfaaea3bba6b0a9",
+      "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+      "tokenizer.json": "e553af6fff7d7ad76e830608b218c5c0b0822998d5a1a96099a74cd3c1cb1a49",
+      "tokenizer.model": "37f00374dea48658ee8f5d0f21895b9bc55cb0103939607c8185bfd1c6ca1f89",
+      "tokenizer.model.v3": "37f00374dea48658ee8f5d0f21895b9bc55cb0103939607c8185bfd1c6ca1f89",
+      "tokenizer_config.json": "0533dec9cfe319163801b6618d0f3ec9cfa126b6288e3df5deca6e32acb09cd2"
+    },
+    "model_vocabulary": 32768,
+    "multi_length": 32,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "c4573af4010711ca9304d134ad805ec636aafdbcf11113e8c120ae9156bae65b",
+    "revision": "c170c708c41dac9275d15a8fff4eca08d52bab71",
+    "source": "tokenizer.model.v3",
+    "valid_ids": true,
+    "vocabulary": 32768
+  },
+  "mistralai/Mistral-7B-v0.1": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "cf25cdf4719f181d1d1d371973285d9afe9afde0d0c6a6fd48de857555ce1e0d",
+      "generation_config.json": "afcf2a1da583dbeb66bb367a759713901e23ce19ed83ed8f5a21b0e877addd5b",
+      "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+      "tokenizer.json": "11c08db21487c885d8c792180f0be237f6a261b89a46f128a6a80a3aa4bd1720",
+      "tokenizer.model": "dadfd56d766715c61d2ef780a525ab43b8e6da4de6865bda3d95fdef5e134055",
+      "tokenizer_config.json": "ddb008229511e51607002ffe28925001c4a9ca4177dc4de3a655d085cc610b99"
+    },
+    "model_vocabulary": 32000,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "ce00a6fb723bb9134d3979dc51add126679acbd30706109f8115b5b03b3a2c0f",
+    "revision": "27d67f1b5f57dc0953326b2601d68371d40ea8da",
+    "source": "tokenizer.model",
+    "valid_ids": true,
+    "vocabulary": 32000
+  },
+  "mistralai/Mistral-7B-v0.3": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "affafc6478ec0fd07a32f0ca57aa2fc57743f4d17d6730f86a96ac24d1507f99",
+      "generation_config.json": "b4669f1b8f4185324bd9b12a69e85a1ad2289bc48111ef739cfaaea3bba6b0a9",
+      "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+      "tokenizer.json": "e553af6fff7d7ad76e830608b218c5c0b0822998d5a1a96099a74cd3c1cb1a49",
+      "tokenizer.model": "37f00374dea48658ee8f5d0f21895b9bc55cb0103939607c8185bfd1c6ca1f89",
+      "tokenizer.model.v3": "37f00374dea48658ee8f5d0f21895b9bc55cb0103939607c8185bfd1c6ca1f89",
+      "tokenizer_config.json": "4b16ec9a87854359a282c521da82655cf96c91f53184d14612aa37deac34378e"
+    },
+    "model_vocabulary": 32768,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "c4573af4010711ca9304d134ad805ec636aafdbcf11113e8c120ae9156bae65b",
+    "revision": "caa1feb0e54d415e2df31207e5f4e273e33509b1",
+    "source": "tokenizer.model.v3",
+    "valid_ids": true,
+    "vocabulary": 32768
+  },
+  "mistralai/Mistral-Large-3-675B-Base-2512": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "params.json": "52b1c21cfa9cde9034da633b58e7e556acff9ae4957bc3b9b6f3aa83eb870a8e",
+      "special_tokens_map.json": "486a0ad6c426d698f63d5332a78923f0529789f6f0a32fbc86433cd7dcc14693",
+      "tekken.json": "e29d19ea32eb7e26e6c0572d57cb7f9eca0f4420e0e0fe6ae1cf3be94da1c0d6",
+      "tokenizer.json": "577575622324b2e099e2648be26bdeb5e5815ffe66d7004e9e3ddbf421db6bf1",
+      "tokenizer_config.json": "f3a437d1214f6b61c8eae19d1256b0ebbf567793f6dcc1f63f4a30b829f85235"
+    },
+    "model_vocabulary": 131072,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "3123f82420d99a7fc9313b2d69f9a0ab6cb6ab4d",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mistral-Large-3-675B-Instruct-2512": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "5a116e675b45579704c7e77a4aff62cf587862f87efe84584e5e2ba1d49c0ac0",
+      "params.json": "c142d4eb0664efe71df035bfa8cc1342438adef2352096c847790ec5cafd644c",
+      "special_tokens_map.json": "486a0ad6c426d698f63d5332a78923f0529789f6f0a32fbc86433cd7dcc14693",
+      "tekken.json": "e29d19ea32eb7e26e6c0572d57cb7f9eca0f4420e0e0fe6ae1cf3be94da1c0d6",
+      "tokenizer.json": "577575622324b2e099e2648be26bdeb5e5815ffe66d7004e9e3ddbf421db6bf1",
+      "tokenizer_config.json": "9173dff2cc1cd902e26bc9fc2ff89a9e02044a68ffc1d6260a0b5b15b740dd60"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "51330c9da67945183568346369a07be224e5e1b0",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mistral-Large-3-675B-Instruct-2512-BF16": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "params.json": "3650014886e85407ead65d238e82dabb057b67536dd35b6bb5d5a76d849cbf97",
+      "tekken.json": "e29d19ea32eb7e26e6c0572d57cb7f9eca0f4420e0e0fe6ae1cf3be94da1c0d6"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "d40f4a01762df1a55ad689849582b3a3d2b21a7b",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mistral-Large-3-675B-Instruct-2512-NVFP4": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "5a116e675b45579704c7e77a4aff62cf587862f87efe84584e5e2ba1d49c0ac0",
+      "params.json": "c8e3817171b33091d9e557bf1989f3ebf90953204b11e5ae4d0ad4581be568d6",
+      "special_tokens_map.json": "486a0ad6c426d698f63d5332a78923f0529789f6f0a32fbc86433cd7dcc14693",
+      "tekken.json": "e29d19ea32eb7e26e6c0572d57cb7f9eca0f4420e0e0fe6ae1cf3be94da1c0d6",
+      "tokenizer.json": "577575622324b2e099e2648be26bdeb5e5815ffe66d7004e9e3ddbf421db6bf1",
+      "tokenizer_config.json": "9173dff2cc1cd902e26bc9fc2ff89a9e02044a68ffc1d6260a0b5b15b740dd60"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "2f3376781cf6d0f98f271bac646dce31a10944e2",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mistral-Large-4-1T-A52B": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "aaabf9f3828ddd83b6af3640572b2d6e58c04aaf45b3592852d4d4800831962f",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "4d0bc924e5fce8da66601e50d9e5489647345782e96728cccc8c3ed2dc806a26",
+      "config.json": "3081fb94f5001f34a21e08437df710bb0b6423beada9184b566a8f5b1ee46277",
+      "generation_config.json": "a148d24a7d4a88a3f85a000c9c805e4903598b07144e61aef9bb1ab1bc27c85c",
+      "tekken.json": "cc05cc0f7d8ef11e61151df069ffa99499b040e29309006f7bac5a470b8ddb67",
+      "tokenizer.json": "23a444357919e98375ac640bdd08723430ba5965da96c5f920ee2bad2390dc3e",
+      "tokenizer_config.json": "a59f7d3adae11a22b54697829a32e2b7935c498b70e598cbffcb2de18a55cb35"
+    },
+    "model_vocabulary": 204800,
+    "multi_length": 38,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "fa632a38fc2e8ab8c7a8841aab264ea4d32d14e457e088951ff6ddf37f60fa7d",
+    "revision": "6c0166e17ab8a3d504ff1553804abec9fb0993dc",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 204800
+  },
+  "mistralai/Mistral-Large-4-1T-A52B-NVFP4": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "aaabf9f3828ddd83b6af3640572b2d6e58c04aaf45b3592852d4d4800831962f",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "4d0bc924e5fce8da66601e50d9e5489647345782e96728cccc8c3ed2dc806a26",
+      "generation_config.json": "a148d24a7d4a88a3f85a000c9c805e4903598b07144e61aef9bb1ab1bc27c85c",
+      "params.json": "c09dc9ea714c8de78f42f8a86dc6c1ecec039f8a8c465eb39cc33994f2f89cfd",
+      "tekken.json": "cc05cc0f7d8ef11e61151df069ffa99499b040e29309006f7bac5a470b8ddb67",
+      "tokenizer.json": "23a444357919e98375ac640bdd08723430ba5965da96c5f920ee2bad2390dc3e",
+      "tokenizer_config.json": "a59f7d3adae11a22b54697829a32e2b7935c498b70e598cbffcb2de18a55cb35"
+    },
+    "model_vocabulary": 204800,
+    "multi_length": 38,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "fa632a38fc2e8ab8c7a8841aab264ea4d32d14e457e088951ff6ddf37f60fa7d",
+    "revision": "b8897f6fc5e86fadd6ebd0bddf08fe99591790db",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 204800
+  },
+  "mistralai/Mistral-Large-Instruct-2411": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "694acd4814f12a5432f8641e7173cda357c8eb576ed8619b9afa6b9d07f0af17",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "eb227358842b16154743e5d1dfe5cc2862969627dd67af98da7374608aaf2ed2",
+      "config.json": "2c379704c86ffd8273b1aa9beae0ce20c4c36f47a0c86708efb5aa46c0ac7b74",
+      "generation_config.json": "575ef267f5f8e3d3df1334d6a78b2ccddf8c4aadebe84f6eaf0caf1b02473a90",
+      "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+      "tokenizer.json": "2482d54bc351bc5f9ccc899ffd51b8d6cbe0fc1987e8a81a2d7c3670c0b666fc",
+      "tokenizer.model": "1b968b8dc352f42192367337c78ccc61e1eaddc6d641a579372d4f20694beb7a",
+      "tokenizer_config.json": "f722a8744e4c6769f7a80354a196ccee774a1f6e43bad15a9d9f948bdaa77c96"
+    },
+    "model_vocabulary": 32768,
+    "multi_length": 42,
+    "previous_raw_equal": [
+      false,
+      false,
+      false,
+      false
+    ],
+    "previous_raw_sha256": "4aadc2c283387cbc4dd0bf13d66773f9f5f0633e29f61da687840b1eb16f1386",
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "c4573af4010711ca9304d134ad805ec636aafdbcf11113e8c120ae9156bae65b",
+    "revision": "d1490ce9ce24d80866a4d7269f1b67fc0c07829f",
+    "source": "tokenizer.model",
+    "valid_ids": true,
+    "vocabulary": 32768
+  },
+  "mistralai/Mistral-Medium-3.5-128B": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "1acab959fb9fef40be4eb639c8c4f2dfa502e3805decda8cc8713490966b9632",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "5d2b90b54e6809a9c217616063ddae3aa5ad147f15177429ec0c297fe3ffdcd1",
+      "config.json": "6ebadc48e3bdfff1a6a0b863530c68c9725a49eecd21c0527bdcb21b822f4d71",
+      "generation_config.json": "a107bf29bb85bd142694b293f41f5984176c598c8c3a3bc47f1f5ac8008bf89e",
+      "tekken.json": "b1272b956bd6edd2d2c674c76896c7661308c9e723997b0afb55ecb429cb5dc7",
+      "tokenizer.json": "2ba5b3330fd84d5376fcca797cfb3b42eee6241ce23e3271e6fb2a115a8751bd",
+      "tokenizer_config.json": "39ccccf069dadac171095f3dd390fc8f9ea0e338449277117ef19f29c1ae6c5d"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 43,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "ff62230e1c990bdf05bbf6efa1c73fefe094ebf4",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mistral-Nemo-Base-2407": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "8a42669219f4caadedb891be88c34712572573d42b3d02d665d527f92d94ddfe",
+      "generation_config.json": "c052c7f6082ca59fbee5478371f6dd18cbd9ec059b657f8081ff165deb9ea0fa",
+      "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+      "tekken.json": "eccd1665d2e477697c33cb7f0daa6f6dfefc57a0a6bceb66d4be52952f827516",
+      "tokenizer.json": "e11c71726323d33da7b8d6f6f269f1988931c0a52b7122bcdd8c05042974e0db",
+      "tokenizer_config.json": "9d00d5a5310d73664463a50abefe9646a7f42d3a55f590edc4e967ff33e3e1e5"
+    },
+    "model_vocabulary": 131072,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "a4477a2f977929a969745b69bbd62e03043551a5",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mistral-Nemo-Instruct-2407": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "8a42669219f4caadedb891be88c34712572573d42b3d02d665d527f92d94ddfe",
+      "generation_config.json": "c052c7f6082ca59fbee5478371f6dd18cbd9ec059b657f8081ff165deb9ea0fa",
+      "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+      "tekken.json": "eccd1665d2e477697c33cb7f0daa6f6dfefc57a0a6bceb66d4be52952f827516",
+      "tokenizer.json": "e11c71726323d33da7b8d6f6f269f1988931c0a52b7122bcdd8c05042974e0db",
+      "tokenizer_config.json": "67f3aeef765b7d78012a081dba98efd4900cd2bac24eac182296841c7e2aef2a"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "04d8a90549d23fc6bd7f642064003592df51e9b3",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mistral-Nemo-Instruct-FP8-2407": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "params.json": "0f001ea5d6895299da9c31f036ca8717b88a83b4fa401f36b28e8ab918ee7452",
+      "tekken.json": "c604f35d1035f534519622c0ec83fed6184978d4fdee92a5bd2a50bc05438094"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "6779aca1e788775da2aab1af0a3e568535529962",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mistral-Small-24B-Base-2501": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "ff5f8d1747db4e16def20db719d867e74d0b764330249357351b2b44520b8001",
+      "generation_config.json": "9a9dd6051d3f284fda34eb6213bb076c54a397d9aa8e71a8e83ad8189b5c7678",
+      "special_tokens_map.json": "bde74f0f7948ef00aa485decf1b4fe87cdfeac7de42bf6a3258355a59eeebd01",
+      "tekken.json": "c4b90a968dbc67ef3975129d0b78a2e3cbb6bea340ab9205f22e8a0308b1ffc5",
+      "tokenizer.json": "b76085f9923309d873994d444989f7eb6ec074b06f25b58f1e8d7b7741070949",
+      "tokenizer_config.json": "3fb793934b725aba4abe0bcb878dacda62101bc1018f919158e19d8eaabd44dd"
+    },
+    "model_vocabulary": 131072,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "b0a2e4ed093c26997495ae625528f81ea04b749f",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mistral-Small-24B-Instruct-2501": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "9d80bd7c509e91dc10b115eb11318e85ae2776f02130d4e1387df5581a2db8ce",
+      "config.json": "ff5f8d1747db4e16def20db719d867e74d0b764330249357351b2b44520b8001",
+      "generation_config.json": "ba3438ca12420844b39264cc665c93f8ce16232dff902837791eaf80799ca457",
+      "special_tokens_map.json": "5bc5d1c106bf86895473568ef5211f3fde8415e6fdee039223d6db8ca52cbe01",
+      "tekken.json": "c4b90a968dbc67ef3975129d0b78a2e3cbb6bea340ab9205f22e8a0308b1ffc5",
+      "tokenizer.json": "b76085f9923309d873994d444989f7eb6ec074b06f25b58f1e8d7b7741070949",
+      "tokenizer_config.json": "90c3a1340c797e99c3d1656588019fca12c865740b44b29bea2ed6938478ddaa"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "8f4e4ef338fcc155464a42e15580e27a3bc91dd9",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mistral-Small-3.1-24B-Base-2503": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "ce3ec410cac74da358f786c574b73b6624c50c8bb876bcb628f06500fe07adcc",
+      "generation_config.json": "8e8cb26b98a0738d5ce154290725a4d7d65a577d3cfe586eb3cea4ebecf83105",
+      "special_tokens_map.json": "b3c48cf1c161c6d34ea2e14f92bb6b240c3b75c777b67a28463e1f810a2a4c28",
+      "tekken.json": "c604f35d1035f534519622c0ec83fed6184978d4fdee92a5bd2a50bc05438094",
+      "tokenizer.json": "b76085f9923309d873994d444989f7eb6ec074b06f25b58f1e8d7b7741070949",
+      "tokenizer_config.json": "85d2cc5ea2cddee01ddd36fe98a2eed62d85e78c8b049ea93ee0b2ae4c2c8e5e"
+    },
+    "model_vocabulary": 131072,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "ba6496e3dce1d0bdc93848804b1d4b9d5f3c57bc",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mistral-Small-3.1-24B-Instruct-2503": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "cf12be1037dcb97b730227f70fb7a996c9b0ea5a153ae8d1b35472a8f2ef8fbd",
+      "config.json": "ce3ec410cac74da358f786c574b73b6624c50c8bb876bcb628f06500fe07adcc",
+      "generation_config.json": "8e8cb26b98a0738d5ce154290725a4d7d65a577d3cfe586eb3cea4ebecf83105",
+      "special_tokens_map.json": "c98562eff7be177aafa0bf23cacb9c86549aef1c4c60e91931bded3d70fe6f8f",
+      "tekken.json": "c604f35d1035f534519622c0ec83fed6184978d4fdee92a5bd2a50bc05438094",
+      "tokenizer.json": "b76085f9923309d873994d444989f7eb6ec074b06f25b58f1e8d7b7741070949",
+      "tokenizer_config.json": "ecb7e794c04fa31aa6d8e0756457f5dc084b5443a30fad0d5abfb0ad770d8e91"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "6422280d08bb8453a133c022ef110d6fdef41559",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mistral-Small-3.2-24B-Instruct-2506": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "01ab910a5dda7995709cc355d094eabb8094b78d49240cd167188606c3ff5edb",
+      "generation_config.json": "c50a5d04193268ef15515bc359dee0d2fccface4b70b1f11b1431d6587ee1386",
+      "tekken.json": "6e2501687ccd0e1f30f36319eaf2b46958b897811e246cd8eb5d385b9e3de7d1"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "95a6d26c4bfb886c58daf9d3f7332c857cb27b43",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mistral-Small-4-119B-2603": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "1acab959fb9fef40be4eb639c8c4f2dfa502e3805decda8cc8713490966b9632",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "e1ac482f1ae320e20974c60a8b09f7cd6477366f189ba81459789154961eb6cb",
+      "config.json": "113ea221dcf0dc7adc2af52ad84933a5830b663b679a4753a78a98f757de8737",
+      "generation_config.json": "28133232e34985995465918c59046b361186c9a707cfc4de90571fac028cb2f5",
+      "tekken.json": "b1272b956bd6edd2d2c674c76896c7661308c9e723997b0afb55ecb429cb5dc7",
+      "tokenizer.json": "2ba5b3330fd84d5376fcca797cfb3b42eee6241ce23e3271e6fb2a115a8751bd",
+      "tokenizer_config.json": "98e7ddc8beb9776d8735be0e1d15ab8a903d279a0d0ccf917b494a81cde51ffb"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 43,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "7ecb947bde3885a67436a956c76681660eb32456",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mistral-Small-4-119B-2603-NVFP4": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "1acab959fb9fef40be4eb639c8c4f2dfa502e3805decda8cc8713490966b9632",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "e1ac482f1ae320e20974c60a8b09f7cd6477366f189ba81459789154961eb6cb",
+      "params.json": "45eabcec1cfb3c2dc1e90f93a2395008ec82f7dd458d12b0b8c9e0aadb6c503d",
+      "tekken.json": "b1272b956bd6edd2d2c674c76896c7661308c9e723997b0afb55ecb429cb5dc7",
+      "tokenizer.json": "2ba5b3330fd84d5376fcca797cfb3b42eee6241ce23e3271e6fb2a115a8751bd",
+      "tokenizer_config.json": "98e7ddc8beb9776d8735be0e1d15ab8a903d279a0d0ccf917b494a81cde51ffb"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 43,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "084d6258f872f17ebb2e0cd77bed0f1d5c1c1a73",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Mistral-Small-Instruct-2409": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "146eb69fee5ff9a93a248ad53f2c5fa79eef281b017be66d4f7fe2eab2cfd8a3",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "70c15d4425ce6ff538982782c5f59720dc7755b361051ee81bf9a7d5e3f341bd",
+      "generation_config.json": "b10e074267ec10c1cfed2f0cdbb9edff3f03aa739b9cc493af6b94e20b4149dc",
+      "special_tokens_map.json": "4452b845ab9ca2afa863f59f1411a959e8a32bb4334e264b0e71d5d17dd4dcb9",
+      "tokenizer.json": "8fde6dcab44aad1edbfea4b5f294ff2895d781794244d32697ee8f1ad0f8ddb0",
+      "tokenizer.model": "59f95e28944c062244741268596badc900df86c7f5ded05088d2da22a7379e06",
+      "tokenizer.model.v3": "59f95e28944c062244741268596badc900df86c7f5ded05088d2da22a7379e06",
+      "tokenizer_config.json": "1fb8a1bb8b483df27951efa6e6536c8ccf726e8895df28f952dbeb032df190d7"
+    },
+    "model_vocabulary": 32768,
+    "multi_length": 32,
+    "previous_raw_equal": [
+      false,
+      false,
+      false,
+      false
+    ],
+    "previous_raw_sha256": "4aadc2c283387cbc4dd0bf13d66773f9f5f0633e29f61da687840b1eb16f1386",
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "c4573af4010711ca9304d134ad805ec636aafdbcf11113e8c120ae9156bae65b",
+    "revision": "4600506f6b13c7ef89e61a54263f4c9bf483de30",
+    "source": "tokenizer.model.v3",
+    "valid_ids": true,
+    "vocabulary": 32768
+  },
+  "mistralai/Mixtral-8x22B-Instruct-v0.1": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "146eb69fee5ff9a93a248ad53f2c5fa79eef281b017be66d4f7fe2eab2cfd8a3",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "9c4a6138d84029ab666943613e3d5844d2ea8fd6149f44f77188c62e2915e0f5",
+      "generation_config.json": "afcf2a1da583dbeb66bb367a759713901e23ce19ed83ed8f5a21b0e877addd5b",
+      "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+      "tokenizer.json": "e553af6fff7d7ad76e830608b218c5c0b0822998d5a1a96099a74cd3c1cb1a49",
+      "tokenizer.model": "37f00374dea48658ee8f5d0f21895b9bc55cb0103939607c8185bfd1c6ca1f89",
+      "tokenizer.model.v3": "37f00374dea48658ee8f5d0f21895b9bc55cb0103939607c8185bfd1c6ca1f89",
+      "tokenizer_config.json": "0533dec9cfe319163801b6618d0f3ec9cfa126b6288e3df5deca6e32acb09cd2"
+    },
+    "model_vocabulary": 32768,
+    "multi_length": 32,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "c4573af4010711ca9304d134ad805ec636aafdbcf11113e8c120ae9156bae65b",
+    "revision": "cc88a6cc19fbd17d9f1c0ee0b0d70a748dce698d",
+    "source": "tokenizer.model.v3",
+    "valid_ids": true,
+    "vocabulary": 32768
+  },
+  "mistralai/Mixtral-8x22B-v0.1": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "289373ddfa7e553901931368a57ddf21b0065662cbaf7591e14f486d828e628e",
+      "generation_config.json": "d90538450467bfd74379882931354f442370a98602d55f215039d59aa78570b7",
+      "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+      "tokenizer.json": "11c08db21487c885d8c792180f0be237f6a261b89a46f128a6a80a3aa4bd1720",
+      "tokenizer.model": "dadfd56d766715c61d2ef780a525ab43b8e6da4de6865bda3d95fdef5e134055",
+      "tokenizer_config.json": "ddb008229511e51607002ffe28925001c4a9ca4177dc4de3a655d085cc610b99"
+    },
+    "model_vocabulary": 32000,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "ce00a6fb723bb9134d3979dc51add126679acbd30706109f8115b5b03b3a2c0f",
+    "revision": "e1cd34ff1747406fb2277635ed25242803009bc2",
+    "source": "tokenizer.model",
+    "valid_ids": true,
+    "vocabulary": 32000
+  },
+  "mistralai/Mixtral-8x7B-Instruct-v0.1": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "2c0cc8f31fcd046c634865a11613f6a532d436f1acf3e2311a4b99a4135e4b4b",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "51f3f1e6ff53e0063ec18036401512c5f72ae2af2f443a166d558001db3057cc",
+      "config.json": "9d56d04b36d0fd12ff54ae4c5bac769cc176e254e64ff71144614b6318b40793",
+      "generation_config.json": "40e6ecbcedfc2b67b7fa8ba37216c9546c18c00242020b2b34f0b58c3558f680",
+      "special_tokens_map.json": "6fa06efa2785e450051989a6f8fb4416b10149ded485ddd3f127a40734f5cfd0",
+      "tokenizer.json": "11c08db21487c885d8c792180f0be237f6a261b89a46f128a6a80a3aa4bd1720",
+      "tokenizer.model": "dadfd56d766715c61d2ef780a525ab43b8e6da4de6865bda3d95fdef5e134055",
+      "tokenizer_config.json": "9adb75efada72e6fc4cb654e2935fdd4e19a3b4968b15c305dc5a0f72e713d9e"
+    },
+    "model_vocabulary": 32000,
+    "multi_length": 42,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "ce00a6fb723bb9134d3979dc51add126679acbd30706109f8115b5b03b3a2c0f",
+    "revision": "602298b38fe326f77cfaa480a57cd0494aaf3bfb",
+    "source": "tokenizer.model",
+    "valid_ids": true,
+    "vocabulary": 32000
+  },
+  "mistralai/Mixtral-8x7B-v0.1": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "config.json": "9d56d04b36d0fd12ff54ae4c5bac769cc176e254e64ff71144614b6318b40793",
+      "generation_config.json": "40e6ecbcedfc2b67b7fa8ba37216c9546c18c00242020b2b34f0b58c3558f680",
+      "special_tokens_map.json": "96bdbb8504d9967606e5f661ccc7cbbac44a3661af863a7a58614670a0ccab33",
+      "tokenizer.json": "fc4f0bd70b3709312d9d1d9e5ba674794b6bc5abc17429897a540f93882f25fc",
+      "tokenizer.model": "dadfd56d766715c61d2ef780a525ab43b8e6da4de6865bda3d95fdef5e134055",
+      "tokenizer_config.json": "747ec99bae3fd9d7bf9c3b9172e5ca0d82ca0d23d64a58ef1752b612f196817b"
+    },
+    "model_vocabulary": 32000,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "ce00a6fb723bb9134d3979dc51add126679acbd30706109f8115b5b03b3a2c0f",
+    "revision": "fc7ac94680e38d7348cfa806e51218e6273104b0",
+    "source": "tokenizer.model",
+    "valid_ids": true,
+    "vocabulary": 32000
+  },
+  "mistralai/NemoChonk-Flash-422B-A24B-Preview": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "aaabf9f3828ddd83b6af3640572b2d6e58c04aaf45b3592852d4d4800831962f",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "params.json": "3221b7d58b504dac6e2761ea38259f5373edddf5edf35be4f7c6245cc1b7fc65",
+      "tekken.json": "27aeaa4a09f008272de4fb4636d39e11822ac0fe6b6c7431344a191d8f1bb70c"
+    },
+    "model_vocabulary": 262144,
+    "multi_length": 38,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "fa632a38fc2e8ab8c7a8841aab264ea4d32d14e457e088951ff6ddf37f60fa7d",
+    "revision": "5941d164b2d55751022d52304750b9878eafac29",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 262144
+  },
+  "mistralai/NemoChonk-Nano-95B-A7B-Preview": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "aaabf9f3828ddd83b6af3640572b2d6e58c04aaf45b3592852d4d4800831962f",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "params.json": "71eac6d54e6636845b090254b840e7950992e0be5ff4a0fe0ef5e8fa03b4a297",
+      "tekken.json": "27aeaa4a09f008272de4fb4636d39e11822ac0fe6b6c7431344a191d8f1bb70c"
+    },
+    "model_vocabulary": 262144,
+    "multi_length": 38,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "fa632a38fc2e8ab8c7a8841aab264ea4d32d14e457e088951ff6ddf37f60fa7d",
+    "revision": "001e8a39c5a0559a4da5683056bcc5547f0a2a18",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 262144
+  },
+  "mistralai/Pixtral-12B-2409": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "params.json": "43507196e4bffb6a6fdf6b37a6c44eab3c9954ad28a0d485dee16195ac79b1e4",
+      "tekken.json": "386b1f98fba69b38c3de512a4eb602dc69a95dae0e54e6ce048ea3e29a2627a8"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "a5ca2b7a9421a35ea24411c46e970758b8d3c6a7",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Pixtral-12B-Base-2409": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "params.json": "43507196e4bffb6a6fdf6b37a6c44eab3c9954ad28a0d485dee16195ac79b1e4",
+      "tekken.json": "386b1f98fba69b38c3de512a4eb602dc69a95dae0e54e6ce048ea3e29a2627a8"
+    },
+    "model_vocabulary": 131072,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "be6c64aa72fd74f021925615de2e70f1443e0753",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  },
+  "mistralai/Pixtral-Large-Instruct-2411": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "146eb69fee5ff9a93a248ad53f2c5fa79eef281b017be66d4f7fe2eab2cfd8a3",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "params.json": "9357018b97a53f92123a0517ebde05bacc1f2215b186d727f2fb3f1114468c7b",
+      "tokenizer.model.v7m1": "1b968b8dc352f42192367337c78ccc61e1eaddc6d641a579372d4f20694beb7a"
+    },
+    "model_vocabulary": 32768,
+    "multi_length": 32,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "c4573af4010711ca9304d134ad805ec636aafdbcf11113e8c120ae9156bae65b",
+    "revision": "c1e51f6f11974a1199685d35c62f5a425c2d001e",
+    "source": "tokenizer.model.v7m1",
+    "valid_ids": true,
+    "vocabulary": 32768
+  },
+  "mistralai/Shieldstral-1.0-3B": {
+    "bytes_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "chat_sha256": "3d181b6f3739e0d196f10e3817aadac577b00bbe34c8b7dcd9db9eed80e36868",
+    "eos": 2,
+    "eos_in_stops": true,
+    "files": {
+      "chat_template.jinja": "0e7b67d00f5672765c3342092e1bc33271b154a1a8994245c2a8d69eb13c3f6d",
+      "config.json": "a0b1122916b629ab9c3b54a422476e3f4bf4f2b66353a82c43c349c4fe2257ad",
+      "generation_config.json": "7e8a15f269bb1b52e54ed4f4ef5a0b73014f15275a7d2a9d2bf6f8c291c494bd",
+      "tekken.json": "ceb11e85e44d7c91d051604d636d97b05aee59a907a0dc96a3c6e557d9634e18",
+      "tokenizer.json": "9172cf28b79a17502736f971b560faeced38ee527540cea6882a1f40cce320c0",
+      "tokenizer_config.json": "deed22b04e1fd8f6c44d9fa248bea972d108b8487899cd559da464ab743d74bb"
+    },
+    "model_vocabulary": 131072,
+    "multi_length": 31,
+    "raw_equal": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_roundtrip": [
+      true,
+      true,
+      true,
+      true
+    ],
+    "raw_sha256": "da1560f0e6c51ef1ef50a82abee3656247abe09cb93f31312d4c0e8069578b2b",
+    "revision": "2bee23abfda3100a092272f402910449148a4a64",
+    "source": "tekken.json",
+    "valid_ids": true,
+    "vocabulary": 131072
+  }
+}

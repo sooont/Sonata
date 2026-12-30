@@ -4,8 +4,10 @@ import json
 import math
 from pathlib import Path
 
+from . import draft_config, hybrid_config, indexed_config
 from .consolidated import candidate, convert
 
+CHECKPOINT_ROUTES = frozenset({"text", "draft", "forecast", "embed", "audio", "tts"})
 DECODERS = {"mistral", "mixtral", "ministral3", "mistral4"}
 
 
@@ -42,15 +44,34 @@ class TextConfig:
     """A dimension check shared by the dry-run inspector and the actual loader."""
 
     def __init__(self, config):
-        self.original = bool(candidate(config))
+        self.latent_kv = False
+        self.delay = None
+        self.hybrid = hybrid_config.candidate(config)
+        self.indexed = indexed_config.candidate(config)
+        self.original = self.indexed or bool(candidate(config))
+        self.modelopt = False
         self.recurrent = config.get("model_type") == "mamba2"
+        if self.hybrid:
+            hybrid_config.configure(self, config)
+            return
         if self.recurrent:
             self.mamba(config)
             return
-        if self.original:
+        if self.indexed:
+            config = indexed_config.normalize(config)
+        elif self.original:
             config = convert(config)
-        wrapper = config.get("model_type") == "mistral3"
+        rt = config.get("model_type") == "voxtral_realtime"
+        audio = rt or config.get("model_type") == "voxtral"
+        wrapper = audio or config.get("model_type") == "mistral3"
         t = config.get("text_config") if wrapper else config
+        if audio:
+            expected = "voxtral_realtime_text" if rt else "llama"
+            if rt:
+                self.delay = _integer(config, "default_num_delay_tokens")
+            if not isinstance(t, dict) or t.get("model_type") != expected:
+                raise ValueError("unsupported Voxtral text model")
+            t = dict(t, model_type="mistral")
         if not isinstance(t, dict) or t.get("model_type") not in DECODERS:
             raise ValueError("no supported text decoder in this configuration")
         self.family = t["model_type"]
@@ -150,6 +171,9 @@ class TextConfig:
                 "unsupported quantization, use floating-point or per-tensor FP8 weights"
             )
 
+        if self.indexed:
+            indexed_config.configure(self, t)
+
     def mamba(self, t):
         self.family = "mamba2"
         self.wrapped = self.fp8 = self.block_fp8 = self.nvfp4 = False
@@ -181,7 +205,24 @@ class TextConfig:
         ):
             raise ValueError("unsupported Mamba 2 layout")
 
+    @property
+    def individual_cache(self):
+        return self.recurrent or self.indexed or self.hybrid or self.latent_kv
+
+    def with_latent_kv(self, enabled):
+        if not enabled:
+            return self
+        from copy import copy
+
+        if self.family != "mistral4" or self.indexed or any(self.windows):
+            raise ValueError("latent KV needs a full-attention Mistral 4 MLA checkpoint")
+        out = copy(self)
+        out.latent_kv = True
+        return out
+
     def describe(self):
+        if self.hybrid:
+            return hybrid_config.describe(self)
         if self.recurrent:
             return {
                 "decoder": self.family,
@@ -206,13 +247,203 @@ class TextConfig:
             "top_k": self.top,
             "rope": self.rope,
             "weights": "nvfp4-expand" if self.nvfp4 else ("fp8-expand" if self.fp8 else "float"),
-            "kv_bytes_per_token_bf16": self.layers * self.kv * (self.head + self.value) * 2,
+            "kv_bytes_per_token_bf16": 2
+            * (
+                sum(indexed_config.cache_width(self, i) for i in range(self.layers))
+                if self.indexed
+                else self.layers
+                * (
+                    (self.kv_rank + self.rotary)
+                    if self.latent_kv
+                    else self.kv * (self.head + self.value)
+                )
+            ),
         }
+
+
+def forecast_spec(p):
+    levels = p["quantile_knots"]
+    schedule = p["block_schedule"]
+    d = _integer(p, "d_model")
+    h = _integer(p, "num_heads")
+    if (
+        d != h * 64
+        or _integer(p, "patch_size") != 32
+        or not schedule
+        or _integer(p, "block_size") != 32
+        or _integer(p, "context_length") % 32
+        or p.get("attn_bias")
+        or p.get("mlp_bias")
+        or not p.get("use_asinh")
+        or p.get("stabilize_with_global")
+        or not p.get("attend_missing_patches")
+        or p["time_attn_gate"] != "sdpa_sigmoid"
+        or p["variate_attn_gate"] != "sdpa_sigmoid"
+        or any(k not in ("time", "time_variate") for k in schedule)
+        or p["rope_partial_factor"] != 0.5
+        or len(levels) != 21
+        or levels[10] != 0.5
+        or sorted(set(levels)) != levels
+        or not all(
+            0 < q < 1 and abs(q + r - 1) < 1e-8
+            for q, r in zip(levels, reversed(levels), strict=True)
+        )
+    ):
+        raise ValueError("unsupported Timestral configuration")
+    for key in ("norm_eps", "minimum_scale", "quantile_width_factor", "rope_theta"):
+        _number(p[key], key)
+    _integer(p, "mlp_hidden_dim")
+    return {
+        "route": "forecast",
+        "decoder": "timestral",
+        "layers": len(schedule),
+        "hidden": d,
+        "format": "hf",
+        "weights": "float",
+        "reason": "Run sonata forecast with numeric observations.",
+    }
+
+
+def embed_spec(p):
+    depths = []
+    if (
+        p.get("model_type") != "mistral_contrastive"
+        or not p.get("ln_pre")
+        or _integer(p, "num_channels") != 3
+        or _integer(p, "patch_size") != 14
+        or _integer(p, "spatial_merge_size") != 2
+    ):
+        raise ValueError("unsupported embedding checkpoint")
+    for name in ("text", "vision", "temporal"):
+        depths.append(_integer(p, name + "_num_hidden_layers"))
+        _number(p[name + "_rope_theta"], "embedding theta")
+        n = _integer(p, name + "_num_attention_heads")
+        if name == "temporal":
+            if _integer(p, "vision_dim") % (2 * n):
+                raise ValueError("invalid temporal head size")
+            _integer(p, "temporal_mlp_ratio")
+            continue
+        h = _integer(p, name + "_head_dim")
+        if h % 4 or _integer(p, name + "_dim") != h * n:
+            raise ValueError("invalid embedding head size")
+        _integer(p, name + "_intermediate_size")
+        _number(p[name + "_norm_eps"], "embedding norm")
+    if _integer(p, "eos_token_id") >= _integer(p, "text_vocab_size"):
+        raise ValueError("invalid embedding EOS")
+    return {
+        "route": "embed",
+        "decoder": "mistral_contrastive",
+        "format": "hf",
+        "weights": "float",
+        "layers": sum(depths),
+        "hidden": _integer(p, "projection_dim"),
+        "reason": "Run sonata embed with text, an image or a sequence of sampled frames.",
+    }
+
+
+def realtime_spec(p):
+    a = p["audio_config"]
+    c = TextConfig(p)
+    heads = _integer(a, "num_attention_heads")
+    rope = a["rope_parameters"]
+    if (
+        a["model_type"] != "voxtral_realtime_encoder"
+        or _integer(a, "num_key_value_heads", heads) != heads
+        or _integer(a, "head_dim") % 2
+        or _integer(p, "audio_length_per_tok") != 2 * _integer(p, "downsample_factor")
+        or a["activation_function"] != "gelu"
+        or a["hidden_act"] != "silu"
+        or p["projector_hidden_act"] != "gelu"
+        or rope["rope_type"] != "default"
+        or not c.tied
+        or c.dim % 2
+    ):
+        raise ValueError("unsupported Voxtral Realtime configuration")
+    for key in ("hidden_size", "num_mel_bins", "intermediate_size", "sliding_window"):
+        _integer(a, key)
+    _number(rope["rope_theta"], "audio rotary base")
+    _number(a["rms_norm_eps"], "audio RMSNorm epsilon")
+    info = c.describe()
+    info.update(
+        route="audio",
+        decoder="voxtral_realtime",
+        audio_layers=_integer(a, "num_hidden_layers"),
+        reason="Run sonata transcribe on a local recording. Microphone input is not supported.",
+    )
+    return info
+
+
+def speech_spec(p):
+    if p.get("model_type") == "voxtral_realtime":
+        return realtime_spec(p)
+    a = p.get("audio_config")
+    if (
+        p.get("model_type") != "voxtral"
+        or not isinstance(a, dict)
+        or a.get("model_type") != "voxtral_encoder"
+    ):
+        raise ValueError("expected offline Voxtral")
+    c = TextConfig(p)
+    d = _integer(a, "hidden_size")
+    n = _integer(a, "num_attention_heads")
+    if (
+        n != _integer(a, "num_key_value_heads", n)
+        or d != n * _integer(a, "head_dim", d // n)
+        or _integer(a, "intermediate_size") != 4 * d
+        or _integer(a, "max_source_positions") % 4
+        or a.get("activation_function") != "gelu"
+        or a.get("scale_embedding")
+        or _integer(p, "audio_token_id") >= c.vocab
+        or p.get("projector_hidden_act") != "gelu"
+    ):
+        raise ValueError("invalid Voxtral encoder")
+    _integer(a, "num_mel_bins")
+    info = c.describe()
+    info.update(
+        route="audio",
+        decoder="voxtral",
+        audio_layers=_integer(a, "num_hidden_layers"),
+        reason="Use sonata transcribe with a local sound file.",
+    )
+    return info
 
 
 def classify(c):
     kind = c.get("model_type")
-    if kind in DECODERS or kind in ("mistral3", "mamba2") or candidate(c):
+    if kind == "voxtral_tts":
+        from .synthesis_config import describe
+
+        try:
+            return describe(c)
+        except (AttributeError, TypeError, ValueError, KeyError) as e:
+            return {"route": "unsupported", "decoder": kind, "reason": str(e)}
+    if kind in ("voxtral", "voxtral_realtime") and c.get("audio_config"):
+        try:
+            return speech_spec(c)
+        except (KeyError, ValueError, TypeError, AttributeError) as e:
+            return {"route": "unsupported", "decoder": kind, "reason": str(e)}
+    if kind == "mistral_contrastive":
+        try:
+            return embed_spec(c)
+        except (KeyError, TypeError, ValueError) as e:
+            return {"route": "unsupported", "decoder": kind, "reason": str(e)}
+    if c.get("quantile_knots"):
+        try:
+            return forecast_spec(c)
+        except (KeyError, ValueError, TypeError) as e:
+            return {"route": "unsupported", "decoder": "timestral", "reason": str(e)}
+    if draft_config.target(c):
+        try:
+            return draft_config.describe(c)
+        except (KeyError, TypeError, ValueError, AttributeError) as exc:
+            return {"route": "unsupported", "decoder": "draft", "reason": str(exc)}
+    if (
+        kind in DECODERS
+        or kind in ("mistral3", "mamba2")
+        or candidate(c)
+        or indexed_config.candidate(c)
+        or hybrid_config.candidate(c)
+    ):
         try:
             info = TextConfig(c).describe()
             return dict(route="text", **info)
@@ -222,31 +453,10 @@ def classify(c):
     if not isinstance(moe, dict):
         return {"route": "unsupported", "decoder": "unknown", "reason": "invalid MoE config"}
     if moe.get("expert_latent_dim") and c.get("dsa"):
-        dims = (
-            c.get("dim"),
-            c.get("n_layers"),
-            c.get("n_heads"),
-            c.get("head_dim"),
-            c.get("n_kv_heads"),
-            c.get("vocab_size"),
-            moe.get("expert_latent_dim"),
-            moe.get("expert_hidden_dim"),
-            moe.get("num_experts"),
-            moe.get("num_experts_per_tok"),
-        )
-        if dims == (3072, 72, 16, 256, 1, 262144, 768, 4096, 512, 10):
-            return {
-                "route": "nano",
-                "decoder": "mistral5-nano",
-                "layers": 72,
-                "experts": 512,
-                "top_k": 10,
-                "reason": "Use only the Nano adapter's pinned source revision and file hashes.",
-            }
         return {
             "route": "unsupported",
             "decoder": "latent-moe",
-            "reason": "Nano kernels have different dimensions.",
+            "reason": "Unrecognized hybrid mixer or router.",
         }
     if kind in {"voxtral", "voxtral_tts", "voxtral_realtime", "mistral_contrastive"} or c.get(
         "quantile_knots"
@@ -272,7 +482,11 @@ def local_files(path):
     root = Path(path)
     base = (
         "consolidated"
-        if not (root / "config.json").is_file() and (root / "params.json").is_file()
+        if (not (root / "config.json").is_file() and (root / "params.json").is_file())
+        or (
+            (root / "config.json").is_file()
+            and read_config(root).get("model_type") == "mistral_large4"
+        )
         else "model"
     )
     index = base + ".safetensors.index.json"
@@ -294,7 +508,7 @@ def local_files(path):
 def inspect_path(path):
     source = Path(path)
     result = classify(read_config(source))
-    if source.is_dir() and result["route"] == "text":
+    if source.is_dir() and result["route"] in CHECKPOINT_ROUTES:
         files = local_files(source)
         result["missing_shards"] = [n for n in files if not (source / n).is_file()]
         result["tokenizer_json"] = (source / "tokenizer.json").is_file()

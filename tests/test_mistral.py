@@ -43,9 +43,23 @@ class Layouts(unittest.TestCase):
                     self.assertGreater(r["checked"], r["layers"])
                     self.assertGreater(r["shards"], 0)
                     self.assertRegex(r["header_sha256"], "^[0-9a-f]{64}$")
-                elif kind == "nano":
-                    self.assertEqual(r["decoder"], "mistral5-nano")
-                    self.assertEqual(r["evidence"], "generation")
+                elif kind == "tts":
+                    self.assertIn(r["evidence"], ["tts-headers", "tts-run"])
+                    self.assertGreater(r["checked"], r["layers"])
+                elif kind == "audio":
+                    self.assertIn(r["evidence"], ["audio-headers", "audio-run"])
+                    self.assertGreater(r["audio_checked"], r["audio_layers"])
+                elif kind == "embed":
+                    self.assertIn(r["evidence"], ["embed-headers", "embed-run"])
+                    self.assertGreater(r["checked"], r["layers"])
+                elif kind == "forecast":
+                    self.assertIn(r["evidence"], ["forecast-headers", "forecast-run"])
+                    self.assertGreater(r["checked"], r["layers"])
+                elif kind == "draft":
+                    self.assertEqual(r["decoder"], "eagle")
+                    self.assertGreater(r["checked"], r["layers"])
+                    self.assertRegex(r["target"], "^mistralai/")
+                    self.assertIn(r["evidence"], ["draft-headers", "draft-run"])
                 else:
                     self.assertIn(kind, ["unsupported", "other-task"])
                     self.assertEqual(kind, r["evidence"])
@@ -53,6 +67,22 @@ class Layouts(unittest.TestCase):
         with contextlib.redirect_stdout(output):
             cli.main(["models", "mixtral", "--json"])
         self.assertTrue(all(x["decoder"] == "mixtral" for x in json.loads(output.getvalue())))
+
+    def test_filter(self):
+        def rows(*args):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                cli.main(["models", *args, "--json"])
+            return json.loads(out.getvalue())
+
+        tested = rows("--task", "text", "--tested")
+        self.assertTrue(tested and all(x["evidence"] == "generation" for x in tested))
+        self.assertLess(len(tested), len(rows("--task", "text")))
+        forecast = rows("--task", "forecast", "--tested", "--max-weight-gib", "0.03")
+        self.assertEqual([x["id"] for x in forecast], ["mistralai/Timestral-5M"])
+        self.assertEqual(rows("--task", "embed", "--vision-layout"), [])
+        vision = rows("--vision-layout")
+        self.assertTrue(vision and all(v.get("vision_checked", 0) > 0 for v in vision))
 
     def test_bos(self):
         from types import SimpleNamespace
@@ -74,11 +104,20 @@ class Layouts(unittest.TestCase):
         from sonata.fetch import lookup, patterns
 
         for row in catalog():
-            if row["route"] == "text":
+            if row["route"] in ("text", "audio", "embed", "forecast", "draft", "tts"):
                 self.assertEqual(lookup(row["id"]), row)
                 self.assertGreater(row["weight_bytes"], row["checked"])
                 self.assertIn(row["config"], patterns(row))
-                self.assertEqual(sum(x.endswith("-*.safetensors") for x in patterns(row)), 1)
+                pat = patterns(row)
+                self.assertEqual(
+                    any(x.endswith("-*.safetensors") for x in pat),
+                    row["route"] in {"text", "audio"},
+                )
+                self.assertIn(
+                    "model.safetensors" if row["format"] == "hf" else "consolidated.safetensors",
+                    pat,
+                )
+                self.assertFalse(any(x.endswith(".py") for x in pat))
             else:
                 with self.assertRaises(ValueError):
                     lookup(row["id"])
@@ -89,6 +128,60 @@ class Layouts(unittest.TestCase):
         self.assertEqual(result["evidence"], "generation")
         self.assertGreater(result["weight_gib"], 12)
         self.assertLess(result["weight_gib"], 15)
+
+    def test_fit(self):
+        from sonata.fit import main, shapes
+
+        records = {v["id"]: v for v in catalog() if v["route"] == "text"}
+        dims = shapes()
+        self.assertEqual(set(dims), set(records))
+        for name, item in dims.items():
+            self.assertEqual(item["shape"]["layers"], records[name]["layers"])
+            self.assertEqual(item["config_sha256"], records[name]["config_sha256"])
+
+        def rows(*flags):
+            with contextlib.redirect_stdout(io.StringIO()) as text:
+                main([*flags, "--json"])
+            return json.loads(text.getvalue())["estimates"]
+
+        pair = ["--ram-gib", "160", "--gpu-gib", "16", "16", "--slots", "4", "--capacity", "8192"]
+        for flags in (
+            (),
+            ("--w4", "128"),
+            ("--cpu-experts", "packed"),
+            ("--expert-cache-mib", "2048"),
+            ("--replicas",),
+            ("--latent-kv",),
+        ):
+            trials = rows(*pair, *flags)
+            self.assertEqual(len(trials), 59)
+            for item in trials:
+                if not item["fits"]:
+                    self.assertTrue(item["reason"])
+                    continue
+                self.assertEqual(sum(l["slots"] for l in item["lanes"]), 4)
+                for lane in item["lanes"]:
+                    end = 0
+                    for part in lane["stages"]:
+                        self.assertEqual(part["begin"], end)
+                        self.assertGreater(part["bytes"], 0)
+                        end = part["end"]
+                    self.assertEqual(end, records[item["id"]]["layers"])
+        mix = "Mixtral-8x7B-Instruct-v0.1"
+        w4 = rows(mix, *pair, "--w4", "128")[0]
+        self.assertEqual([s["end"] for s in w4["lanes"][0]["stages"]], [16, 32])
+        self.assertFalse(rows(mix, "--ram-gib", "2")[0]["fits"])
+        self.assertFalse(rows(mix, *pair, "--cpu-experts", "packed")[0]["fits"])
+        small = ["Mistral-Small-4-119B-2603-NVFP4", *pair, "--cpu-experts", "packed"]
+        expanded = rows(*small)[0]
+        latent = rows(*small, "--latent-kv")[0]
+        self.assertEqual(expanded["mapped_expert_bytes"], latent["mapped_expert_bytes"])
+        self.assertGreater(expanded["mapped_expert_bytes"], expanded["host_expert_reserve"])
+
+        def size(row):
+            return sum(p["bytes"] for p in row["lanes"][0]["stages"])
+
+        self.assertEqual(size(expanded) - size(latent), 36 * 4 * 8193 * (8192 - 320) * 2)
 
     def test_expert_memory(self):
         from sonata.text_plan import cpu_weight_bytes, expert_slots

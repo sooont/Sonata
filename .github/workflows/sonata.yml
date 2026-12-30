@@ -34,6 +34,7 @@ jobs:
           sonata demo
           sonata doctor
           sonata models mixtral
+          sonata fit Mixtral-8x7B-Instruct-v0.1 --ram-gib 128 --gpu-gib 16 16 --w4 128
           sonata fetch Ministral-3-3B-Instruct-2512-BF16 --plan-only
           sonata serve-text --help
           sonata chat --help
@@ -57,4 +58,20 @@ jobs:
           OMP_NUM_THREADS: '2'
         run: |
           python -B -m unittest discover -s tests -p test_mistral.py -v
-          python -B systems/mistral/check_parity.py
+          python -B -m systems.mistral.check_parity
+          python -B -m systems.mistral.check_cpu_fp4
+          python -B -m systems.mistral.check_dispatch
+          python -B -m systems.mistral.check_flash
+          python -B -m systems.mistral.check_vision
+          python -B -m systems.mistral.check_speech
+          python -B -m systems.mistral.check_realtime
+          python -B -m systems.mistral.check_draft
+          python -B -m systems.mistral.check_aux
+          sonata embed --help
+          sonata forecast --help
+          sonata speak --help
+          sonata transcribe --help
+      - name: Check the Large 4 reference without model downloads
+        run: |
+          python -m pip install transformers==5.27.1
+          HF_HUB_OFFLINE=1 OMP_NUM_THREADS=2 python -B -m systems.mistral.check_large4

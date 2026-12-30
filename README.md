@@ -12,6 +12,7 @@ Start with a checkout and a clean Python environment. The basic installation and
 python -m pip install .
 sonata doctor
 sonata models Ministral
+sonata fit --ram-gib 64 --gpu-gib 16 --slots 4 --tested --fits-only
 sonata fetch Ministral-3-3B-Instruct-2512-BF16 --plan-only
 ~~~
 
@@ -27,9 +28,9 @@ sonata serve-text models/mini --slots 4 --capacity 2048
 
 In another shell, run `sonata chat` or `sonata chat "How does batching work?"`. The service binds to loopback, creates a local key and implements a subset of the OpenAI chat API. Use the [tested two-GPU settings](systems/mistral/README.md#two-independent-replicas) for W4 CUDA serving. For heavier checkpoints try [host experts or bounded staging](systems/mistral/README.md#expert-placement).
 
-The [snapshot catalog](sonata/mistral_models.json) distinguishes **generation** on actual weights, **headers** checked without generation, **unsupported** formats and **other-task** models. Passing a shape check alone gives no assurance of accuracy or speed. Vision, speech, training and draft decoding are outside these text paths.
+Use `sonata models --task text --tested` to show full-weight runs and `sonata models --vision-layout` to find checkpoints with a checked image tower. The [catalog](sonata/mistral_models.json) also covers audio, embedding, forecasting and draft checkpoints. A successful layout check verifies tensor names, dimensions and data types. It cannot establish output quality or speed. [Commands and evidence by task](systems/mistral/README.md#other-tasks)
 
-In a short four-client test on two RTX 4080 SUPER cards, the 3B model with W4 and accelerated prefill reached at least 100 **visible** token/s on every stream in 16 of 16 groups. Only four groups also had every response finish before the output cap. The 7B model reached the speed threshold in 14 of 16 groups and passed both criteria in 13. Each card held a full copy. This test does not measure offload performance. [Timings, caps and quality checks](systems/mistral/README.md#four-client-measurements)
+In a four-client test of the [v0.9.0 wheel](https://github.com/sooont/Sonata/releases/tag/v0.9.0) on two RTX 4080 SUPER cards, the 3B and 7B models each passed all 16 short groups. Every response finished naturally and every stream reached 100 visible token/s or more including prompt time. Each card held its own W4 replica. Larger models, expert offload and longer prompts have different costs. [Timings, caps and quality checks](systems/mistral/README.md#four-client-measurements)
 
 ## Larger sparse models
 

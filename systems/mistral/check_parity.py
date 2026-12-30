@@ -163,7 +163,26 @@ def trial(name):
     chunked = torch.cat([piped.forward(p, cache) for p in pieces])
     same(chunked, expected)
     if name == "Mistral":
-        same(save_and_read(*original(cfg, state), consolidated=True).forward(ids), expected)
+        from systems.mistral.compare import dense_reference
+
+        raw, tensors = original(cfg, state)
+        same(save_and_read(raw, tensors, consolidated=True).forward(ids), expected)
+        converted = dense_reference(raw, tensors, torch.float32)
+        same(converted(torch.tensor([ids]), use_cache=False).logits[0], expected)
+    if name == "Mistral4":
+        compact = TextModel(cfg, state, devices=("cpu", "cpu"), latent_kv=True)
+        compact_cache = compact.cache(len(ids))
+        joined = torch.cat([compact.forward(p, compact_cache) for p in pieces])
+        same(joined, expected)
+        compact_slots = Slots(compact, 2, len(ids))
+        same(compact_slots.prefill(1, ids[:-1], reset=True), expected[-2:-1])
+        same(compact_slots.step([(1, ids[-1])]), expected[-1:])
+        expected_bytes = compact.config.describe()["kv_bytes_per_token_bf16"] * len(ids) * 2
+        actual_bytes = sum(
+            x.numel() * x.element_size() for slot in compact_cache.slots for x in slot
+        )
+        if actual_bytes != expected_bytes:
+            raise AssertionError("unexpected compact KV size")
     if name == "Mixtral":
         same(save_and_read(cfg, legacy_mixtral(state)).forward(ids), expected)
     if net.config.experts:

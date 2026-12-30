@@ -14,15 +14,41 @@ from sonata.mistral import TextConfig, read_config
 from sonata.text import TextModel
 
 
-def get_tokens(path, text):
-    return tokenize(path, [text], False)[0][0]
+def dense_reference(params, source, dtype):
+    """Consolidated Pixtral text weights paired with HF's unmodified Mistral decoder."""
+    from sonata.consolidated import convert, original_name
+
+    config = transformers.MistralConfig(**convert(params))
+    config._attn_implementation = "eager"
+    with torch.device("meta"):
+        model = transformers.MistralForCausalLM(config)
+    # These buffers are non-persistent and do not appear in the weight file.
+    model.model.rotary_emb = type(model.model.rotary_emb)(config)
+    state = {}
+    for key in model.state_dict():
+        name = original_name(key)
+        weight = source[name].to(dtype)
+        if name.endswith(("wq.weight", "wk.weight")):
+            # Convert adjacent real/imag pairs to the split halves expected by HF.
+            weight = (
+                weight.view(-1, config.head_dim // 2, 2, config.hidden_size)
+                .transpose(1, 2)
+                .reshape_as(weight)
+            )
+        state[key] = weight
+    model.load_state_dict(state, strict=True, assign=True)
+    return model.eval()
+
+
+def get_tokens(path, text, chat=False):
+    return tokenize(path, [text], chat)[0][0]
 
 
 @torch.inference_mode()
-def reference(path, ids, steps, device, dtype):
+def reference(path, ids, steps, device, dtype, cache=False):
     c = TextConfig(read_config(path))
-    if c.original:
-        raise ValueError("reference needs the corresponding HF checkpoint")
+    if c.original and (c.experts or c.fp8 or c.nvfp4):
+        raise ValueError("reference needs an unquantized consolidated dense model or HF checkpoint")
     opts = {}
     if c.fp8:
         opts["quantization_config"] = transformers.FineGrainedFP8Config(dequantize=True)
@@ -31,14 +57,20 @@ def reference(path, ids, steps, device, dtype):
     cls = (
         transformers.AutoModelForImageTextToText if c.wrapped else transformers.AutoModelForCausalLM
     )
-    net = cls.from_pretrained(
-        path,
-        local_files_only=True,
-        trust_remote_code=False,
-        use_safetensors=True,
-        dtype=dtype,
-        **opts,
-    ).eval()
+    if c.original:
+        from sonata.text_weights import checkpoint
+
+        with checkpoint(path) as source:
+            net = dense_reference(read_config(path), source, dtype)
+    else:
+        net = cls.from_pretrained(
+            path,
+            local_files_only=True,
+            trust_remote_code=False,
+            use_safetensors=True,
+            dtype=dtype,
+            **opts,
+        ).eval()
     if c.wrapped:
         # Avoid allocating the unused vision model on the target.
         net.model.language_model.to(device)
@@ -47,9 +79,13 @@ def reference(path, ids, steps, device, dtype):
         net.to(device)
     tokens = []
     rows = []
+    past = None
     for _ in range(steps):
-        x = torch.tensor([ids + tokens], device=device)
-        out = net(input_ids=x, use_cache=False, logits_to_keep=1).logits[0, -1].float()
+        x = torch.tensor([tokens[-1:] if past is not None else ids + tokens], device=device)
+        reply = net(input_ids=x, past_key_values=past, use_cache=cache, logits_to_keep=1)
+        if cache:
+            past = reply.past_key_values
+        out = reply.logits[0, -1].float()
         rows.append(out.cpu())
         tokens.append(int(out.argmax()))
     return tokens, torch.stack(rows)
@@ -60,9 +96,11 @@ def compare(args):
     torch.set_num_threads(args.threads)
     torch.set_float32_matmul_precision("highest")
     dtype = getattr(torch, args.dtype)
-    ids = get_tokens(args.path, args.prompt)
+    ids = get_tokens(args.path, args.prompt, args.chat)
     start = time.perf_counter()
-    tokens, expected = reference(args.path, ids, args.steps, args.reference, dtype)
+    tokens, expected = reference(
+        args.path, ids, args.steps, args.reference, dtype, args.reference_cache
+    )
     gc.collect()
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
@@ -98,6 +136,8 @@ def compare(args):
         "transformers": transformers.__version__,
         "dtype": args.dtype,
         "reference": args.reference,
+        "reference_cache": args.reference_cache,
+        "chat": args.chat,
         "devices": args.devices,
         "layers": [len(span) for _, span in net.stages],
         "input_ids": ids,
@@ -125,11 +165,13 @@ if __name__ == "__main__":
     p.add_argument("path", type=Path)
     p.add_argument("--prompt", default="The capital of France is")
     p.add_argument("--steps", type=int, default=8)
+    p.add_argument("--reference-cache", action="store_true")
+    p.add_argument("--chat", action="store_true")
     p.add_argument("--devices", default="cpu")
     p.add_argument("--reference", default="cpu")
     p.add_argument("--layers", nargs="+", type=int)
     p.add_argument("--expert-cache-mib", type=int)
-    p.add_argument("--cpu-experts", choices=["float32", "bfloat16"])
+    p.add_argument("--cpu-experts", choices=["float32", "bfloat16", "packed"])
     p.add_argument("--dtype", choices=["float32", "bfloat16", "float16"], default="float32")
     p.add_argument("--threads", type=int, default=4)
     p.add_argument("--chunk", type=int, default=4)
